@@ -133,7 +133,7 @@ namespace Reefkeeper
         {
             if (Held == fragment) return;
             if (Held) ClearHeld();
-            workshop.ReturnBrush();
+            workshop.ReleaseHeldTools();
             Held = fragment;
             pendingHold = false;
         }

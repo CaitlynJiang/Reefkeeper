@@ -46,7 +46,7 @@ namespace Reefkeeper
         {
             if (!View) return;
             // Native controller mode retains real tracked brush motion.
-            if (Carrying && !CenterMode && !equippedFromMenu) workshop.ReturnBrush();
+            if (Carrying && !CenterMode && !equippedFromMenu) workshop.ReleaseHeldTools();
             if (ReefToolMenu.BlocksWorldInput)
             {
                 AimingBrush = false; aimedTool = null; IsScrubbing = false; SpotInReach = false; Target = null;
@@ -109,7 +109,7 @@ namespace Reefkeeper
         }
         void BeginHold(ReefBrushInteractable selected, bool fromMenu)
         {
-            workshop.ReturnBrush();
+            workshop.ReleaseHeldTools();
             corals.ClearHeld();
             if (Hands.ReefInput.HandsMode && !CenterMode)
             {
@@ -137,7 +137,7 @@ namespace Reefkeeper
             if (ReefToolMenu.Instance) ReefToolMenu.Instance.RecordPickup(selected.GetComponent<ReefBrush>().toolKind);
             corals.ClearHeld();
             var other = selected == brush ? scraper : brush;
-            if (other && other.isSelected) workshop.ReturnTool(other.GetComponent<ReefBrush>());
+            if (other && other.isSelected) workshop.ReleaseTool(other.GetComponent<ReefBrush>());
         }
         public void Release()
         {
