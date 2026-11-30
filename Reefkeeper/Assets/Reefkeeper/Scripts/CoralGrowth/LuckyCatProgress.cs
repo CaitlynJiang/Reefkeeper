@@ -108,7 +108,7 @@ namespace Reefkeeper.Corals
         {
             if (species == null) return;
             // Every new photo pinned on the wall pays (photos are stored when they reach the wall).
-            var wall = FindFirstObjectByType<ReefPhotoWall>();
+            var wall = ReefPhotoWall.For(species);
             if (wallet && photoReward > 0) wallet.Award(photoReward, wall ? wall.transform.position + Vector3.up : counterSpot);
         }
 

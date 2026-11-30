@@ -133,7 +133,9 @@ namespace Reefkeeper.Photos
         {
             Vector3 start = transform.position;
             Quaternion rotation = transform.rotation;
-            for (float t = 0; t < 1; t += Time.deltaTime / .4f)
+            // Farther when it was held up to the other board.
+            float seconds = wall && wall.TryGetSlotPose(species, out var target) ? Mathf.Clamp(Vector3.Distance(start, target.position) * .3f, .4f, 2f) : .4f;
+            for (float t = 0; t < 1; t += Time.deltaTime / seconds)
             {
                 if (!wall || !wall.isActiveAndEnabled || !wall.TryGetSlotPose(species, out var pose))
                 { depositing = false; releasedAt = Time.time; grab.enabled = true; yield break; }
