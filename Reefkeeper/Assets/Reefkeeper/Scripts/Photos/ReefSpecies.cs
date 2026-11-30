@@ -3,8 +3,8 @@ using System;
 namespace Reefkeeper.Photos
 {
     /// <summary>
-    /// Every photographable species, in photo-wall order (board slots S1_R1, S1_R2, ... S6_R2).
-    /// The board has 16 photos; cards past the end of this list are hidden.
+    /// Every photographable species. Animals hang on one photo board, corals on the other, each in this order
+    /// (add new ones at the end so the others keep their place). A board has 16 photos; spare cards are hidden.
     /// Ids match the scene: fish model names, the crab, and coral species ids (CoralNurture.species).
     /// </summary>
     public static class ReefSpecies
@@ -30,7 +30,7 @@ namespace Reefkeeper.Photos
             ("TubeSponge_Blossom", "Blossom Tube Sponge", Kind.Coral),
             ("TubeSponge_Lemon", "Lemon Tube Sponge", Kind.Coral),
             ("TubeSponge_Magenta", "Magenta Tube Sponge", Kind.Coral),
-            // Top reward visitor. Past the 16 wall cards for now (photographable, no wall slot yet).
+            // Top reward visitor.
             // TODO (journal stages): a "SeaTurtle eating coral" behaviour entry (see SeaTurtle.Biting).
             ("SeaTurtle", "Hawksbill Sea Turtle", Kind.Animal),
         };

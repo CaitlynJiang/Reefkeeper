@@ -11,8 +11,8 @@ namespace Reefkeeper.PhotoTools
     /// <summary>
     /// The photo board (D:/blender-5.2.3/projects/photo_board, exported by Blender/PhotoBoard/export_photo_board.py):
     /// - toon materials with the Blender palette (flat colours), the shared toon outline from the cat stall;
-    /// - Resources/Photos/PhotoBoard.prefab with ReefPhotoWall wired to the 16 picture quads (species order);
-    /// - an instance standing beside the CatStall in the open scene. Other scenes get one at runtime.
+    /// - Resources/Photos/PhotoBoard.prefab with ReefPhotoWall wired to the 16 picture quads;
+    /// - two instances (animals, corals) standing beside the CatStall in the open scene. Other scenes get one at runtime.
     /// </summary>
     public static class PhotoBoardBuilder
     {
@@ -20,7 +20,7 @@ namespace Reefkeeper.PhotoTools
         const string MatDir = "Assets/Reefkeeper/Materials/PhotoBoard";
         const string PrefabPath = "Assets/Reefkeeper/Resources/Photos/PhotoBoard.prefab";
         const string OutlinePath = "Assets/Reefkeeper/Materials/CatShop/Toon_Outline.mat";
-        public const string InstanceName = "Photo board 照片墙";
+        public const string InstanceName = ReefPhotoWall.BoardName;
 
         // build_board.py palette (sRGB). Scallops are striped in Blender; here they use their mid tone.
         static readonly Dictionary<string, string> Palette = new Dictionary<string, string>
@@ -78,7 +78,6 @@ namespace Reefkeeper.PhotoTools
             var wall = board.AddComponent<ReefPhotoWall>();
             wall.cards = cards;
             wall.slots = cards.Select(c => c.Find(c.name + "_Pic")?.GetComponent<Renderer>()).ToArray();
-            if (cards.Length != ReefSpecies.Count) Debug.LogWarning($"[PhotoBoard] {cards.Length} photos on the board for {ReefSpecies.Count} species.");
             foreach (var r in board.GetComponentsInChildren<MeshRenderer>(true))
                 r.shadowCastingMode = r.name.StartsWith("Pb_Post") || r.name.StartsWith("Pb_Beam") || r.name.StartsWith("Pb_Foot")
                     ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -92,20 +91,44 @@ namespace Reefkeeper.PhotoTools
             return prefab;
         }
 
-        /// <summary>Puts one board beside the CatStall in the open scene (replacing an earlier one).</summary>
+        /// <summary>Puts both boards beside the CatStall in the open scene (replacing earlier ones).</summary>
         public static void Place(GameObject prefab)
         {
             if (!prefab) return;
             var scene = EditorSceneManager.GetActiveScene();
             var stall = scene.GetRootGameObjects().FirstOrDefault(r => r.name == "CatStall");
             if (!stall) { Debug.LogWarning($"[PhotoBoard] No CatStall in {scene.path}; the board will be added at runtime where there is one."); return; }
-            foreach (var r in scene.GetRootGameObjects()) if (r.name == InstanceName) Object.DestroyImmediate(r);
+            foreach (var r in scene.GetRootGameObjects()) if (r.name == InstanceName || r.name == ReefPhotoWall.CoralBoardName) Object.DestroyImmediate(r);
             var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
             inst.name = InstanceName;
             ReefPhotoWall.PlaceBeside(inst.transform, stall.transform);
+            PlaceCorals(prefab, stall);
             EditorSceneManager.MarkSceneDirty(scene);
             Selection.activeGameObject = inst;
             Debug.Log($"[PhotoBoard] Placed beside the cat stall in {scene.path} (save the scene to keep it).");
+        }
+
+        /// <summary>Adds the coral board by the cart in the open scene; the animal board stays where it is.</summary>
+        [MenuItem("Reefkeeper/Photos/Add coral photo board - 添加珊瑚照片墙")]
+        public static void AddCoralBoard()
+        {
+            var walls = Object.FindObjectsByType<ReefPhotoWall>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var stall = GameObject.Find("CatStall");
+            if (!stall) { Debug.LogWarning("[PhotoBoard] No CatStall in the open scene."); return; }
+            foreach (var w in walls) if (w.shows == ReefSpecies.Kind.Coral) Object.DestroyImmediate(w.gameObject);
+            PlaceCorals(AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath), stall);
+        }
+
+        static void PlaceCorals(GameObject prefab, GameObject stall)
+        {
+            var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, stall.scene);
+            inst.name = ReefPhotoWall.CoralBoardName;
+            inst.GetComponent<ReefPhotoWall>().shows = ReefSpecies.Kind.Coral;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(inst.GetComponent<ReefPhotoWall>());
+            Physics.SyncTransforms();
+            ReefPhotoWall.PlaceByCart(inst.transform, stall.transform);
+            EditorSceneManager.MarkSceneDirty(inst.scene);
+            Selection.activeGameObject = inst;
         }
 
         static Material Toon(string name, Color color)

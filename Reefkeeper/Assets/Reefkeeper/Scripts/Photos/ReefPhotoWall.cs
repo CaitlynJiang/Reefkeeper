@@ -5,14 +5,17 @@ using UnityEngine;
 namespace Reefkeeper.Photos
 {
     /// <summary>
-    /// The standing photo board by the cat stall (Blender: photo_board.blend). Each of its 16 photos
-    /// belongs to one species (<see cref="ReefSpecies.All"/>, same order). Until that species is
+    /// A standing photo board by the cat stall (Blender: photo_board.blend). There are two: one for animals,
+    /// one for corals (<see cref="shows"/>). Each of a board's 16 photos belongs to one species of that kind
+    /// (<see cref="ReefSpecies.All"/> order, filling the top row first). Until that species is
     /// photographed the slot shows a faded silhouette and "???"; the first photo replaces it with a pop.
     /// The prefab root faces +Z (towards the viewer), built by PhotoBoardBuilder.
     /// </summary>
     public sealed class ReefPhotoWall : MonoBehaviour
     {
-        [Tooltip("Picture quads (the *_Pic meshes), one per species in ReefSpecies order.")]
+        [Tooltip("Which species hang on this board.")]
+        public ReefSpecies.Kind shows = ReefSpecies.Kind.Animal;
+        [Tooltip("Picture quads (the *_Pic meshes), strand by strand.")]
         public Renderer[] slots = new Renderer[0];
         [Tooltip("The paper card each picture is on; it pops when a new photo arrives.")]
         public Transform[] cards = new Transform[0];
@@ -24,6 +27,7 @@ namespace Reefkeeper.Photos
         Coroutine[] reveals;
         bool ready;
         Vector3[] slotFront, slotUp;
+        int[] speciesAt; // slot -> index in ReefSpecies.All, or -1 for a spare card
         static readonly int Reveal = Shader.PropertyToID("_Reveal"), PlaceholderMap = Shader.PropertyToID("_PlaceholderMap");
 
         void OnEnable() => activeWalls.Add(this);
@@ -38,30 +42,75 @@ namespace Reefkeeper.Photos
         public bool TryGetSlotPose(string species, out Pose pose)
         {
             pose = default;
-            int i = ReefSpecies.IndexOf(species);
-            if (!ready || i < 0 || i >= slots.Length || !slots[i] || !slots[i].enabled || !slots[i].gameObject.activeInHierarchy) return false;
+            int i = SlotOf(species);
+            if (!ready || i < 0 || !slots[i] || !slots[i].enabled || !slots[i].gameObject.activeInHierarchy) return false;
             Vector3 front=slots[i].transform.TransformDirection(slotFront[i]);
             Vector3 up=slots[i].transform.TransformDirection(slotUp[i]);
             pose = new Pose(slots[i].bounds.center + front * .025f, Quaternion.LookRotation(-front, up));
             return true;
         }
 
+        int SlotOf(string species)
+        {
+            int s = ReefSpecies.IndexOf(species);
+            return s < 0 || speciesAt == null ? -1 : System.Array.IndexOf(speciesAt, s);
+        }
+
+        /// <summary>The board that has this species' slot, or null.</summary>
+        public static ReefPhotoWall For(string species)
+        {
+            foreach (var wall in activeWalls) if (wall && wall.isActiveAndEnabled && wall.TryGetSlotPose(species, out _)) return wall;
+            return null;
+        }
+
+        /// <summary>Spreads this board's species over the cards: the top photo of every strand, then the second, then the third.</summary>
+        void AssignSpecies()
+        {
+            speciesAt = new int[slots.Length];
+            for (int i = 0; i < speciesAt.Length; i++) speciesAt[i] = -1;
+            var order = new List<int>();
+            for (int row = 0; row < 10; row++)
+                for (int i = 0; i < slots.Length; i++)
+                    if (RowOf(i) == row) order.Add(i);
+            int next = 0;
+            for (int s = 0; s < ReefSpecies.Count; s++)
+            {
+                if (ReefSpecies.All[s].kind != shows) continue;
+                if (next < order.Count) speciesAt[order[next]] = s;
+                else Debug.LogWarning($"[Photos] No card left on the {shows} board for {ReefSpecies.All[s].id}.", this);
+                next++;
+            }
+        }
+
+        int RowOf(int i) // cards are named Photo_S1_R1 ... Photo_S6_R2
+        {
+            var card = i < cards.Length ? cards[i] : null;
+            if (!card) return 9;
+            char last = card.name[card.name.Length - 1];
+            return char.IsDigit(last) ? last - '0' : 9;
+        }
+
+        /// <summary>
+        /// The board a print held at <paramref name="position"/> is pinned to. Either board takes any photo:
+        /// held up to the wrong one, it flies over to its own slot on the other.
+        /// </summary>
         public static bool TryFindDeposit(string species, Vector3 position, out ReefPhotoWall wall)
         {
             wall = null;
             float nearest = float.PositiveInfinity;
             foreach (var candidate in activeWalls)
             {
-                if (!candidate || !candidate.isActiveAndEnabled || !candidate.TryGetSlotPose(species, out var pose)) continue;
-                if (Vector3.Dot(position - pose.position, -(pose.rotation * Vector3.forward)) < -.025f) continue;
+                if (!candidate || !candidate.isActiveAndEnabled || !candidate.ready) continue;
                 foreach (var slot in candidate.slots)
                 {
                     if (!slot || !slot.enabled || !slot.gameObject.activeInHierarchy) continue;
+                    if (Vector3.Dot(position - slot.bounds.center, candidate.transform.forward) < 0) continue; // behind the board
                     float distance = (slot.bounds.ClosestPoint(position) - position).sqrMagnitude;
                     if (distance <= candidate.collectionDistance * candidate.collectionDistance && distance < nearest)
                     { nearest = distance; wall = candidate; }
                 }
             }
+            if (wall && !wall.TryGetSlotPose(species, out _)) wall = For(species);
             return wall;
         }
         [Tooltip("Write the species name under each photo.")] public bool labels = true;
@@ -87,12 +136,13 @@ namespace Reefkeeper.Photos
                 slotUp[i]=slots[i].transform.InverseTransformDirection(transform.up);
                 originalMaterials[i] = slots[i].sharedMaterial; slots[i].sharedMaterial = developMaterial;
             }
+            AssignSpecies();
             ready = true;
             for (int i = 0; i < slots.Length; i++) Show(i, false);
             // More photos on the board than species: take the spare cards (and their clips) down.
-            for (int i = ReefSpecies.Count; i < cards.Length; i++)
+            for (int i = 0; i < cards.Length; i++)
             {
-                if (!cards[i]) continue;
+                if (!cards[i] || (i < speciesAt.Length && speciesAt[i] >= 0)) continue;
                 cards[i].gameObject.SetActive(false);
                 var clipName = "Pb_Clip_" + cards[i].name.Substring("Photo_".Length);
                 var clip = cards[i].parent ? cards[i].parent.Find(clipName) : null;
@@ -115,15 +165,15 @@ namespace Reefkeeper.Photos
         void OnPhoto(string species)
         {
             if (species == null) { for (int i = 0; i < slots.Length; i++) Show(i, false); return; }
-            int index = ReefSpecies.IndexOf(species);
-            if (index >= 0 && index < slots.Length) Show(index, true);
+            int index = SlotOf(species);
+            if (index >= 0) Show(index, true);
         }
 
         void Show(int i, bool pop)
         {
             var slot = slots[i];
-            if (!slot || i >= ReefSpecies.Count) return;
-            var (id, displayName, _) = ReefSpecies.All[i];
+            if (!slot || speciesAt[i] < 0) return;
+            var (id, displayName, _) = ReefSpecies.All[speciesAt[i]];
             var photo = ReefPhotoAlbum.Get(id);
             slot.GetPropertyBlock(block);
             block.SetTexture(BaseMap, photo ? photo : Placeholder(i, id));
@@ -170,7 +220,7 @@ namespace Reefkeeper.Photos
             {
                 var slot = slots[i];
                 var b = slot.bounds;
-                var go = new GameObject("Name " + ReefSpecies.All[i].id);
+                var go = new GameObject("Name " + ReefSpecies.All[speciesAt[i]].id);
                 go.transform.SetParent(i < cards.Length && cards[i] ? cards[i] : slot.transform, true);
                 // Under the picture on the paper's bottom margin, facing out like the picture.
                 go.transform.SetPositionAndRotation(b.center - transform.up * .081f + transform.forward * .004f, Quaternion.LookRotation(-transform.forward, transform.up));
@@ -200,18 +250,46 @@ namespace Reefkeeper.Photos
         }
 
         /// <summary>
-        /// Scenes saved before the board existed get one at runtime, from Resources/Photos/PhotoBoard,
-        /// standing beside the cat stall.
+        /// Scenes saved without a board get it at runtime, from Resources/Photos/PhotoBoard:
+        /// the animal board beside the cat stall, the coral board on its other side, past the cart.
         /// </summary>
         public static void EnsureInScene()
         {
-            if (FindFirstObjectByType<ReefPhotoWall>(FindObjectsInactive.Include)) return;
             var stall = GameObject.Find("CatStall");
             var prefab = Resources.Load<GameObject>("Photos/PhotoBoard");
             if (!stall || !prefab) return;
-            var board = Instantiate(prefab);
-            board.name = "Photo board 照片墙";
-            PlaceBeside(board.transform, stall.transform);
+            ReefPhotoWall animals = null, corals = null;
+            foreach (var w in FindObjectsByType<ReefPhotoWall>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (w.shows == ReefSpecies.Kind.Coral) corals = w; else animals = w;
+            if (!animals)
+            {
+                animals = Instantiate(prefab).GetComponent<ReefPhotoWall>();
+                animals.name = BoardName;
+                PlaceBeside(animals.transform, stall.transform);
+            }
+            if (!corals)
+            {
+                corals = Instantiate(prefab).GetComponent<ReefPhotoWall>();
+                corals.shows = ReefSpecies.Kind.Coral;
+                corals.name = CoralBoardName;
+                PlaceByCart(corals.transform, stall.transform);
+            }
+        }
+
+        public const string BoardName = "Photo board 照片墙", CoralBoardName = "Photo board - corals 珊瑚照片墙";
+
+        /// <summary>Stands the coral board on the other side of the stall, past the coral cart, turned a little toward its customers.</summary>
+        public static void PlaceByCart(Transform board, Transform stall)
+        {
+            var front = Vector3.ProjectOnPlane(stall.forward, Vector3.up).normalized;
+            if (front.sqrMagnitude < .01f) front = Vector3.forward;
+            var right = Vector3.Cross(Vector3.up, front);
+            var spot = stall.position - right * 4.7f + front * .3f;
+            float best = float.NegativeInfinity;
+            foreach (var hit in Physics.RaycastAll(spot + Vector3.up * 6, Vector3.down, 20, ~0, QueryTriggerInteraction.Ignore))
+                if (!hit.collider.transform.IsChildOf(board) && !hit.collider.GetComponentInParent<CharacterController>() && hit.point.y > best) best = hit.point.y;
+            if (best > float.NegativeInfinity) spot.y = best;
+            board.SetPositionAndRotation(spot, Quaternion.LookRotation((front + right * .35f).normalized, Vector3.up));
         }
 
         /// <summary>Stands the board on the seabed to the right of the stall (past the basket), turned a little toward its customers.</summary>
