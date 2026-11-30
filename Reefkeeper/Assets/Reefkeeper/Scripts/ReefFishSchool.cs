@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Reefkeeper
@@ -23,13 +24,20 @@ namespace Reefkeeper
                 animator.Play("Swim", 0, Mathf.Repeat(i * 0.271f, 1));
             }
         }
+        // Fish that are off doing something else (mucus visitors); the loop leaves them alone.
+        readonly HashSet<int> borrowed = new HashSet<int>();
+        public bool IsBorrowed(int i) => borrowed.Contains(i);
+        public void Borrow(int i, bool away) { if (away) borrowed.Add(i); else borrowed.Remove(i); }
+        /// <summary>Where fish i belongs on its loop now (or some seconds ahead).</summary>
+        public Vector3 PathAt(int i, float secondsAhead = 0f) => PositionAt(Time.time + secondsAhead, i);
+
         void Update() { if (animatePath) Evaluate(Time.time); }
 
         public void Evaluate(float time)
         {
             for (int i = 0; i < fish.Length; i++)
             {
-                if (!fish[i]) continue;
+                if (!fish[i] || borrowed.Contains(i)) continue;
                 Vector3 position = PositionAt(time, i);
                 Vector3 next = PositionAt(time + 0.08f, i);
                 fish[i].SetPositionAndRotation(position, Quaternion.LookRotation(next - position, Vector3.up));

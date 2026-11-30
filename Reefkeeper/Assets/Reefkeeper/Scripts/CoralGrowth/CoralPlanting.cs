@@ -180,7 +180,7 @@ namespace Reefkeeper.Corals
             {
                 int i = rightFirst ? 1 - n : n;
                 var origin = Hands.ReefInput.RayOrigin(i);
-                if (!origin) continue;
+                if (!origin || Mucus.MucusBall.OwnsHand(i)) continue;   // that press is for the mucus ball
                 bool pressed = Hands.ReefInput.UseDown(i);
                 if (AimAlong(new Ray(origin.position, origin.forward), rayReach, pressed, pressed, true)) return;
             }
@@ -206,7 +206,8 @@ namespace Reefkeeper.Corals
             else if (Hovered.Ready)
             {
                 Prompt = $"{Hands.ReefInput.UseVerb} to fertilize";
-                if (Hands.ReefInput.UseDown(0) || Hands.ReefInput.UseDown(1)) Fertilize(Hovered);
+                for (int i = 0; i < 2; i++)
+                    if (Hands.ReefInput.UseDown(i) && !Mucus.MucusBall.OwnsHand(i)) { Fertilize(Hovered); break; }
             }
         }
 

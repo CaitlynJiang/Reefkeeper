@@ -139,7 +139,7 @@ namespace Reefkeeper
                 Aim(new Ray(Camera.main.transform.position,Camera.main.transform.forward),Keyboard.current?.gKey.wasPressedThisFrame==true,left&&!wasLeft);
             else for(int i=0;i<2;i++)
             {
-                var origin=ReefInput.RayOrigin(i);if(!origin)continue;
+                var origin=ReefInput.RayOrigin(i);if(!origin||Mucus.MucusBall.OwnsHand(i))continue;
                 if(Aim(new Ray(origin.position,origin.forward),ReefInput.UseDown(i),ReefInput.UseDown(i)))break;
             }
             wasLeft=left;
@@ -176,6 +176,7 @@ namespace Reefkeeper
             }
             var nurture=best.collider.GetComponentInParent<CoralNurture>();
             if(!nurture){var socket=best.collider.GetComponentInParent<RackSocket>();if(socket&&socket.occupant)nurture=socket.occupant.GetComponent<CoralNurture>();}
+            if(nurture&&Mucus.MucusProducer.BlocksHarvest(nurture))return true;
             if(nurture&&nurture.FullyGrown){Prompt="Click / trigger: harvest "+nurture.DisplayName;if(use)Harvest(nurture);return true;}
             return false;
         }
