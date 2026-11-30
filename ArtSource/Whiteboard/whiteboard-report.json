@@ -1,0 +1,58 @@
+{
+  "triangles": 574,
+  "mesh_objects": 8,
+  "triangles_by_object": {
+    "ArtworkFace": 2,
+    "PanelBacking": 44,
+    "Tray": 44,
+    "WoodFrame": 176,
+    "Braces": 176,
+    "LeftLeg": 44,
+    "RearLeg": 44,
+    "RightLeg": 44
+  },
+  "variant": "floor-standing tripod",
+  "width_m": 0.9,
+  "board_height_m": 0.58,
+  "total_height_m": 1.6324814558029175,
+  "palette_linear": {
+    "Whiteboard_WoodHoney": [
+      0.5271151,
+      0.2307401,
+      0.0843762,
+      1
+    ],
+    "Whiteboard_WoodShade": [
+      0.2961383,
+      0.1169707,
+      0.0466651,
+      1
+    ],
+    "Whiteboard_Surface": [
+      0.89,
+      0.89,
+      0.82,
+      1
+    ]
+  },
+  "source_front": "-Y",
+  "unity_front": "-Z after prefab helper normalization",
+  "artwork_uv": "single front quad, 0..1",
+  "texture_files": 0,
+  "physics": "none",
+  "runtime_scripts": 0,
+  "bounds_blender_min": [
+    -0.44999998807907104,
+    -0.18807296454906464,
+    8.197746481641843e-09
+  ],
+  "bounds_blender_max": [
+    0.44999998807907104,
+    0.40247875452041626,
+    1.6324814558029175
+  ],
+  "stand_front_y": -0.18807296454906464,
+  "stand_back_y": 0.40247875452041626,
+  "nominal_total_height_m": 1.65,
+  "board_bottom_m": 1.0524814558029174
+}

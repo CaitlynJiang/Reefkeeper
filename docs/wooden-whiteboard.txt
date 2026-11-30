@@ -1,0 +1,52 @@
+Wooden whiteboard prop (2026-11-29)
+
+Blank floor-standing teaching board, based on the user's whiteboard/easel reference.
+Warm wood values come from ArtSource/MusicCorner/stand-rack-materials.json.
+No text, illustrations, UI behaviour, colliders, or gameplay components.
+
+Files
+  ArtSource/Whiteboard/WoodenWhiteboard.blend -- editable source and studio setup
+  ArtSource/Whiteboard/whiteboard-report.json -- geometry counts and palette
+  Reefkeeper/Assets/Reefkeeper/Meshes/Whiteboard/WoodenWhiteboard.fbx
+  Reefkeeper/Assets/Reefkeeper/Prefabs/Props/WoodenWhiteboard.prefab
+  Reefkeeper/Assets/Reefkeeper/Materials/Whiteboard/*.mat
+
+Editing in Unity
+  Root origin rests on the ground. Front faces local -Z.
+  Board and Stand are separate children; use ordinary Transform tools.
+  Board contains WoodFrame, PanelBacking, ArtworkFace and Tray.
+  Stand contains LeftLeg, RightLeg, RearLeg and Braces.
+  Each leg has a native Unity XYZ Transform handle and a nested imported Mesh.
+  Adjust individual legs for uneven ground; local Y scale changes vertical height.
+  Duplicate the prefab for the two work tables; no runtime generator is used.
+  Panel outer dimensions: 0.90 m wide x 0.58 m high.
+  Whole floor-standing prop is 1.632 m high; board bottom is 1.052 m above ground.
+  Support depth is 0.591 m, extending from local Z=-0.188 to Z=+0.402 m.
+  Three long legs use roughly 43-47 mm timber sections.
+  Keep the boards behind the tables; table heights can be adjusted independently.
+  In ImmersiveOpening, move Tool Table or Practice Table for the complete table
+  assembly; their tabletop meshes are children. Practice Table includes both
+  cleaning samples and four simple box legs fitted to the seabed (48 triangles).
+  Both tabletops and both whiteboard frames now share matching world heights.
+  Tutorial Whiteboards remains a separate group so each easel is adjustable.
+  ArtworkFace is 0.810 x 0.490 m (81:49, approximately 1.653:1).
+  Its UVs are the full 0..1 rectangle, upright when viewed from the front.
+  Assign a future approved image to BoardArtwork material > Base Map.
+  Duplicate BoardArtwork first when the two boards need different illustrations.
+  PanelBacking stays blank when ArtworkFace receives an image.
+  All materials are opaque URP Simple Lit. Colours are Inspector-editable.
+
+Verified geometry
+  574 triangles, 8 MeshRenderers, no texture files required for the blank prop.
+  Source dimensions are approximately 0.90 x 1.63 x 0.59 m in Unity XYZ.
+  Artwork face points toward local -Z and uses a separate front-only material.
+  Blender front, three-quarter and rear studio renders were visually reviewed.
+  Preview files with the FloorStanding suffix preserve the earlier tabletop images.
+  Support rails are behind the panel and never cross the writing face.
+
+Rebuilding (asset authoring only)
+  Run installed Blender with Tools/Art/BuildWoodenWhiteboard.py.
+  Then run Tools/Art/BuildWhiteboardPrefab.cs in Unity's existing Pipeline.
+  Prefab helper refuses to overwrite an existing prefab, preserving artist edits.
+  It creates/imports assets only; it never places boards or saves scenes.
+  Studio lights and preview floor are excluded from the exported FBX.
