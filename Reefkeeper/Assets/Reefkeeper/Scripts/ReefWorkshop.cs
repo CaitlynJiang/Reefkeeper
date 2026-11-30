@@ -60,6 +60,23 @@ namespace Reefkeeper
             ReturnTool(brush);
             if (scraper) ReturnTool(scraper);
         }
+        /// <summary>Changing activities releases held tools where they are; only an explicit recall returns them home.</summary>
+        public void ReleaseHeldTools()
+        {
+            bool brushHeld = brush && brush.Held;
+            bool scraperHeld = scraper && scraper.Held;
+            var pickup = GetComponent<ReefBrushPickup>();
+            if (pickup) pickup.Release();
+            if (brushHeld) ReleaseTool(brush);
+            if (scraperHeld) ReleaseTool(scraper);
+        }
+        public void ReleaseTool(ReefBrush tool)
+        {
+            if (!tool) return;
+            var grab = tool.GetComponent<XRGrabInteractable>();
+            if (grab && grab.isSelected) grab.interactionManager.CancelInteractableSelection((IXRSelectInteractable)grab);
+            tool.GetComponent<ReefUnderwaterThrow>()?.StopMotion();
+        }
         public void ReturnTool(ReefBrush tool)
         {
             if (!tool) return;

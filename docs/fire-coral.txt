@@ -1,0 +1,32 @@
+Fire coral art and placement (2026-11-29)
+
+The shared FireCoralAmber material now uses CreamOrangeSpeckles.png: enlarged,
+deeper orange spots over the existing cream/yellow gradient. The 256x1024
+texture has mipmaps and an Android ASTC 6x6 override. No new runtime shader.
+Tools/Art/AddFireCoralSpeckles.cs authors it; Refine intentionally updates it.
+
+Two existing left-tree platform colonies now form a ring within the platform
+edge. Their coating follows the actual platform mesh and leaves the centre open.
+The approved colonies on the left trunk are unchanged.
+
+Three additional right-tree cleaning targets reuse the existing scraper logic:
+- One narrow strip runs along the horizontal branch, gently conforming to bark.
+- One vertical strip is hidden on the back of the trunk.
+- One vertical strip sits lower down, clear of the green binding rings.
+These are narrow surface-following strips, not cuffs wrapped around the trunk.
+All three are registered in ReefWorkshop.patches for reset/progress handling.
+
+Authoring order: ArrangeFireCoralColonies.Main creates initial scene objects and
+fitted meshes once; RepositionRightFireCoral.Main applies the final placements.
+HorizontalOnly / VerticalOnly update just those subsets. These are edit-time
+authoring tools outside Assets, not runtime scripts. Do not rerun them after
+manual placement edits unless intentionally replacing those edits.
+Hierarchy: right rack / Right trunk fire coral / Right trunk colony 1, 2, 3.
+Transforms remain editable in Unity. Coating meshes are fitted to this tree.
+
+Validation: all ten fire coral patches pass wrong-tool rejection, partial and
+complete scraper cleaning, and reset using disposable copies. The three new
+colonies were rendered from front/rear/close angles. Their branch mesh edges
+were checked against the tree collider, including the baked ropes and bindings;
+no intersections were found outside the 12 mm root attachment allowance.
+Headset reach and performance still require device testing.

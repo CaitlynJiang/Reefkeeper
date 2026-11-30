@@ -38,7 +38,6 @@ namespace Reefkeeper
         readonly ReefPebbleGraphic[] backgrounds = new ReefPebbleGraphic[5];
         readonly Image[] icons = new Image[2];
         readonly Text[] names = new Text[2];
-        readonly GameObject[] displays = new GameObject[2];
         readonly Dictionary<Renderer, bool> hidden = new Dictionary<Renderer, bool>();
         readonly Vector2[] positions = { new Vector2(143,185), new Vector2(235,80), new Vector2(250,-50), new Vector2(200,-142), new Vector2(110,-195) };
         readonly Color cream = new Color(.973f,.941f,.843f), ink = new Color(.161f,.306f,.322f);
@@ -95,8 +94,6 @@ namespace Reefkeeper
             rightController = workshop.xrGroup.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Right Controller");
             var nearFar = rightController ? rightController.GetComponentInChildren<NearFarInteractor>(true) : null;
             rayOrigin = nearFar ? nearFar.transform : rightController;
-            displays[0] = MakeDisplay(workshop.brush, workshop.brushHome);
-            displays[1] = MakeDisplay(workshop.scraper, workshop.scraperHome);
             wasXr = workshop.xrGroup.activeSelf; wasCenter = pickup.CenterMode;
         }
 
@@ -161,12 +158,6 @@ namespace Reefkeeper
             openKeyText.text = controller ? "A" : tabGlyph ? "" : "Tab";
             closeKeyText.text = controller ? "B" : escapeGlyph ? "" : "Esc";
             closeHint.gameObject.SetActive(IsOpen);
-            for (int i = 0; i < displays.Length; i++) if (displays[i])
-            {
-                var tool = i == 0 ? workshop.brush : workshop.scraper;
-                var home = i == 0 ? workshop.brushHome : workshop.scraperHome;
-                displays[i].SetActive(tool.Held || Vector3.Distance(tool.transform.position,home.position) > .03f);
-            }
         }
 
         void HandlePointer()
@@ -252,24 +243,6 @@ namespace Reefkeeper
             { pointerScreen = Mouse.current.position.ReadValue(); pointerValid = true; }
             rayLine.enabled = tracked && IsOpen && pointerValid;
             pointer.gameObject.SetActive(rayLine.enabled);
-        }
-        GameObject MakeDisplay(ReefBrush tool, Transform home)
-        {
-            var display = new GameObject(tool.ToolName + " / persistent tutorial display"); display.transform.SetParent(home,false);
-            display.transform.localScale = tool.transform.localScale;
-            foreach (var mesh in tool.GetComponentsInChildren<MeshFilter>())
-            {
-                if (mesh.name.Contains("outline")) continue;
-                var renderer = mesh.GetComponent<MeshRenderer>(); if (!renderer) continue;
-                var part = new GameObject(mesh.name); part.transform.SetParent(display.transform,false);
-                part.transform.localPosition = tool.transform.InverseTransformPoint(mesh.transform.position);
-                part.transform.localRotation = Quaternion.Inverse(tool.transform.rotation) * mesh.transform.rotation;
-                var scale = mesh.transform.lossyScale; var root = tool.transform.lossyScale;
-                part.transform.localScale = new Vector3(scale.x/root.x,scale.y/root.y,scale.z/root.z);
-                part.AddComponent<MeshFilter>().sharedMesh = mesh.sharedMesh;
-                part.AddComponent<MeshRenderer>().sharedMaterials = renderer.sharedMaterials;
-            }
-            display.SetActive(false); return display;
         }
         void BuildUI()
         {

@@ -1,0 +1,27 @@
+Platform algae art prototype (2026-11-29)
+
+ImmersiveOpening: the three Table sockets with algae have new surface-fitted
+art. Hanging algae, fire coral and practice-table samples are unchanged.
+Cleaning components, required travel, colliders and socket references remain.
+
+Current revision: Tools/Art/BuildChunkyPlatformAlgae.cs replaces the first thin
+coating prototype with overlapping irregular hemispherical mounds. These are
+3-6.4 cm thick, with projected bases and an outer support margin. Three patches
+have 20 mounds total (2,520 triangles). Their spread was increased following
+user review, without increasing the triangle count. The original AttachedAlgae
+texture/normal assets are reused. Main refuses to overwrite existing mounds.
+BuildPlatformAlgae.cs is the earlier prototype, not the final regeneration step.
+
+Foliage now reuses the ORIGINAL AlgaeTuft mesh and AlgaeFronds material at the
+original world scale/height. Five clumps per platform (reduced from nine), with
+roots gathered inward to expose the moss base. No new runtime scripts/physics.
+
+Scene hierarchy: RackSocket / existing moss patch / Surface fitted algae.
+Leaf clump Transforms remain editable. Coating meshes are fitted to their
+specific platforms: move the complete rack, not the coating independently.
+Keep the RackDirtPatch dirtVisual and growth references when changing art.
+
+Validation: disposable copies of all three patches pass partial cleaning,
+complete disappearance and ResetDirt restoring visibility/scales. Pre-change
+scene backup: artifacts/platform-algae/Before.unity. Game-camera previews in
+the same folder. Headset appearance/performance still needs user testing.
