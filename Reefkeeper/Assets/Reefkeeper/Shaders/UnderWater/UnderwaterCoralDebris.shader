@@ -51,7 +51,7 @@ Shader "Reefkeeper/UnderWater/Coral Debris"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float3 normal = normalize(input.normalWS);
-                float3 light = max(UW_Ambient(normal), 0.32)
+                float3 light = max(UW_Ambient(normal), 0.32 * (1.0 - _UW_UnlitDim.rgb))
                     + _MainLightColor.rgb * UW_SunDepthAttenuation(input.positionWS.y) * 0.35;
                 float3 color = input.color.rgb * light * _Brightness;
                 return half4(UW_ApplyWater(color, input.positionWS), input.color.a * (1 - UW_FogAmount(input.positionWS)));

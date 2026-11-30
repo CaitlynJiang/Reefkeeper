@@ -68,7 +68,11 @@ namespace Reefkeeper
             if (data) data.renderPostProcessing = false;
             // The underwater shaders fade to the water colour with 1 - exp(-(d - start) * density)
             // (UnderwaterCommon.hlsl). Stop the far plane where that reaches HiddenFog.
-            float density = Shader.GetGlobalFloat("_UW_FogDensity"), start = Shader.GetGlobalFloat("_UW_FogStart");
+            // Day is the clearest water of the day cycle, so use it: the plane must not cut into the
+            // view if the game starts at night and the water clears later.
+            var water = FindFirstObjectByType<UnderWater.UnderwaterEnvironment>(FindObjectsInactive.Include);
+            float density = water ? water.fogDensity : Shader.GetGlobalFloat("_UW_FogDensity");
+            float start = water ? water.fogStart : Shader.GetGlobalFloat("_UW_FogStart");
             if (density > 0.001f)
                 camera.farClipPlane = Mathf.Min(camera.farClipPlane, start - Mathf.Log(1f - HiddenFog) / density);
             Debug.Log($"[XRPerf] Camera '{camera.name}': post-processing off, far clip {camera.farClipPlane:F0} m");

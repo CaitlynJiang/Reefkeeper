@@ -82,8 +82,10 @@ Shader "Reefkeeper/UnderWater/Surface"
                     float cosAir = saturate(refr.y);
                     float fresnel = 0.02 + 0.98 * pow(1.0 - cosAir, 5.0);
                     transmit = 1.0 - fresnel;
-                    skyCol = lerp(_SkyHorizonColor.rgb, _SkyColor.rgb, sqrt(cosAir)) * _SkyBrightness;
-                    skyCol += _MainLightColor.rgb * pow(saturate(dot(refr, L)), _SunDiscPower) * _SunDiscIntensity;
+                    float3 horizon = lerp(_SkyHorizonColor.rgb * _SkyBrightness, _UW_SkyHorizon.rgb, _UW_SkyOverhead.a);
+                    float3 overhead = lerp(_SkyColor.rgb * _SkyBrightness, _UW_SkyOverhead.rgb, _UW_SkyOverhead.a);
+                    skyCol = lerp(horizon, overhead, sqrt(cosAir));
+                    skyCol += lerp(_MainLightColor.rgb, _UW_SunDisc.rgb, _UW_SunDisc.a) * pow(saturate(dot(refr, L)), _SunDiscPower) * _SunDiscIntensity;
                 }
 
                 float3 col = lerp(reflCol, skyCol, transmit);

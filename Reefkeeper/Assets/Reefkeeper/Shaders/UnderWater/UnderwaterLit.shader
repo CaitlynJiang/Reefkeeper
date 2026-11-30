@@ -57,7 +57,7 @@ Shader "Reefkeeper/UnderWater/Lit"
                 float3 caustics = sun.color * sun.shadowAttenuation * UW_Caustics(i.positionWS, n) * _CausticsAmount;
                 // Shadowed and back-facing areas pick up a coloured tint instead of going grey.
                 float3 ambient = UW_Ambient(n) * lerp(_UW_ShadowTint.rgb, 1.0, wrap * sun.shadowAttenuation);
-                float3 col = albedo * (ambient + direct + caustics);
+                float3 col = albedo * (ambient + direct + caustics + UW_GlowLighting(i.positionWS, n));
                 return half4(UW_ApplyWater(col, i.positionWS), 1);
             }
             ENDHLSL

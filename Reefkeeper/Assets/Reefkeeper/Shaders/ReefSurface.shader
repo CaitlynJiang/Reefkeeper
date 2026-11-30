@@ -31,6 +31,7 @@ Shader "Reefkeeper/Reef Surface"
                 float _Caustics, _Sand, _Sway, _Cull, _Cutoff;
                 float4 _BaseMap_ST;
             CBUFFER_END
+            float4 _UW_UnlitDim; // time of day, see UnderwaterCommon.hlsl
             struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; };
             struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; float3 normalWS:TEXCOORD1; float fog:TEXCOORD2; };
             Varyings vert(Attributes v)
@@ -70,12 +71,12 @@ Shader "Reefkeeper/Reef Surface"
                 float ripple=sin(i.positionWS.x*17+sin(i.positionWS.z*1.3)*2) * 0.035 * _Sand;
                 float variation=0.92+0.08*sin(i.positionWS.x*2.8+i.positionWS.y*5.2)*sin(i.positionWS.z*3.4);
                 float3 baseColor=_BaseColor.rgb*(variation+ripple);
-                float3 ambient=float3(0.19,0.38,0.39) + saturate(n.y)*float3(0.07,0.12,0.1);
+                float3 ambient=(float3(0.19,0.38,0.39) + saturate(n.y)*float3(0.07,0.12,0.1))*(1-_UW_UnlitDim.rgb);
                 float3 col=baseColor*(ambient+sun.color*lit*sun.shadowAttenuation*0.68);
                 float2 uv=i.positionWS.xz*0.72 + i.positionWS.y*0.08;
                 float caustic=cells(uv+float2(_Time.y*0.035,-_Time.y*0.022));
                 caustic *= saturate(n.y*0.8+0.2)*sun.shadowAttenuation;
-                col += float3(0.45,0.85,0.72)*caustic*_Caustics*0.44;
+                col += float3(0.45,0.85,0.72)*caustic*_Caustics*0.44*(1-_UW_UnlitDim.rgb);
                 col=lerp(col,col*float3(0.56,0.89,1),saturate(distance(_WorldSpaceCameraPos,i.positionWS)/50)*0.45);
                 return half4(MixFog(col,i.fog),1);
             }

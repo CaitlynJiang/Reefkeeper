@@ -16,6 +16,26 @@ float  _UW_DepthLightFalloff;
 float  _UW_AmbientStrength;
 float4 _UW_ShadowTint;     // rgb: ambient colour multiplier where the sun doesn't reach
 
+// Time of day (UnderwaterTimeOfDay.cs). All zero when nothing sets them = unchanged daylight.
+float4 _UW_UnlitDim;       // rgb: light removed from shading that ignores the scene lights (1 - tint), a: light shaft strength removed
+float4 _UW_SkyOverhead;    // rgb: sky straight above the surface, a: how much it replaces the material's sky
+float4 _UW_SkyHorizon;     // rgb: sky at the edge of Snell's window
+float4 _UW_SunDisc;        // rgb: colour of the sun/moon disc, a: how much it replaces the daylight disc
+
+float  _UW_NightGlow;      // 0 by day, 1 at night: bioluminescence
+
+// The nearest glowing corals (CoralGlowRenderer.cs); none by day.
+#define UW_GLOW_LIGHTS 4
+float4 _UW_GlowLight[UW_GLOW_LIGHTS];   // xyz: position, w: 1 / reach
+float4 _UW_GlowColor[UW_GLOW_LIGHTS];   // rgb: linear colour x strength
+float  _UW_GlowCount;
+
+// The cat stall's lamps (ShopNightLights.cs).
+#define UW_LAMPS 3
+float4 _UW_Lamp[UW_LAMPS];        // xyz: position, w: 1 / reach
+float4 _UW_LampColor[UW_LAMPS];   // rgb: linear colour x strength
+float4 _UW_LampArea;              // xyz: centre, w: radius squared; 0 = off
+
 TEXTURE2D(_UW_CausticsTex); SAMPLER(sampler_UW_CausticsTex);
 float4 _UW_CausticsColor;  // rgb: tint, a: strength
 float4 _UW_Caustics;       // x: tiles per metre, y: scroll speed, z: RGB split, w: blur per metre of depth
@@ -46,6 +66,38 @@ float UW_SunDepthAttenuation(float y)
 float3 UW_Ambient(float3 normalWS)
 {
     return lerp(_UW_DeepColor.rgb, _UW_ShallowColor.rgb, normalWS.y * 0.5 + 0.5) * _UW_AmbientStrength;
+}
+
+// Light from glowing corals and the shop lamps nearby. Multiply by albedo. Skipped entirely by day.
+float3 UW_GlowLighting(float3 positionWS, float3 normalWS)
+{
+    float3 sum = 0;
+    [branch] if (_UW_GlowCount > 0.5)
+    {
+        int count = (int)(_UW_GlowCount + 0.5);
+        [loop] for (int i = 0; i < count; i++)
+        {
+            float3 d = _UW_GlowLight[i].xyz - positionWS;
+            float dist = length(d);
+            float x = saturate(1.0 - dist * _UW_GlowLight[i].w);
+            // Wrapped: the water scatters the glow, so it reaches round corners a little.
+            float facing = saturate(dot(normalWS, d / max(dist, 1e-3)) * 0.6 + 0.4);
+            sum += _UW_GlowColor[i].rgb * (x * x * facing);
+        }
+    }
+    float3 toArea = _UW_LampArea.xyz - positionWS;
+    [branch] if (dot(toArea, toArea) < _UW_LampArea.w)
+    {
+        [loop] for (int k = 0; k < UW_LAMPS; k++)
+        {
+            float3 d = _UW_Lamp[k].xyz - positionWS;
+            float dist = length(d);
+            float x = saturate(1.0 - dist * _UW_Lamp[k].w);
+            float facing = saturate(dot(normalWS, d / max(dist, 1e-3)) * 0.7 + 0.3);
+            sum += _UW_LampColor[k].rgb * (x * x * facing);
+        }
+    }
+    return sum;
 }
 
 float3 UW_CausticsSample(float2 uv, float split, float bias)
