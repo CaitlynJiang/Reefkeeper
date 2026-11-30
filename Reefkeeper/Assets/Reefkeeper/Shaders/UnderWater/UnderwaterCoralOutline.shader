@@ -32,7 +32,7 @@ Shader "Reefkeeper/UnderWater/Coral Outline"
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 return o;
             }
-            half4 frag(Varyings i) : SV_Target { CoralBiteClip(i.positionOS); return half4(UW_ApplyWater(_BaseColor.rgb, i.positionWS), 1); }
+            half4 frag(Varyings i) : SV_Target { CoralBiteClip(i.positionOS); return half4(UW_ApplyWater(_BaseColor.rgb * (1.0 - _UW_UnlitDim.rgb), i.positionWS), 1); }
             ENDHLSL
         }
         Pass

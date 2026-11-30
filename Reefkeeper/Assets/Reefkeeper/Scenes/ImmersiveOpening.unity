@@ -2333,6 +2333,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 66658669}
   m_Mesh: {fileID: 4300000, guid: 09c9e861f8ab42e44bb0817bb03e62d0, type: 2}
+--- !u!1 &70219699
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 70219700}
+  m_Layer: 0
+  m_Name: Counter lamp
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &70219700
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 70219699}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.15, y: -0.55, z: 1.78}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1315035723}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &71771016
 GameObject:
   m_ObjectHideFlags: 0
@@ -5475,6 +5506,133 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 149098498}
   m_Mesh: {fileID: 4300000, guid: 190fc783d66f3064d87aa0cefa55a9f6, type: 2}
+--- !u!1 &149493896
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 149493897}
+  - component: {fileID: 149493899}
+  - component: {fileID: 149493898}
+  m_Layer: 0
+  m_Name: Plain light (URP materials)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &149493897
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 149493896}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.75, z: 1.8}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1315035723}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &149493898
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 149493896}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
+--- !u!108 &149493899
+Light:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 149493896}
+  m_Enabled: 0
+  serializedVersion: 12
+  m_Type: 2
+  m_Color: {r: 1, g: 0.82, b: 0.57, a: 1}
+  m_Intensity: 0.8
+  m_Range: 4.5
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_CookieSize2D: {x: 0.5, y: 0.5}
+  m_Shadows:
+    m_Type: 0
+    m_Resolution: -1
+    m_CustomResolution: -1
+    m_Strength: 1
+    m_Bias: 0.05
+    m_NormalBias: 0.4
+    m_NearPlane: 0.2
+    m_CullingMatrixOverride:
+      e00: 1
+      e01: 0
+      e02: 0
+      e03: 0
+      e10: 0
+      e11: 1
+      e12: 0
+      e13: 0
+      e20: 0
+      e21: 0
+      e22: 1
+      e23: 0
+      e30: 0
+      e31: 0
+      e32: 0
+      e33: 1
+    m_UseCullingMatrixOverride: 0
+  m_Cookie: {fileID: 0}
+  m_DrawHalo: 0
+  m_Flare: {fileID: 0}
+  m_RenderMode: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingLayerMask: 1
+  m_Lightmapping: 4
+  m_LightShadowCasterMode: 0
+  m_AreaSize: {x: 1, y: 1}
+  m_BounceIntensity: 1
+  m_ColorTemperature: 6570
+  m_UseColorTemperature: 0
+  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_UseBoundingSphereOverride: 0
+  m_UseViewFrustumForShadowCasterCull: 1
+  m_ForceVisible: 0
+  m_ShadowRadius: 0
+  m_ShadowAngle: 0
+  m_LightUnit: 1
+  m_LuxAtDistance: 1
+  m_EnableSpotReflector: 1
 --- !u!1001 &151105976
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11673,6 +11831,37 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 73f2fb3b5ec58014ca94d27ab20ace78, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.RackDirtPatch
+--- !u!1 &306385739
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 306385740}
+  m_Layer: 0
+  m_Name: Cart lamp
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &306385740
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 306385739}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -1.45, y: -0.65, z: 1.75}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1315035723}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &307675294
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -13569,7 +13758,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 368642803}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.5028296, y: -0.18552497, z: 0.11147465, w: 0.83684903}
+  m_LocalRotation: {x: -0.5028296, y: 0.18552506, z: -0.1114747, w: -0.83684903}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -52323,6 +52512,7 @@ GameObject:
   m_Component:
   - component: {fileID: 945895818}
   - component: {fileID: 945895817}
+  - component: {fileID: 945895819}
   m_Layer: 0
   m_Name: Surface opening - same reef scene
   m_TagString: Untagged
@@ -52349,6 +52539,7 @@ MonoBehaviour:
   fadeTemplate: {fileID: 2100000, guid: 067b7d6f0fb1f8745b6a09ab58c66cb8, type: 2}
   bubbleTemplate: {fileID: 2100000, guid: 964b3a872679d7840a258651c7f6d483, type: 2}
   surfaceWater: {fileID: 1868147026}
+  surfaceTime: {fileID: 945895819}
   surfaceSunAngles: {x: 20, y: 180, z: 0}
   seatedEye: {x: 0, y: 16.57, z: -14.469999}
   underwaterEye: {x: -0.456255, y: 1.674831, z: -17.225203}
@@ -52375,6 +52566,47 @@ Transform:
   - {fileID: 1868147025}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &945895819
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 945895816}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 634bdedf7c28db04b93d2c6d0f121886, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.UnderWater.SurfaceTimeOfDay
+  skyTemplate: {fileID: 2100000, guid: b7f7fac3abc12b643ad46776ffb57628, type: 2}
+  dusk:
+    sunColor: {r: 1, g: 0.62, b: 0.36, a: 1}
+    sunIntensity: 1.3
+    sunAngles: {x: 11, y: 180, z: 0}
+    ambient: {r: 0.6, g: 0.48, b: 0.5, a: 1}
+    reflections: 0.7
+    water: {r: 0.8, g: 0.62, b: 0.66, a: 1}
+    glitter: {r: 1, g: 0.62, b: 0.36, a: 1}
+    zenith: {r: 0.36, g: 0.34, b: 0.55, a: 1}
+    horizon: {r: 1, g: 0.6, b: 0.34, a: 1}
+    clouds: {r: 0.82, g: 0.45, b: 0.45, a: 1}
+    disc: {r: 1, g: 0.8, b: 0.58, a: 1}
+    glow: 0.6
+    stars: 0
+  night:
+    sunColor: {r: 0.55, g: 0.72, b: 1, a: 1}
+    sunIntensity: 0.35
+    sunAngles: {x: 22, y: 180, z: 0}
+    ambient: {r: 0.12, g: 0.18, b: 0.3, a: 1}
+    reflections: 0.1
+    water: {r: 0.14, g: 0.17, b: 0.27, a: 1}
+    glitter: {r: 0.12, g: 0.19, b: 0.28, a: 1}
+    zenith: {r: 0.02, g: 0.05, b: 0.13, a: 1}
+    horizon: {r: 0.1, g: 0.2, b: 0.33, a: 1}
+    clouds: {r: 0.08, g: 0.14, b: 0.25, a: 1}
+    disc: {r: 0.8, g: 0.89, b: 1, a: 1}
+    glow: 0.2
+    stars: 1
 --- !u!1 &948629700
 GameObject:
   m_ObjectHideFlags: 0
@@ -63571,6 +63803,96 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1148791138}
   m_Mesh: {fileID: 4300000, guid: 77c9d9f0d7a8d134d8463ce22ca19de2, type: 2}
+--- !u!1 &1153569510
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1153569511}
+  - component: {fileID: 1153569513}
+  - component: {fileID: 1153569512}
+  m_Layer: 0
+  m_Name: Halos
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1153569511
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1153569510}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1315035723}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &1153569512
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1153569510}
+  m_Enabled: 0
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 0
+  m_ReflectionProbeUsage: 0
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 075b55bc3e91f2b47a0f1d4e0efa92b0, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &1153569513
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1153569510}
+  m_Mesh: {fileID: 4300000, guid: 3c93ffc21f5cd124dafadf4fae118caf, type: 2}
 --- !u!1001 &1156135734
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -71128,6 +71450,8 @@ GameObject:
   m_Component:
   - component: {fileID: 1214183874}
   - component: {fileID: 1214183875}
+  - component: {fileID: 1214183876}
+  - component: {fileID: 1214183877}
   m_Layer: 0
   m_Name: Underwater Environment
   m_TagString: Untagged
@@ -71182,6 +71506,115 @@ MonoBehaviour:
   causticsSpeed: 0.03
   causticsColorSplit: 0.004
   causticsDepthBlur: 0.08
+--- !u!114 &1214183876
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1214183873}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0742f9eadef846743b1bf48614462fc4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.UnderWater.UnderwaterTimeOfDay
+  timeBlend: 0
+  sun: {fileID: 0}
+  dayFogEnd: 48
+  dayLight:
+    sunColor: {r: 0.95, g: 1, b: 0.92, a: 1}
+    sunIntensity: 1.6
+    sunAngles: {x: 62, y: 335, z: 0}
+    shadowStrength: 0.58
+    skyOverhead: {r: 1, g: 1, b: 1, a: 1}
+    skyHorizon: {r: 1, g: 1, b: 1, a: 1}
+    discColor: {r: 1, g: 1, b: 1, a: 1}
+    skyOverride: 0
+    ambientSky: {r: 0.43, g: 0.65, b: 0.69, a: 1}
+    ambientEquator: {r: 0.17, g: 0.4, b: 0.37, a: 1}
+    ambientGround: {r: 0.09, g: 0.25, b: 0.19, a: 1}
+    reflections: 1
+    unlitTint: {r: 1, g: 1, b: 1, a: 1}
+    shaftStrength: 1
+  dusk:
+    shallowColor: {r: 0.8, g: 0.64, b: 0.5, a: 1}
+    deepColor: {r: 0.07, g: 0.34, b: 0.44, a: 1}
+    fogDensity: 0.034
+    fogStart: 3
+    absorptionPerMeter: {x: 0.018, y: 0.014, z: 0.01}
+    sunGlowColor: {r: 1, g: 0.5, b: 0.2, a: 1}
+    sunGlowTightness: 5
+    sunGlowStrength: 0.75
+    depthLightFalloff: 0.022
+    ambientStrength: 1.3
+    shadowTint: {r: 0.66, g: 0.66, b: 1, a: 1}
+    causticsColor: {r: 1, g: 0.78, b: 0.5, a: 1}
+    causticsStrength: 1.8
+  duskLight:
+    sunColor: {r: 1, g: 0.72, b: 0.5, a: 1}
+    sunIntensity: 1.6
+    sunAngles: {x: 40, y: 225, z: 0}
+    shadowStrength: 0.55
+    skyOverhead: {r: 0.62, g: 0.6, b: 0.74, a: 1}
+    skyHorizon: {r: 1, g: 0.62, b: 0.34, a: 1}
+    discColor: {r: 1, g: 0.72, b: 0.42, a: 1}
+    skyOverride: 1
+    ambientSky: {r: 0.66, g: 0.54, b: 0.5, a: 1}
+    ambientEquator: {r: 0.38, g: 0.38, b: 0.4, a: 1}
+    ambientGround: {r: 0.18, g: 0.22, b: 0.28, a: 1}
+    reflections: 0.6
+    unlitTint: {r: 0.95, g: 0.84, b: 0.76, a: 1}
+    shaftStrength: 0.8
+  night:
+    shallowColor: {r: 0.055, g: 0.26, b: 0.4, a: 1}
+    deepColor: {r: 0.006, g: 0.035, b: 0.095, a: 1}
+    fogDensity: 0.048
+    fogStart: 2
+    absorptionPerMeter: {x: 0.08, y: 0.018, z: 0.006}
+    sunGlowColor: {r: 0.2, g: 0.6, b: 0.75, a: 1}
+    sunGlowTightness: 10
+    sunGlowStrength: 0.22
+    depthLightFalloff: 0.035
+    ambientStrength: 1.7
+    shadowTint: {r: 0.5, g: 0.62, b: 1, a: 1}
+    causticsColor: {r: 0.45, g: 0.85, b: 1, a: 1}
+    causticsStrength: 1.4
+  nightLight:
+    sunColor: {r: 0.28, g: 0.58, b: 1, a: 1}
+    sunIntensity: 0.3
+    sunAngles: {x: 66, y: 320, z: 0}
+    shadowStrength: 0.55
+    skyOverhead: {r: 0.16, g: 0.4, b: 0.56, a: 1}
+    skyHorizon: {r: 0.03, g: 0.13, b: 0.26, a: 1}
+    discColor: {r: 0.7, g: 0.9, b: 1, a: 1}
+    skyOverride: 1
+    ambientSky: {r: 0.07, g: 0.22, b: 0.36, a: 1}
+    ambientEquator: {r: 0.03, g: 0.1, b: 0.2, a: 1}
+    ambientGround: {r: 0.01, g: 0.04, b: 0.1, a: 1}
+    reflections: 0.06
+    unlitTint: {r: 0.14, g: 0.29, b: 0.46, a: 1}
+    shaftStrength: 0.45
+--- !u!114 &1214183877
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1214183873}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d3fbf0d9c713d9d40b5222fefecfadec, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.UnderWater.ReefClock
+  useRealTime: 1
+  testHour: 12
+  nightEnds: 5
+  sunrise: 6
+  dayStarts: 7
+  dayEnds: 17
+  duskStarts: 18
+  duskEnds: 19
+  nightStarts: 20
 --- !u!1 &1215498777
 GameObject:
   m_ObjectHideFlags: 0
@@ -78403,6 +78836,76 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1313677328}
   m_Mesh: {fileID: 4300000, guid: 317b167c7e4505b45a21500b4f396078, type: 2}
+--- !u!1 &1315035722
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1315035723}
+  - component: {fileID: 1315035724}
+  m_Layer: 0
+  m_Name: "Night lights \u591C\u95F4\u706F\u5149"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1315035723
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1315035722}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.7071069, y: -0, z: -0, w: 0.7071067}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1318160511}
+  - {fileID: 1153569511}
+  - {fileID: 70219700}
+  - {fileID: 1995363294}
+  - {fileID: 306385740}
+  - {fileID: 149493897}
+  m_Father: {fileID: 1498639490}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1315035724
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1315035722}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ddbd48b67ff6482489451b538efeb176, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.Corals.ShopNightLights
+  color: {r: 1, g: 0.82, b: 0.57, a: 1}
+  brightness: 1
+  lamps:
+  - point: {fileID: 70219700}
+    reach: 3.2
+    strength: 2
+    flicker: 0.02
+  - point: {fileID: 1995363294}
+    reach: 3.6
+    strength: 2.1
+    flicker: 0.1
+  - point: {fileID: 306385740}
+    reach: 3.2
+    strength: 1.9
+    flicker: 0.02
+  startsAt: 0.4
+  fullAt: 1.6
+  bulbs: {fileID: 1318160512}
+  halos: {fileID: 1153569512}
+  plainLight: {fileID: 149493899}
 --- !u!1 &1315814785
 GameObject:
   m_ObjectHideFlags: 0
@@ -78436,6 +78939,96 @@ Transform:
   - {fileID: 614548292}
   m_Father: {fileID: 803839230}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1318160510
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1318160511}
+  - component: {fileID: 1318160513}
+  - component: {fileID: 1318160512}
+  m_Layer: 0
+  m_Name: Bulbs
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1318160511
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1318160510}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1315035723}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &1318160512
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1318160510}
+  m_Enabled: 0
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 0
+  m_ReflectionProbeUsage: 0
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 760f42b8f6bfbb34fbe082c675cbaa06, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &1318160513
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1318160510}
+  m_Mesh: {fileID: 4300000, guid: 0a9a6485759a9534ca127d7111bf889a, type: 2}
 --- !u!1001 &1322026235
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -85724,6 +86317,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1160112385810895823, guid: c3d4e38ce3588204bafb2d59425ed752, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1086383445}
+    - targetCorrespondingSourceObject: {fileID: 1160112385810895823, guid: c3d4e38ce3588204bafb2d59425ed752, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1315035723}
     - targetCorrespondingSourceObject: {fileID: 1439015046369090469, guid: c3d4e38ce3588204bafb2d59425ed752, type: 3}
       insertIndex: -1
       addedObject: {fileID: 939685241}
@@ -114769,6 +115365,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1994944176}
   m_Mesh: {fileID: 4300000, guid: 543624365bcc78d4cad17f07ef3f47fa, type: 2}
+--- !u!1 &1995363293
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1995363294}
+  m_Layer: 0
+  m_Name: Lantern lamp
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1995363294
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1995363293}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 1.2, y: -0.42, z: 1.82}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1315035723}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1998580869
 PrefabInstance:
   m_ObjectHideFlags: 0

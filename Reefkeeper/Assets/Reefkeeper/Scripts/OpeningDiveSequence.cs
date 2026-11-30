@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using Reefkeeper.Hands;
+using Reefkeeper.UnderWater;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -20,6 +21,8 @@ namespace Reefkeeper
         public GameObject seatedBody, underwaterEnvironment;
         public Material surfaceSky, fadeTemplate, bubbleTemplate;
         public Renderer surfaceWater;
+        [Tooltip("Optional: shows dusk and night at the surface.")]
+        public SurfaceTimeOfDay surfaceTime;
         public Vector3 surfaceSunAngles = new Vector3(20, 180, 0);
         public Vector3 seatedEye = new Vector3(0, 16.57f, -14.47f);
         public Vector3 underwaterEye = new Vector3(-.456255f, 1.674831f, -17.225203f);
@@ -91,6 +94,9 @@ namespace Reefkeeper
             RenderSettings.skybox = surfaceSky; RenderSettings.fog = false;
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.67f, .75f, .78f);
+            // Dusk or night above the water too, when the player's clock says so.
+            if (surfaceTime && underwaterEnvironment)
+                surfaceTime.Begin(underwaterEnvironment.GetComponentInChildren<ReefClock>(true), openingSun, surfaceWater);
             ApplySurfaceCamera();
             surfaceApplied = true;
             soundscape = workshop.GetComponent<ReefSoundscape>();
@@ -317,6 +323,7 @@ namespace Reefkeeper
         void RestoreEnvironment()
         {
             if (!surfaceApplied) return;
+            if (surfaceTime) surfaceTime.End();
             if (openingSun) openingSun.transform.rotation = reefSunRotation;
             RestoreSurfaceCamera();
             RenderSettings.skybox = reefSky; RenderSettings.fog = reefFog;

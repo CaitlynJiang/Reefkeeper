@@ -133,7 +133,7 @@ Shader "Reefkeeper/UnderWater/Lit Foliage"
                 float3 direct = sun.color * wrap * sun.shadowAttenuation * UW_SunDepthAttenuation(i.positionWS.y);
                 float3 caustics = sun.color * sun.shadowAttenuation * UW_Caustics(i.positionWS, n) * _CausticsAmount;
                 float3 ambient = UW_Ambient(n) * lerp(_UW_ShadowTint.rgb, 1.0, wrap * sun.shadowAttenuation);
-                float3 col = albedo * (ambient + direct + caustics);
+                float3 col = albedo * (ambient + direct + caustics + UW_GlowLighting(i.positionWS, n));
                 float rim = pow(1.0 - saturate(abs(dot(normalize(i.normalWS), GetWorldSpaceNormalizeViewDir(i.positionWS)))), 2.5) * _Fuzz;
                 col += albedo * rim * (UW_Ambient(n) * 1.5 + sun.color * 0.5 * sun.shadowAttenuation) * i.height;
                 return half4(UW_ApplyWater(col, i.positionWS), 1);
