@@ -3,6 +3,8 @@
 // - the coral leans away from its neighbours, more toward the top (_ColonyLean);
 // - the parts that reach into a neighbour's footprint are pushed back out;
 // - the side facing a neighbour slowly takes on some of its colour.
+// CoralGrowth.Bite adds up to 4 bites to the same block (CoralBite.hlsl): a clean concave scoop showing
+// creamy, finely pitted skeleton with a pale rim; CoralGrowth.Tug bends it. With neither, nothing is added.
 Shader "Reefkeeper/UnderWater/Lit Coral"
 {
     Properties
@@ -45,13 +47,15 @@ Shader "Reefkeeper/UnderWater/Lit Coral"
             float4 _ColonyNeighbour[4];    // xyz: neighbour's base centre, w: its footprint radius
             float4 _ColonyColour[4];       // rgb: neighbour colour (linear), a: link weight 0..1
 
+            #include "CoralBite.hlsl"
+
             struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; float2 uv:TEXCOORD0; };
-            struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; float3 normalWS:TEXCOORD1; float2 uv:TEXCOORD2; float height:TEXCOORD3; };
+            struct Varyings { float4 positionCS:SV_POSITION; float3 positionWS:TEXCOORD0; float3 normalWS:TEXCOORD1; float2 uv:TEXCOORD2; float height:TEXCOORD3; float3 positionOS:TEXCOORD4; float3 normalOS:TEXCOORD5; };
 
             Varyings vert(Attributes v)
             {
                 Varyings o;
-                float3 ws = TransformObjectToWorld(v.positionOS.xyz);
+                float3 ws = TransformObjectToWorld(CoralBiteCut(v.positionOS.xyz) + CoralTug(v.positionOS.xyz));
                 float tall = max(_ColonyBase.w, 0.05);
                 float h = saturate((ws.y - _ColonyBase.y) / tall);
 
@@ -76,12 +80,17 @@ Shader "Reefkeeper/UnderWater/Lit Coral"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
                 o.height = h;
+                o.positionOS = v.positionOS.xyz;   // before the bite, so its edge stays sharp
+                o.normalOS = v.normalOS;
                 return o;
             }
 
             half4 frag(Varyings i) : SV_Target
             {
                 float3 n = normalize(i.normalWS);
+                float3 biteNormal = i.normalOS;
+                float2 bitten = CoralBiteMask(i.positionOS, biteNormal);
+                if (bitten.x > 0) n = TransformObjectToWorldNormal(biteNormal);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 float wrap = saturate((dot(n, sun.direction) + _Wrap) / (1.0 + _Wrap));
                 float3 albedo = _BaseColor.rgb * SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb;
@@ -104,6 +113,14 @@ Shader "Reefkeeper/UnderWater/Lit Coral"
                     float blotch = 0.65 + 0.35 * sin(p.x + sin(p.y * 1.3)) * sin(p.z * 1.1 + sin(p.x * 0.7));
                     float3 target = bleedColour / bleed * (0.6 + 0.6 * dot(albedo, float3(0.3, 0.59, 0.11)));
                     albedo = lerp(albedo, target, saturate(bleed) * blotch * _NeighbourTint);
+                }
+
+                if (bitten.y > 0)
+                {
+                    float3 q = i.positionOS * 420.0;
+                    float pits = smoothstep(0.2, 0.7, sin(q.x) * sin(q.y + 1.3) * sin(q.z + 2.1));
+                    float3 skeleton = float3(0.60, 0.47, 0.30) * (1.0 - 0.25 * pits);
+                    albedo = lerp(albedo, skeleton, max(bitten.x, bitten.y * 0.7));
                 }
 
                 float3 direct = sun.color * wrap * sun.shadowAttenuation * UW_SunDepthAttenuation(i.positionWS.y);

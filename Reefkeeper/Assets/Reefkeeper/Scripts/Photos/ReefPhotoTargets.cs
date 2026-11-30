@@ -6,7 +6,7 @@ namespace Reefkeeper.Photos
 {
     /// <summary>
     /// Finds photographable subjects of species not yet in the album: ambient fish schools, the coral
-    /// crab, and corals that have finished growing (CoralNurture.FullyGrown). Each subject has a
+    /// crab, the sea turtle, and corals that have finished growing (CoralNurture.FullyGrown). Each subject has a
     /// detection sphere of <see cref="ZoneDiameter"/> around it; the eye must be inside it. Fish of a
     /// school count from <see cref="SchoolReach"/>, since they only pass by.
     /// Distance checks only, so nothing new can block raycasts, pickups or surface holds.
@@ -33,6 +33,7 @@ namespace Reefkeeper.Photos
         static readonly List<ReefFishSchool> schools = new List<ReefFishSchool>();
         static readonly List<CoralCrab> crabs = new List<CoralCrab>();
         static readonly List<LuckyCat> cats = new List<LuckyCat>();
+        static readonly List<SeaTurtle> turtles = new List<SeaTurtle>();
         static readonly Dictionary<Transform, float> radii = new Dictionary<Transform, float>();
         static readonly Dictionary<Transform, Renderer> bodies = new Dictionary<Transform, Renderer>();
         static float nextScan = -1;
@@ -69,6 +70,10 @@ namespace Reefkeeper.Photos
                 if (crab && crab.isActiveAndEnabled) Consider("CoralCrab", crab.transform, Center(crab.transform));
             foreach (var cat in cats)
                 if (cat && cat.isActiveAndEnabled) Consider("LuckyCat", cat.transform, Center(cat.transform));
+            // A turtle keeps moving like the fish, so it gets their wider reach.
+            // TODO (journal stages): when turtle.Biting, report a "feeding" behaviour tag with the subject.
+            foreach (var turtle in turtles)
+                if (turtle && turtle.isActiveAndEnabled) Consider(SeaTurtle.Species, turtle.transform, Center(turtle.transform), SchoolReach);
             foreach (var coral in CoralGrowth.Active)
             {
                 if (!coral || !coral.TryGetComponent<CoralNurture>(out var nurture) || !nurture.FullyGrown) continue;
@@ -82,7 +87,8 @@ namespace Reefkeeper.Photos
         {
             if (Time.unscaledTime < nextScan) return;
             nextScan = Time.unscaledTime + 1f;
-            schools.Clear(); crabs.Clear(); cats.Clear();
+            schools.Clear(); crabs.Clear(); cats.Clear(); turtles.Clear();
+            turtles.AddRange(Object.FindObjectsByType<SeaTurtle>(FindObjectsSortMode.None));
             cats.AddRange(Object.FindObjectsByType<LuckyCat>(FindObjectsSortMode.None));
             schools.AddRange(Object.FindObjectsByType<ReefFishSchool>(FindObjectsSortMode.None));
             crabs.AddRange(Object.FindObjectsByType<CoralCrab>(FindObjectsSortMode.None));
@@ -112,6 +118,6 @@ namespace Reefkeeper.Photos
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { schools.Clear(); crabs.Clear(); cats.Clear(); radii.Clear(); bodies.Clear(); nextScan = -1; }
+        static void ResetStatics() { schools.Clear(); crabs.Clear(); cats.Clear(); turtles.Clear(); radii.Clear(); bodies.Clear(); nextScan = -1; }
     }
 }

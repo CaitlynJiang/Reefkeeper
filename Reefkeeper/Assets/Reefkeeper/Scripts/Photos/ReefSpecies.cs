@@ -30,6 +30,9 @@ namespace Reefkeeper.Photos
             ("TubeSponge_Blossom", "Blossom Tube Sponge", Kind.Coral),
             ("TubeSponge_Lemon", "Lemon Tube Sponge", Kind.Coral),
             ("TubeSponge_Magenta", "Magenta Tube Sponge", Kind.Coral),
+            // Top reward visitor. Past the 16 wall cards for now (photographable, no wall slot yet).
+            // TODO (journal stages): a "SeaTurtle eating coral" behaviour entry (see SeaTurtle.Biting).
+            ("SeaTurtle", "Hawksbill Sea Turtle", Kind.Animal),
         };
 
         public static int Count => All.Length;

@@ -1236,6 +1236,79 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6142538458106909253, guid: 5eda76a79eeee6647a7f22435d3cd223, type: 3}
   m_PrefabInstance: {fileID: 148435598}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &201607445
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 2110446449}
+    m_Modifications:
+    - target: {fileID: 356957054561531760, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_Name
+      value: "BranchCoral (bait \u8BF1\u9975\u73CA\u745A)"
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.00000004371139
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+--- !u!114 &201607446 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1413307085864282234, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+  m_PrefabInstance: {fileID: 201607445}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e98d44c93a87724c8923dee5400cbf0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.Corals.CoralGrowth
+--- !u!4 &201607447 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+  m_PrefabInstance: {fileID: 201607445}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &225182770
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3025,6 +3098,84 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3022658836688297831, guid: a068c07e89e74a946950272063c32cec, type: 3}
   m_PrefabInstance: {fileID: 631331856}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &653388093
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 2110446449}
+    m_Modifications:
+    - target: {fileID: 6951209617709564039, guid: 02be7eb3d503efe4da32745ef372c6e5, type: 3}
+      propertyPath: m_Name
+      value: "TurtleCoral (bait \u8BF1\u9975\u73CA\u745A)"
+      objectReference: {fileID: 0}
+    - target: {fileID: 8262765750751246690, guid: 02be7eb3d503efe4da32745ef372c6e5, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8262765750751246690, guid: 02be7eb3d503efe4da32745ef372c6e5, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8262765750751246690, guid: 02be7eb3d503efe4da32745ef372c6e5, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8262765750751246690, guid: 02be7eb3d503efe4da32745ef372c6e5, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.34202015
+      objectReference: {fileID: 0}
+    - target: {fileID: 8262765750751246690, guid: 02be7eb3d503efe4da32745ef372c6e5, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8262765750751246690, guid: 02be7eb3d503efe4da32745ef372c6e5, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.9396926
+      objectReference: {fileID: 0}
+    - target: {fileID: 8262765750751246690, guid: 02be7eb3d503efe4da32745ef372c6e5, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8262765750751246690, guid: 02be7eb3d503efe4da32745ef372c6e5, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8262765750751246690, guid: 02be7eb3d503efe4da32745ef372c6e5, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8262765750751246690, guid: 02be7eb3d503efe4da32745ef372c6e5, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 02be7eb3d503efe4da32745ef372c6e5, type: 3}
+--- !u!4 &653388094 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 379470971021251505, guid: 02be7eb3d503efe4da32745ef372c6e5, type: 3}
+  m_PrefabInstance: {fileID: 653388093}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &653388095 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8262765750751246690, guid: 02be7eb3d503efe4da32745ef372c6e5, type: 3}
+  m_PrefabInstance: {fileID: 653388093}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &653388096 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5053794603482206353, guid: 02be7eb3d503efe4da32745ef372c6e5, type: 3}
+  m_PrefabInstance: {fileID: 653388093}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e98d44c93a87724c8923dee5400cbf0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.Corals.CoralGrowth
 --- !u!1001 &655289837
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -10482,6 +10633,7 @@ MonoBehaviour:
   focusPoints:
   - {fileID: 1669873215}
   - {fileID: 744746210}
+  - {fileID: 2110446449}
   focusOffset: {x: 0, y: 1.4, z: -2.4}
 --- !u!1001 &1135834586
 PrefabInstance:
@@ -12285,6 +12437,68 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1228032295038023186, guid: bffbbce193ed40245ab7f3b22fc7b3ff, type: 3}
   m_PrefabInstance: {fileID: 1397608839}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &1403550958
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 2110446449}
+    m_Modifications:
+    - target: {fileID: 356957054561531760, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_Name
+      value: "BranchCoral (unbitten reference \u5BF9\u7167)"
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 3.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.00000004371139
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+--- !u!4 &1403550959 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8713653971293106011, guid: 5a026005b3b4c6c4cb16d9aea72ebc39, type: 3}
+  m_PrefabInstance: {fileID: 1403550958}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1413072094
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -13992,8 +14206,10 @@ MonoBehaviour:
   scope: {fileID: 489457332}
   bonusPerNeighbour: 0.35
   maxRate: 2
-  bridgeMaterial: {fileID: 2100000, guid: cc45bc5f6de50ca45af80a6bfd955903, type: 2}
+  leanAmount: 0.07
   fuseSeconds: 2.5
+  stiffness: 45
+  damping: 5
 --- !u!4 &1669873215
 Transform:
   m_ObjectHideFlags: 0
@@ -15530,6 +15746,79 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1939430505}
   m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &1961435801
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 2110446449}
+    m_Modifications:
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -1.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.57357645
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.81915206
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5128675802999577380, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_Name
+      value: SeaTurtle (demo loop, P = pause)
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+--- !u!114 &1961435802 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3385857809344410173, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+  m_PrefabInstance: {fileID: 1961435801}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a8d73349346500c4390fda051a6b2756, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.Corals.SeaTurtle
+--- !u!4 &1961435803 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+  m_PrefabInstance: {fileID: 1961435801}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1963925522
 GameObject:
   m_ObjectHideFlags: 0
@@ -17066,6 +17355,65 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4368594035304187198, guid: ab2a6d1d204bb474aa6ea87676bda38d, type: 3}
   m_PrefabInstance: {fileID: 2109954654}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2110446447
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2110446449}
+  - component: {fileID: 2110446448}
+  m_Layer: 0
+  m_Name: "Sea Turtle Test \u6D77\u9F9F\u5543\u73CA\u745A\u6D4B\u8BD5"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2110446448
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2110446447}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eac8c2135ac485b49a1aa7077235ea6b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.Corals.SeaTurtleBiteDemo
+  turtle: {fileID: 1961435802}
+  targets:
+  - coral: {fileID: 653388096}
+    bitePoint: {fileID: 653388094}
+  - coral: {fileID: 201607446}
+    bitePoint: {fileID: 0}
+  entry: {x: -3.5, y: 1.6, z: 2.5}
+  exit: {x: 4, y: 2, z: 3}
+  swimSpeed: 0.5
+  hoverSeconds: 2
+  restSeconds: 3
+--- !u!4 &2110446449
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2110446447}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 9.5, y: 0, z: -5.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 653388095}
+  - {fileID: 201607447}
+  - {fileID: 1403550959}
+  - {fileID: 1961435803}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2113267431
 GameObject:
   m_ObjectHideFlags: 0
@@ -17408,3 +17756,4 @@ SceneRoots:
   - {fileID: 1449222021}
   - {fileID: 1669873215}
   - {fileID: 744746210}
+  - {fileID: 2110446449}

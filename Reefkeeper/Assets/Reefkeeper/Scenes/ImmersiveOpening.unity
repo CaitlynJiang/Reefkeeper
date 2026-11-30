@@ -40776,6 +40776,98 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4368594035304187198, guid: ab2a6d1d204bb474aa6ea87676bda38d, type: 3}
   m_PrefabInstance: {fileID: 739786915}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &744306624
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 2042354539}
+    m_Modifications:
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 2.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.8605279
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 6.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.21553968
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.064343676
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.97223663
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0.064486615
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5128675802999577380, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      propertyPath: m_Name
+      value: SeaTurtle
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 5128675802999577380, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 744306627}
+  m_SourcePrefab: {fileID: 100100000, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+--- !u!4 &744306625 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5052961964486625835, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+  m_PrefabInstance: {fileID: 744306624}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &744306626 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5128675802999577380, guid: abdcaaddef883614baa32ae9be4d015d, type: 3}
+  m_PrefabInstance: {fileID: 744306624}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &744306627
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 744306626}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 14d04ede4ccdabf46ac601ca195aa1e8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.Corals.SeaTurtleVisitor
+  lair: {fileID: 800449578}
+  lairExit: {fileID: 1779645853}
+  area: {fileID: 1643500835}
+  wanderRadius: 3.6
+  wanderHeight: {x: 0.9, y: 2.6}
+  sleepAfterSeconds: 300
+  swimSpeed: 0.6
+  turnSpeed: 55
+  playerDistance: 1.1
+  hoverSeconds: 1.6
 --- !u!1001 &744504719
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -44078,6 +44170,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 800248317}
   m_Mesh: {fileID: 4300000, guid: 06c0325ecb0a6c04d91b5952000c3c10, type: 2}
+--- !u!1 &800449577
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 800449578}
+  m_Layer: 0
+  m_Name: "Lair \u7761\u89C9\u7684\u5730\u65B9 (under the wreck)"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &800449578
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 800449577}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.064343676, y: 0.97223663, z: 0.064486615, w: -0.21553968}
+  m_LocalPosition: {x: 2.7, y: -0.8605279, z: 6.2}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2042354539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &802036656
 GameObject:
   m_ObjectHideFlags: 0
@@ -95337,6 +95460,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3022658836688297831, guid: a068c07e89e74a946950272063c32cec, type: 3}
   m_PrefabInstance: {fileID: 1642482049}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1643500834
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1643500835}
+  m_Layer: 0
+  m_Name: "Wander area \u6643\u60A0\u8303\u56F4 (centre)"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1643500835
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1643500834}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.9, z: -8}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2042354539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1648136865
 GameObject:
   m_ObjectHideFlags: 0
@@ -107763,6 +107917,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6008253754774704713, guid: 319b35c6f1b6fd0479a30f3080461767, type: 3}
   m_PrefabInstance: {fileID: 1779190562}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1779645852
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1779645853}
+  m_Layer: 0
+  m_Name: "Lair exit \u51FA\u53E3"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1779645853
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1779645852}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 1.6, y: 0.5, z: 3.2}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2042354539}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!4 &1779672460 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4956673315608158730, guid: ea0e79bd84210e4439aa6cc93ae06c37, type: 3}
@@ -116971,6 +117156,41 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4368594035304187198, guid: ab2a6d1d204bb474aa6ea87676bda38d, type: 3}
   m_PrefabInstance: {fileID: 2041614834}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2042354538
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2042354539}
+  m_Layer: 0
+  m_Name: "Sea turtle \u6D77\u9F9F"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2042354539
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2042354538}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 800449578}
+  - {fileID: 1779645853}
+  - {fileID: 744306625}
+  - {fileID: 1643500835}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2045025237
 GameObject:
   m_ObjectHideFlags: 0
@@ -144170,3 +144390,4 @@ SceneRoots:
   - {fileID: 1603344173}
   - {fileID: 945895818}
   - {fileID: 152954569}
+  - {fileID: 2042354539}
