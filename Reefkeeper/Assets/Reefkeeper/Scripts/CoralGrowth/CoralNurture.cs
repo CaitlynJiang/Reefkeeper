@@ -58,7 +58,8 @@ namespace Reefkeeper.Corals
             coral.Poke();
             // A coral waiting for fertilizer has nothing left to rest from, and fertilizing by hand means reaching
             // into it: a rest here cancelled every attempt (headset). Just the recoil.
-            if (!FinalStage && Progress >= 1f) return;
+            // The same goes for a grown coral that bears mucus balls: picking one is not hurting it.
+            if (Progress >= 1f && (!FinalStage || Mucus.MucusProducer.Makes(species))) return;
             TouchPauseRemaining = Mathf.Max(0f, touchPauseSeconds);
             var emote = GetComponent<CoralCareEmote>();
             if (!emote)
