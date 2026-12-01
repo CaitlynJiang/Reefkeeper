@@ -58,7 +58,7 @@ Shader "Reefkeeper/UnderWater/Glass"
                 Light sun = GetMainLight();
                 float3 h = normalize(sun.direction + v);
                 float glint = pow(saturate(dot(n, h)), 160.0) * _Glint;
-                float3 col = lerp(_Tint.rgb, _RimColor.rgb, rim) * (UW_Ambient(n) * 0.6 + sun.color * 0.6);
+                float3 col = lerp(_Tint.rgb, _RimColor.rgb, rim) * (UW_Ambient(n) * 0.6 + sun.color * 0.6 + UW_GlowLighting(i.positionWS, n) * 0.6);
                 float a = lerp(_Alpha, _RimAlpha, rim);
                 // thin dark silhouette line at grazing angles, like the toon outlines
                 float edge = smoothstep(_LineWidth, _LineWidth * 0.6, facing);

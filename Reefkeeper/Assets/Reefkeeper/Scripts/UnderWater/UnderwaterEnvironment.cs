@@ -94,26 +94,41 @@ namespace Reefkeeper.UnderWater
             Apply();
         }
 
+        /// <summary>The authored fields above: the daytime look.</summary>
+        UnderwaterLook DayLook() => new UnderwaterLook
+        {
+            shallowColor = shallowColor, deepColor = deepColor, fogDensity = fogDensity, fogStart = fogStart,
+            absorptionPerMeter = absorptionPerMeter, sunGlowColor = sunGlowColor,
+            sunGlowTightness = sunGlowTightness, sunGlowStrength = sunGlowStrength,
+            depthLightFalloff = depthLightFalloff, ambientStrength = ambientStrength, shadowTint = shadowTint,
+            causticsColor = causticsColor, causticsStrength = causticsStrength
+        };
+
         public void Apply()
         {
+            var look = DayLook();
+            // Optional: blends the look toward dusk and night, and drives the scene light with it.
+            if (TryGetComponent(out UnderwaterTimeOfDay time) && time.isActiveAndEnabled) look = time.Resolve(look);
+            else UnderwaterTimeOfDay.ClearShaderValues();
+
             // Colours picked in the inspector are sRGB; shaders work in linear.
-            Shader.SetGlobalVector(ShallowId, shallowColor.linear);
-            Shader.SetGlobalVector(DeepId, deepColor.linear);
-            Shader.SetGlobalVector(AbsorptionId, absorptionPerMeter);
-            Color glow = sunGlowColor.linear;
-            Shader.SetGlobalVector(SunGlowId, new Vector4(glow.r, glow.g, glow.b, sunGlowTightness));
-            Shader.SetGlobalFloat(SunGlowStrengthId, sunGlowStrength);
-            Shader.SetGlobalFloat(FogDensityId, fogDensity);
-            Shader.SetGlobalFloat(FogStartId, fogStart);
+            Shader.SetGlobalVector(ShallowId, look.shallowColor.linear);
+            Shader.SetGlobalVector(DeepId, look.deepColor.linear);
+            Shader.SetGlobalVector(AbsorptionId, look.absorptionPerMeter);
+            Color glow = look.sunGlowColor.linear;
+            Shader.SetGlobalVector(SunGlowId, new Vector4(glow.r, glow.g, glow.b, look.sunGlowTightness));
+            Shader.SetGlobalFloat(SunGlowStrengthId, look.sunGlowStrength);
+            Shader.SetGlobalFloat(FogDensityId, look.fogDensity);
+            Shader.SetGlobalFloat(FogStartId, look.fogStart);
             Shader.SetGlobalFloat(SurfaceId, surfaceY);
             Shader.SetGlobalFloat(FloorId, floorY);
-            Shader.SetGlobalFloat(DepthFalloffId, depthLightFalloff);
-            Shader.SetGlobalFloat(AmbientId, ambientStrength);
-            Shader.SetGlobalVector(ShadowTintId, shadowTint.linear);
+            Shader.SetGlobalFloat(DepthFalloffId, look.depthLightFalloff);
+            Shader.SetGlobalFloat(AmbientId, look.ambientStrength);
+            Shader.SetGlobalVector(ShadowTintId, look.shadowTint.linear);
 
             Shader.SetGlobalTexture(CausticsTexId, causticsTexture ? causticsTexture : Texture2D.blackTexture);
-            Color caustic = causticsColor.linear;
-            Shader.SetGlobalVector(CausticsColorId, new Vector4(caustic.r, caustic.g, caustic.b, causticsStrength));
+            Color caustic = look.causticsColor.linear;
+            Shader.SetGlobalVector(CausticsColorId, new Vector4(caustic.r, caustic.g, caustic.b, look.causticsStrength));
             Shader.SetGlobalVector(CausticsId, new Vector4(causticsScale, causticsSpeed, causticsColorSplit, causticsDepthBlur));
         }
     }

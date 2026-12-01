@@ -101,7 +101,7 @@ Shader "Reefkeeper/UnderWater/Light Shaft"
 
                 float fade = edge * ends * soft * camFade * flicker * streak * i.color.g;
                 fade *= (1.0 - UW_FogAmount(i.positionWS)) * UW_SunDepthAttenuation(i.positionWS.y);
-                float3 col = _Color.rgb * _MainLightColor.rgb * _Intensity * fade;
+                float3 col = _Color.rgb * _MainLightColor.rgb * _Intensity * fade * (1.0 - _UW_UnlitDim.a);
                 return half4(col, 1);
             }
             ENDHLSL

@@ -72,9 +72,10 @@ Shader "Reefkeeper/UnderWater/Toon"
                 float3 albedo = _BaseColor.rgb * SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb;
                 float3 cel = albedo * lerp(_ShadeColor.rgb, 1.0, lit);
                 float3 scene = UW_Ambient(n) + sun.color * UW_SunDepthAttenuation(i.positionWS.y) * (0.35 + 0.65 * lit);
-                float3 col = cel * lerp(1.0, scene, _SceneLight);
+                float3 col = cel * lerp(1.0 - _UW_UnlitDim.rgb, scene, _SceneLight);
                 col += albedo * sun.color * sun.shadowAttenuation * UW_Caustics(i.positionWS, n) * _CausticsAmount;
-                col = lerp(col, albedo, _Emission);
+                col += cel * UW_GlowLighting(i.positionWS, n);
+                col = lerp(col, albedo * lerp(1.0 - _UW_UnlitDim.rgb, 1.0, _Emission), _Emission);
                 return half4(UW_ApplyWater(col, i.positionWS), 1);
             }
             ENDHLSL
