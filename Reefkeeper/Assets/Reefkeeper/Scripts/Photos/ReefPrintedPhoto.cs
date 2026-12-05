@@ -59,7 +59,7 @@ namespace Reefkeeper.Photos
         {
             visual = new GameObject("Visual").transform;
             visual.SetParent(transform, false);
-            paper = Toon(new Color(.984f, .965f, .925f), null, .45f);
+            paper = Toon(new Color(.984f, .965f, .925f), null, .8f);
             var stock=GameObject.CreatePrimitive(PrimitiveType.Cube);stock.name="Paper";
             Destroy(stock.GetComponent<Collider>());stock.transform.SetParent(visual,false);
             stock.transform.localScale=new Vector3(Width,Height,Thickness);
@@ -73,8 +73,10 @@ namespace Reefkeeper.Photos
             label.transform.localPosition = new Vector3(0, -Height * .5f + .0125f, -Thickness*.5f-.0004f);
             label.text = caption; label.anchor = TextAnchor.MiddleCenter; label.alignment = TextAlignment.Center;
             label.font = font && font.boldFont ? font.boldFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            label.gameObject.AddComponent<ReefPhotoCaption>().Bind(label);
-            label.fontSize = 64; label.characterSize = .0024f; label.color = new Color(.09f, .25f, .30f);
+            label.fontSize = 64;
+            var fittedCaption = label.gameObject.AddComponent<ReefPhotoCaption>();
+            fittedCaption.Bind(label);
+            fittedCaption.SetCaption(caption, new Vector2(Width - .022f, .020f), .0024f);
 
             grab = gameObject.AddComponent<XRGrabInteractable>();
             grab.colliders.Clear();grab.colliders.Add(GetComponent<BoxCollider>());

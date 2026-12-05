@@ -116,7 +116,7 @@ namespace Reefkeeper.Photos
         [Tooltip("Write the species name under each photo.")] public bool labels = true;
 
         static readonly int BaseMap = Shader.PropertyToID("_BaseMap"), BaseColor = Shader.PropertyToID("_BaseColor"), Emission = Shader.PropertyToID("_Emission");
-        static readonly Color Ink = new Color(.24f, .17f, .13f), Paper = new Color(.84f, .87f, .86f);
+        static readonly Color Paper = new Color(.84f, .87f, .86f);
         TextMesh[] names;
         Texture[] placeholders;
         MaterialPropertyBlock block;
@@ -135,6 +135,7 @@ namespace Reefkeeper.Photos
                 slotFront[i]=slots[i].transform.InverseTransformDirection(transform.forward);
                 slotUp[i]=slots[i].transform.InverseTransformDirection(transform.up);
                 originalMaterials[i] = slots[i].sharedMaterial; slots[i].sharedMaterial = developMaterial;
+                KeepPaperReadable(i);
             }
             AssignSpecies();
             ready = true;
@@ -223,16 +224,51 @@ namespace Reefkeeper.Photos
                 var go = new GameObject("Name " + ReefSpecies.All[speciesAt[i]].id);
                 go.transform.SetParent(i < cards.Length && cards[i] ? cards[i] : slot.transform, true);
                 // Under the picture on the paper's bottom margin, facing out like the picture.
-                go.transform.SetPositionAndRotation(b.center - transform.up * .081f + transform.forward * .004f, Quaternion.LookRotation(-transform.forward, transform.up));
+                go.transform.SetPositionAndRotation(b.center + transform.forward * .004f,
+                    ReefPhotoCaption.FacingRotation(slot, transform.forward, transform.up));
                 var t = go.AddComponent<TextMesh>();
                 var hud = FindFirstObjectByType<ReefCleaningHUD>(FindObjectsInactive.Include);
                 t.font = hud && hud.boldFont ? hud.boldFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                go.AddComponent<ReefPhotoCaption>().Bind(t);
                 t.anchor = TextAnchor.MiddleCenter; t.alignment = TextAlignment.Center;
-                t.fontSize = 64; t.characterSize = .0045f; t.color = Ink;
+                t.fontSize = 64;
+                go.AddComponent<ReefPhotoCaption>().Bind(t);
                 names[i] = t;
             }
-            names[i].text = text;
+            var label = names[i];
+            var fitter = label.GetComponent<ReefPhotoCaption>();
+            // The label shares the card's parent scale. Compute its available area in its own plane.
+            label.transform.localScale = Vector3.one;
+            var pictureBounds = ReefPhotoCaption.BoundsIn(slots[i], label.transform);
+            var paperRenderer = i < cards.Length && cards[i] ? cards[i].GetComponent<Renderer>() : null;
+            Vector2 available = new Vector2(pictureBounds.size.x * .92f, pictureBounds.size.y * .18f);
+            if (paperRenderer)
+            {
+                var paperBounds = ReefPhotoCaption.BoundsIn(paperRenderer, label.transform);
+                float margin = pictureBounds.min.y - paperBounds.min.y;
+                if (margin > .001f)
+                {
+                    label.transform.position = label.transform.TransformPoint(new Vector3(paperBounds.center.x,
+                        paperBounds.min.y + margin * .5f, 0));
+                    available = new Vector2(paperBounds.size.x * .88f, margin * .72f);
+                }
+            }
+            fitter.SetCaption(text, available, .0045f);
+        }
+
+        void KeepPaperReadable(int i)
+        {
+            var paper = i < cards.Length && cards[i] ? cards[i].GetComponent<Renderer>() : null;
+            if (!paper) return;
+            var materials = paper.sharedMaterials;
+            for (int m = 0; m < materials.Length; m++)
+            {
+                if (!materials[m] || !materials[m].name.StartsWith("Pb_paper")) continue;
+                var properties = new MaterialPropertyBlock();
+                paper.GetPropertyBlock(properties, m);
+                properties.SetFloat(Emission, .8f);
+                properties.SetFloat("_CausticsAmount", 0);
+                paper.SetPropertyBlock(properties, m);
+            }
         }
 
         IEnumerator Develop(int i)
