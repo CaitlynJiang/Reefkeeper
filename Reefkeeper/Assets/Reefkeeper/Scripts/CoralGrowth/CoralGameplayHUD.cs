@@ -17,6 +17,19 @@ namespace Reefkeeper.Corals
         public Font font, boldFont;
         public Sprite panel, dot, leaf, moss, check, fertilize, mouseLeft, bubbleTail;
 
+        [Header("VR dialogue")]
+        [Min(.75f)] public float dialogueDistance = 1.25f;
+        [Tooltip("Height relative to eye level (m). Negative is below the eyes.")]
+        public float dialogueHeight = -.22f;
+        [Range(.0005f, .003f)] public float dialogueMetresPerUnit = .0012f;
+        [Range(400, 800)] public float dialogueWidth = 620;
+        [Range(20, 36)] public int dialogueFontSize = 26;
+        [Min(1)] public float dialogueFollow = 6f;
+#if UNITY_EDITOR
+        [Tooltip("Preview headset dialogue placement in the editor without a headset.")]
+        public bool previewVRDialogue;
+#endif
+
         // Figma "Reefkeeper HUD" colour variables.
         static readonly Color Navy = new Color(0.15f, 0.22f, 0.28f, 0.94f);
         static readonly Color Cream = new Color(0.97f, 0.93f, 0.81f);
@@ -32,6 +45,12 @@ namespace Reefkeeper.Corals
         readonly Image[] pipRings = new Image[3], pips = new Image[3];
         CoralNurture shown;
         XRWorldHud worldHud;
+        Canvas dialogueCanvas;
+        RectTransform dialogueRoot;
+        Text bubbleSpeaker;
+        GameObject tailObject;
+        Material dialogueOverlay;
+        bool spatialBubble, positionedBubble;
 
         void Awake()
         {
@@ -148,9 +167,11 @@ namespace Reefkeeper.Corals
             Panel(body, Navy, 2.4f);
             var tail = Rect("Tail", bubble, Vector2.zero, Vector2.zero, new Vector2(30, 0), new Vector2(28, 18));
             var tailImage = tail.gameObject.AddComponent<Image>();
+            tailObject = tail.gameObject;
             tailImage.sprite = bubbleTail; tailImage.color = Navy; tailImage.raycastTarget = false;
             var speaker = Label(body, "Speaker", TopLeft(18, 12, 284, 18), 13, true, Green);
             speaker.text = "Lucky Cat";
+            bubbleSpeaker = speaker;
             bubbleLine = Label(body, "Line", TopLeft(18, 32, 284, 40), 16, false, Cream);
             bubbleLine.alignment = TextAnchor.UpperLeft;
             bubbleLine.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -161,6 +182,31 @@ namespace Reefkeeper.Corals
         {
             string line = shop ? shop.Line : "";
             var view = planting && planting.corals ? planting.corals.View : null;
+            bool spatial = UnityEngine.XR.XRSettings.isDeviceActive;
+#if UNITY_EDITOR
+            spatial |= previewVRDialogue;
+#endif
+            SetSpatialBubble(spatial);
+            if (spatial)
+            {
+                bool show = line.Length > 0 && view;
+                bubbleGroup.alpha = Mathf.MoveTowards(bubbleGroup.alpha, show ? 1 : 0, Time.unscaledDeltaTime * 6);
+                if (!view) return;
+                if (show)
+                {
+                    bubbleLine.text = line;
+                    LayoutSpatialBubble();
+                }
+                var head = view.transform;
+                var euler = head.eulerAngles;
+                var rotation = Quaternion.Euler(Mathf.Clamp(Mathf.DeltaAngle(0, euler.x), -25, 30), euler.y, 0);
+                var position = head.position + rotation * new Vector3(0, dialogueHeight, dialogueDistance);
+                float t = positionedBubble ? 1 - Mathf.Exp(-dialogueFollow * Time.unscaledDeltaTime) : 1;
+                dialogueRoot.SetPositionAndRotation(Vector3.Lerp(dialogueRoot.position, position, t), Quaternion.Slerp(dialogueRoot.rotation, rotation, t));
+                dialogueRoot.localScale = Vector3.one * dialogueMetresPerUnit;
+                positionedBubble = show || bubbleGroup.alpha > 0;
+                return;
+            }
             bool visible = line.Length > 0 && view && shop.catCollider;
             Vector2 local = Vector2.zero;
             if (visible)
@@ -181,6 +227,70 @@ namespace Reefkeeper.Corals
             local.x = Mathf.Clamp(local.x, -half.x + 50, half.x - 290);
             local.y = Mathf.Clamp(local.y, -half.y + 10, half.y - bubble.sizeDelta.y - 10);
             bubble.anchoredPosition = local + half;
+        }
+
+        void SetSpatialBubble(bool spatial)
+        {
+            if (spatialBubble == spatial) return;
+            spatialBubble = spatial; positionedBubble = false;
+            if (spatial && !dialogueCanvas)
+            {
+                var go = new GameObject("Lucky Cat dialogue", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+                go.layer = 5;
+                dialogueRoot = (RectTransform)go.transform;
+                dialogueCanvas = go.GetComponent<Canvas>();
+                dialogueCanvas.renderMode = RenderMode.WorldSpace;
+                go.GetComponent<CanvasScaler>().dynamicPixelsPerUnit = 3;
+                dialogueCanvas.sortingOrder = 96;
+                dialogueRoot.sizeDelta = new Vector2(1280, 720);
+                dialogueOverlay = new Material(Resources.Load<Shader>("DiveCards/JournalOverlay"));
+            }
+            bubble.SetParent(spatial ? dialogueRoot : canvasRect, false);
+            bubble.anchorMin = bubble.anchorMax = spatial ? Vector2.one * .5f : Vector2.zero;
+            bubble.pivot = spatial ? Vector2.one * .5f : new Vector2(.14f, 0);
+            bubble.anchoredPosition = Vector2.zero;
+            bubble.localScale = Vector3.one;
+            tailObject.SetActive(!spatial);
+            foreach (var graphic in bubble.GetComponentsInChildren<Graphic>(true)) graphic.material = spatial ? dialogueOverlay : null;
+            if (dialogueCanvas) dialogueCanvas.enabled = spatial;
+            if (!spatial)
+            {
+                bubbleSpeaker.fontSize = 13;
+                bubbleSpeaker.rectTransform.anchoredPosition = new Vector2(18, -12);
+                bubbleSpeaker.rectTransform.sizeDelta = new Vector2(284, 18);
+                bubbleLine.fontSize = 16;
+                bubbleLine.rectTransform.anchoredPosition = new Vector2(18, -32);
+                bubbleLine.rectTransform.sizeDelta = new Vector2(284, 40);
+            }
+        }
+
+        void LayoutSpatialBubble()
+        {
+            bubbleSpeaker.fontSize = 20;
+            bubbleSpeaker.rectTransform.anchoredPosition = new Vector2(24, -16);
+            bubbleSpeaker.rectTransform.sizeDelta = new Vector2(dialogueWidth - 48, 28);
+            bubbleLine.fontSize = dialogueFontSize;
+            bubbleLine.rectTransform.anchoredPosition = new Vector2(24, -48);
+            bubbleLine.rectTransform.sizeDelta = new Vector2(dialogueWidth - 48, 100);
+            float height = Mathf.Ceil(bubbleLine.preferredHeight);
+            bubbleLine.rectTransform.sizeDelta = new Vector2(dialogueWidth - 48, height);
+            bubble.sizeDelta = new Vector2(dialogueWidth, 17 + 48 + height + 20);
+        }
+
+        void OnDisable()
+        {
+            if (dialogueCanvas) dialogueCanvas.enabled = false;
+        }
+
+        void OnEnable()
+        {
+            if (dialogueCanvas) dialogueCanvas.enabled = spatialBubble;
+        }
+
+        void OnDestroy()
+        {
+            if (dialogueCanvas) Destroy(dialogueCanvas.gameObject);
+            if (dialogueOverlay) Destroy(dialogueOverlay);
         }
 
         void LateUpdate()

@@ -29814,6 +29814,8 @@ MonoBehaviour:
   reach: 4
   touchReach: 0.35
   lineSeconds: 3.5
+  walletRadius: 5.5
+  walletExitMargin: 0.75
   rayReach: 8
   purrMeow: {fileID: 8300000, guid: 0ca9acc9f3e6469e981e09cdf07a5b00, type: 3}
   shortMeow: {fileID: 8300000, guid: 79f3b05073c44323b6e04b8b0a5db51a, type: 3}
@@ -38626,6 +38628,13 @@ MonoBehaviour:
   fertilize: {fileID: 21300000, guid: f35061d11e7c46848ba5c41885ff5f05, type: 3}
   mouseLeft: {fileID: 21300000, guid: f437ea0b08350b8408d94b678d6f89c0, type: 3}
   bubbleTail: {fileID: 21300000, guid: 98930e313266f234382f667e62aedf18, type: 3}
+  dialogueDistance: 1.25
+  dialogueHeight: -0.22
+  dialogueMetresPerUnit: 0.0012
+  dialogueWidth: 620
+  dialogueFontSize: 26
+  dialogueFollow: 6
+  previewVRDialogue: 0
 --- !u!1001 &659785098
 PrefabInstance:
   m_ObjectHideFlags: 0
