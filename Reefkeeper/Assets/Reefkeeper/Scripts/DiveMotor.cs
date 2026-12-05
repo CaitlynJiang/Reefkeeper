@@ -17,6 +17,7 @@ namespace Reefkeeper
         public float brakeDeceleration = 12f;
         [Header("View")]
         public Camera view;
+        public ReefScooterPrototype scooter;
         public float mouseSensitivity = 0.095f;
         public float pitchLimit = 82f;
         [Header("Dive boundary")]
@@ -38,13 +39,14 @@ namespace Reefkeeper
         void Awake()
         {
             body = GetComponent<CharacterController>();
+            body.minMoveDistance = 0;
             spawnPosition = transform.position;
             spawnRotation = transform.rotation;
             if (!view) view = GetComponentInChildren<Camera>();
         }
 
         void Start() { SetControl(true); }
-        void OnDisable() { SetControl(false); }
+        void OnDisable() { if (scooter) scooter.StopImmediately(); SetControl(false); }
         void OnApplicationFocus(bool focused) { if (!focused) SetControl(false); }
 
         public void SetControl(bool enabled)
@@ -52,7 +54,7 @@ namespace Reefkeeper
             controlling = enabled;
             Cursor.lockState = enabled ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !enabled;
-            if (!enabled) { Velocity = Vector3.zero; Braking = false; Sprinting = false; }
+            if (!enabled) { if (scooter) scooter.StopImmediately(); Velocity = Vector3.zero; Braking = false; Sprinting = false; }
         }
 
         void Update()
@@ -89,6 +91,7 @@ namespace Reefkeeper
 #endif
             if (ReefToolMenu.BlocksWorldInput)
             {
+                if (ReefScooterPrototype.DriveForDesktop(this, Time.deltaTime)) return;
                 bool looking=DiveCardMock.Instance && DiveCardMock.Instance.MouseLookActive;
                 if(looking)
                 {
@@ -109,6 +112,7 @@ namespace Reefkeeper
             }
             if (reset) { ResetDive(); return; }
             ApplyLook(look);
+            if (ReefScooterPrototype.DriveForDesktop(this, Time.deltaTime)) return;
             Tick(axes, boost, brake, Time.deltaTime);
         }
 
@@ -130,7 +134,18 @@ namespace Reefkeeper
             Sprinting = boost && !brake && direction.sqrMagnitude > 0.001f;
             Velocity = IntegrateVelocity(Velocity, direction, boost, brake, dt,
                 cruiseSpeed, sprintSpeed, acceleration, waterDrag, brakeDeceleration);
-            body.Move(Velocity * dt);
+            MoveVelocity(dt);
+        }
+
+        public void ClearPropulsionVelocity() => Velocity = Vector3.zero;
+        public void MovePropelled(Vector3 velocity, float dt)
+        {
+            Velocity = velocity; Braking = Sprinting = false;
+            MoveVelocity(Mathf.Clamp(dt, 0, .05f));
+        }
+        void MoveVelocity(float dt)
+        {
+            if (Velocity.sqrMagnitude > 1e-8f) body.Move(Velocity * dt);
             // Surface and outer reef bounds are gentle velocity stops, not teleport triggers.
             Vector3 p = transform.position;
             if (p.y > surfaceHeight - 0.8f)
@@ -175,6 +190,7 @@ namespace Reefkeeper
 
         public void ResetDive()
         {
+            if (scooter) scooter.StopImmediately();
             body.enabled = false;
             transform.SetPositionAndRotation(spawnPosition, spawnRotation);
             body.enabled = true;

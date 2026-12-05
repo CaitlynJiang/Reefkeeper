@@ -1,0 +1,33 @@
+Underwater scooter prototype
+
+Scene: Reefkeeper/Assets/Reefkeeper/Scenes/ImmersiveOpening.unity
+Hierarchy: Scooter prototype, beside the tool table. Position and rotation are authored in the scene.
+Prefab: Assets/Reefkeeper/Generated/ScooterPrototype/ScooterPrototype.prefab
+444 rendered triangles. Two solid spheres while idle (the rig's casters ignore triggers), triggers while selected; kinematic body, no gravity. Player capsules ignore grip collisions. No new scooter UI/text.
+
+Bare hands: reach the left/right grip with the corresponding hand. Index pinch carries it; closed fists on BOTH grips power it after 0.18 s. Ambiguous fist+pinch samples are treated as carrying. One grip never powers it. Releasing either grip decelerates the player; releasing both also lets the scooter drift independently and stop.
+Controllers: near grip selection on each side; both grips power it. No far-ray pickup.
+Desktop: aim at the wheel within 2.5 m and press G to pick up/drop. Hold LMB to power both simulated grips, release LMB to stop. Mouse aims, A/D turn the wheel. Carrying alone never powers it. Uses the existing desktop CharacterController; obstacles block pickup and movement.
+
+Inspector tuning on ReefScooterPrototype:
+- Cruise Speed: 1.6 m/s; Acceleration: 0.65 m/s2; Release Deceleration: 3 m/s2.
+- Heading Follow Degrees: 65 deg/s. Wheel orientation aims travel (including pitch, capped at 40 degrees).
+- Full Wheel Turn: 45 degrees; Wheel Deadzone: 5 degrees; Wheel Steering Degrees: 30 degrees of additional horizontal aim at full roll. Clockwise steers right. This prototype uses a steering angle offset, not an indefinitely accumulating vehicle yaw.
+- Pose Follow: grip pose smoothing. Grab Reach: 0.14 m; Break Distance: 0.45 m.
+- Release Nudge: 0.3 m/s; Drift Deceleration: 2.5 m/s2; Max Drift Distance: 0.85 m total.
+- Obstacle Mask and Collision Radius: only the unattended drift uses a sphere cast. Player movement uses the existing CharacterController and reef bounds.
+
+No forced headset/origin rotation. The active scooter suppresses normal swim gestures and resets their history. After releasing and stopping, a new hand movement is required to resume swimming, rather than reusing an already extended-arm glide.
+
+Editor-only hand preview fields allow scripted pose/motion tests; these are disabled by default and omitted from player builds. Actual XRI left/right simultaneous selection is checked separately. Real bare-hand fist thresholds and comfort still require headset testing.
+Validation: Tools/Validation/CheckScooterPrototype.cs exercises motion. CheckScooterDesktop.cs feeds keyboard/mouse device events through DiveMotor.Update. CheckScooterInput.cs uses real near casters, reproduces the trigger discovery failure, and lets normal XRI input select/release across frames without forced SelectEnter. Background tests temporarily allow synthetic input; production focus-loss protections are unchanged. Stop Play mode afterward.
+
+Rebuild utility (explicit only): Reefkeeper.Editor.ReefScooterPrototypeBuilder.Build(). It leaves an existing authored scooter untouched. There is no automatic spawning or reset-position override.
+
+Twin-thruster whitebox (2026-12-05)
+Prefab: Assets/Reefkeeper/Generated/TwinScooter/TwinScooter.prefab
+Placed beside the original ring in ImmersiveOpening; both remain usable for comparison.
+Gray/white/yellow; 1,200 rendered triangles, 3 shared materials, 12 renderers. Approximately 74 cm wide and 41 cm long. A single transverse handlebar with two near-only grip regions, 36 cm apart; no shell MeshColliders.
+Edit the scene Transform for placement. Expand Left grip / Right grip to adjust spacing and handle position; their visuals and colliders move together. Horizontal handlebar is the shared bar joining the pods; both grip visuals run along its local X direction. Left thruster / Right thruster and Central white pod remain separately editable. Materials control the three colors.
+Both variants share the existing acceleration, steering, carrying and release-drift logic. XR grabbing routes the swimmer to that variant. PC G chooses the nearest aimed visible variant, regardless of the previously used one. One scooter owns the swimmer at a time; hands cannot be split across machines.
+Authoring utility: Reefkeeper.Editor.ReefTwinScooterBuilder.Build(). Only creates missing assets; never resets existing authored placement. CheckScooterVariants.cs checks keyboard switching; CheckScooterInput.BeginTwin checks actual near discovery and XR selection of the new model.

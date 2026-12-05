@@ -1699,6 +1699,8 @@ Transform:
   - {fileID: 960992805}
   - {fileID: 1568466370}
   - {fileID: 309838418}
+  - {fileID: 1600576077}
+  - {fileID: 265378475}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &37298323
@@ -11646,6 +11648,80 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 263736700}
   m_Mesh: {fileID: 4300000, guid: 06c0325ecb0a6c04d91b5952000c3c10, type: 2}
+--- !u!1001 &265378474
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 36595918}
+    m_Modifications:
+    - target: {fileID: 544722906753790667, guid: 1a27536e2eb52f541b0dc0e15e0e4e7d, type: 3}
+      propertyPath: m_Name
+      value: TwinScooter
+      objectReference: {fileID: 0}
+    - target: {fileID: 1022861890941207007, guid: 1a27536e2eb52f541b0dc0e15e0e4e7d, type: 3}
+      propertyPath: swimmer
+      value: 
+      objectReference: {fileID: 896995182}
+    - target: {fileID: 1022861890941207007, guid: 1a27536e2eb52f541b0dc0e15e0e4e7d, type: 3}
+      propertyPath: desktopSwimmer
+      value: 
+      objectReference: {fileID: 1423638567}
+    - target: {fileID: 1022861890941207007, guid: 1a27536e2eb52f541b0dc0e15e0e4e7d, type: 3}
+      propertyPath: obstacleMask.m_Bits
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 5312091926683739160, guid: 1a27536e2eb52f541b0dc0e15e0e4e7d, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 2.6787877
+      objectReference: {fileID: 0}
+    - target: {fileID: 5312091926683739160, guid: 1a27536e2eb52f541b0dc0e15e0e4e7d, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.007818997
+      objectReference: {fileID: 0}
+    - target: {fileID: 5312091926683739160, guid: 1a27536e2eb52f541b0dc0e15e0e4e7d, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -14.47798
+      objectReference: {fileID: 0}
+    - target: {fileID: 5312091926683739160, guid: 1a27536e2eb52f541b0dc0e15e0e4e7d, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.9996809
+      objectReference: {fileID: 0}
+    - target: {fileID: 5312091926683739160, guid: 1a27536e2eb52f541b0dc0e15e0e4e7d, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5312091926683739160, guid: 1a27536e2eb52f541b0dc0e15e0e4e7d, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.025260879
+      objectReference: {fileID: 0}
+    - target: {fileID: 5312091926683739160, guid: 1a27536e2eb52f541b0dc0e15e0e4e7d, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5312091926683739160, guid: 1a27536e2eb52f541b0dc0e15e0e4e7d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5312091926683739160, guid: 1a27536e2eb52f541b0dc0e15e0e4e7d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5312091926683739160, guid: 1a27536e2eb52f541b0dc0e15e0e4e7d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 1a27536e2eb52f541b0dc0e15e0e4e7d, type: 3}
+--- !u!4 &265378475 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5312091926683739160, guid: 1a27536e2eb52f541b0dc0e15e0e4e7d, type: 3}
+  m_PrefabInstance: {fileID: 265378474}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &267499922
 GameObject:
   m_ObjectHideFlags: 0
@@ -50625,6 +50701,7 @@ MonoBehaviour:
   view: {fileID: 896995178}
   simulator: {fileID: 976985703}
   Automated: 0
+  scooter: {fileID: 1600576078}
   snapTurnAngle: 45
   strokeGain: 2.5
   strokeMinSpeed: 0.35
@@ -89450,6 +89527,7 @@ MonoBehaviour:
   waterDrag: 0.75
   brakeDeceleration: 12
   view: {fileID: 504380365}
+  scooter: {fileID: 1600576078}
   mouseSensitivity: 0.095
   pitchLimit: 82
   surfaceHeight: 15
@@ -95630,6 +95708,87 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4368594035304187198, guid: ab2a6d1d204bb474aa6ea87676bda38d, type: 3}
   m_PrefabInstance: {fileID: 1599092293}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &1600576076
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 36595918}
+    m_Modifications:
+    - target: {fileID: 7240123531910243144, guid: da2884e43fbce514c8c6908697afa532, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 1.73
+      objectReference: {fileID: 0}
+    - target: {fileID: 7240123531910243144, guid: da2884e43fbce514c8c6908697afa532, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.007818997
+      objectReference: {fileID: 0}
+    - target: {fileID: 7240123531910243144, guid: da2884e43fbce514c8c6908697afa532, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -14.429999
+      objectReference: {fileID: 0}
+    - target: {fileID: 7240123531910243144, guid: da2884e43fbce514c8c6908697afa532, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.9996809
+      objectReference: {fileID: 0}
+    - target: {fileID: 7240123531910243144, guid: da2884e43fbce514c8c6908697afa532, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7240123531910243144, guid: da2884e43fbce514c8c6908697afa532, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.025260879
+      objectReference: {fileID: 0}
+    - target: {fileID: 7240123531910243144, guid: da2884e43fbce514c8c6908697afa532, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7240123531910243144, guid: da2884e43fbce514c8c6908697afa532, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7240123531910243144, guid: da2884e43fbce514c8c6908697afa532, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7240123531910243144, guid: da2884e43fbce514c8c6908697afa532, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7737463737091873229, guid: da2884e43fbce514c8c6908697afa532, type: 3}
+      propertyPath: m_Name
+      value: ScooterPrototype
+      objectReference: {fileID: 0}
+    - target: {fileID: 9010222835560222259, guid: da2884e43fbce514c8c6908697afa532, type: 3}
+      propertyPath: swimmer
+      value: 
+      objectReference: {fileID: 896995182}
+    - target: {fileID: 9010222835560222259, guid: da2884e43fbce514c8c6908697afa532, type: 3}
+      propertyPath: desktopSwimmer
+      value: 
+      objectReference: {fileID: 1423638567}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: da2884e43fbce514c8c6908697afa532, type: 3}
+--- !u!4 &1600576077 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7240123531910243144, guid: da2884e43fbce514c8c6908697afa532, type: 3}
+  m_PrefabInstance: {fileID: 1600576076}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1600576078 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 9010222835560222259, guid: da2884e43fbce514c8c6908697afa532, type: 3}
+  m_PrefabInstance: {fileID: 1600576076}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 362ebb57d4bca3640931d75f15d59f55, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.ReefScooterPrototype
 --- !u!1 &1601747480
 GameObject:
   m_ObjectHideFlags: 0
