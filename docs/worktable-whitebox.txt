@@ -1,0 +1,38 @@
+Single-level worktable whitebox
+
+Scene: ImmersiveOpening. Root: WORKTABLE WHITEBOX - single deck.
+Scene position is user-authored and editable. One tabletop and a small rear
+monitor-style stand supports the inclined ring-bound board; no second tabletop.
+
+Blank fixed sheets and a hinged leaf test physical scale and reach only.
+Near pinch/controller select on the moving page turns it; repeat to turn back.
+Desktop: aim at the moving page and left-click within 2.5 m.
+Existing practice algae/fire-coral assets retain their cleaning scripts.
+The workshop's serialized brush/scraper homes point to this table in Edit and Play
+Mode. Tools are children of their home markers so moving the whole table moves
+the visible tools and reset poses together. There is no runtime reference swap.
+The existing physical Reset button recalls them
+here and restores both algae/fire-coral practice samples. The five columns from
+left to right are algae, brush, Reset, scraper, fire coral. Both samples are
+rotated 90 degrees in the tabletop plane (long axis front-to-back). Placement
+uses rendered model bounds rather than pivot positions. Old furniture is retained
+for comparison; its Reset also uses the workshop's current homes on the new desk.
+No tutorial copy or inventory UI is added.
+
+Edit ordinary child Transforms for table/stand/board tilt/sample/home placement.
+ReefDeskPage exposes turn duration, turn angle and desktop reach.
+CheckDeskTrial passed turn/return, home binding, Reset and both sample-cleaning
+checks in Editor Play Mode. Actual headset reach and XRI pinch comfort need testing.
+
+Tool geometry alignment repair (2026-12-06):
+Both tools had a shared ~10m visual-child translation while homes, grip poses and
+cleaning tips remained elsewhere. Brush child colliders followed the visible
+model, so picking it up snapped its remote root to the hand and displaced the
+model. Scraper colliders lived on the root, away from its visible handle.
+RepairToolGeometryOffsets.cs moves homes to the visible geometry and removes the
+shared child offset, preserving visible placement. ReefBrush is SelectionBase so
+Scene selection moves the full tool. Move the home to change spawn/reset location;
+move the whole desk root to reposition the desk. Child mesh edits are for shape.
+CheckToolGrabGeometry.cs checks visual/collider/grip/tip alignment plus actual
+XRI left/right pinch, held pose, release and reset (3 cycles each), and desk
+translation/rotation. Uses synthetic tracking; headset hardware is not validated.

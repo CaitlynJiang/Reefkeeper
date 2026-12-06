@@ -64,6 +64,7 @@ namespace Reefkeeper.ShopTools
                 r.sharedMaterials = r.sharedMaterials.Select(m => Convert(m, outline)).ToArray();
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
+            if(name=="RecordPlayer") SpaceTurntableTrim(root);
 
             // Base centred on the root's origin.
             var b = new Bounds(renderers[0].bounds.center, Vector3.zero);
@@ -75,6 +76,33 @@ namespace Reefkeeper.ShopTools
 
             PrefabUtility.SaveAsPrefabAsset(root, PrefabDir + name + ".prefab");
             Object.DestroyImmediate(root);
+        }
+
+        public static void SpaceTurntableTrim(GameObject root)
+        {
+            var meshes=root.GetComponentsInChildren<MeshFilter>(true);
+            var body=meshes.First(m=>m.name=="Tt_Body");
+            Bounds BoundsOf(MeshFilter f, int submesh)
+            {
+                var matrix=root.transform.worldToLocalMatrix*f.transform.localToWorldMatrix;
+                var vertices=f.sharedMesh.vertices;
+                var points=(submesh<0 ? Enumerable.Range(0,vertices.Length) : f.sharedMesh.GetTriangles(submesh))
+                    .Select(i=>matrix.MultiplyPoint3x4(vertices[i])).ToArray();
+                var bounds=new Bounds(points[0],Vector3.zero);
+                foreach(var point in points)bounds.Encapsulate(point);
+                return bounds;
+            }
+            var shell=BoundsOf(body,-1);
+            foreach(var trim in meshes.Where(m=>m.name.StartsWith("Tt_Stripe")||m.name.StartsWith("Tt_SideStripe")))
+            {
+                var bounds=BoundsOf(trim,0);
+                bool side=trim.name.StartsWith("Tt_SideStripe");
+                float sign=Mathf.Sign(side?bounds.center.x-shell.center.x:bounds.center.z-shell.center.z);
+                float surface=side?(sign>0?shell.max.x:-shell.min.x):(sign>0?shell.max.z:-shell.min.z);
+                float tip=side?(sign>0?bounds.max.x:-bounds.min.x):(sign>0?bounds.max.z:-bounds.min.z);
+                float shift=Mathf.Max(0,surface+.003f-tip);
+                trim.transform.position+=root.transform.TransformVector((side?Vector3.right:Vector3.forward)*sign*shift);
+            }
         }
 
         static readonly Dictionary<string, Material> made = new Dictionary<string, Material>();

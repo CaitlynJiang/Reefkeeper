@@ -19,9 +19,16 @@ namespace Reefkeeper.Corals
         internal bool owned;
         internal Vector3 home;
         internal Quaternion homeRotation;
+        internal bool MustLeavePlayer;
+        IXRSelectInteractor snappedFrom;
+
+        void Update()
+        {
+            if (snappedFrom != null && !snappedFrom.isSelectActive) snappedFrom = null;
+        }
 
         public override bool IsSelectableBy(IXRSelectInteractor interactor) =>
-            !ReefToolMenu.BlocksWorldInput && (owned || (wallet && wallet.isActiveAndEnabled && wallet.Balance >= Price))
+            !ReferenceEquals(interactor,snappedFrom) && !ReefToolMenu.BlocksWorldInput && (owned || (wallet && wallet.isActiveAndEnabled && wallet.Balance >= Price))
             && base.IsSelectableBy(interactor);
 
         public override void ProcessInteractable(XRInteractionUpdateOrder.UpdatePhase phase)
@@ -34,6 +41,7 @@ namespace Reefkeeper.Corals
         protected override void OnSelectEntered(SelectEnterEventArgs args)
         {
             base.OnSelectEntered(args);
+            MustLeavePlayer = player && player.WithinSnapRange(this);
             if(player)player.LiftRecord(this);
             if (owned) return;
             if (!wallet || !wallet.TrySpend(Price,transform.position))
@@ -51,6 +59,12 @@ namespace Reefkeeper.Corals
         {
             base.OnSelectExited(args);
             if (!args.isCanceled && player) player.Release(this);
+        }
+
+        internal void ReleaseToPlayer()
+        {
+            snappedFrom = interactorsSelecting.Count > 0 ? interactorsSelecting[0] : null;
+            interactionManager.CancelInteractableSelection((IXRSelectInteractable)this);
         }
     }
 }
