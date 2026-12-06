@@ -64,6 +64,7 @@ namespace Reefkeeper
         readonly RaycastHit[] hits = new RaycastHit[24];
         readonly ReefScooterContacts contacts = new ReefScooterContacts();
         ReefToolDock[] toolDocks;
+        ReefCargoDock[] cargoDocks;
         Photos.ReefScooterPhotoClip[] photoClips;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -73,6 +74,7 @@ namespace Reefkeeper
             Heading = transform.forward;
             contacts.Capture(transform);
             toolDocks = GetComponentsInChildren<ReefToolDock>(true);
+            cargoDocks = GetComponentsInChildren<ReefCargoDock>(true);
             photoClips = GetComponentsInChildren<Photos.ReefScooterPhotoClip>(true);
             if (!instances.Contains(this)) instances.Add(this);
         }
@@ -321,6 +323,8 @@ namespace Reefkeeper
             if (collider.transform.IsChildOf(transform)) return true;
             // Docked objects deliberately keep their original parent for XRI ownership.
             if (toolDocks != null) foreach (var dock in toolDocks)
+                if (dock && dock.Occupant && collider.transform.IsChildOf(dock.Occupant.transform)) return true;
+            if (cargoDocks != null) foreach (var dock in cargoDocks)
                 if (dock && dock.Occupant && collider.transform.IsChildOf(dock.Occupant.transform)) return true;
             if (photoClips != null) foreach (var clip in photoClips)
                 if (clip && clip.Occupant && collider.transform.IsChildOf(clip.Occupant.transform)) return true;

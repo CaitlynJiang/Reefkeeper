@@ -59,6 +59,7 @@ namespace Reefkeeper
 
         void Update()
         {
+            if(ReefBasketCoralMenu.BlocksInput){ClearPropulsionVelocity();if(scooter)scooter.StopImmediately();return;}
             if (Automated) return;
             bool escape, click, reset, boost, brake, journalBrake;
             Vector2 look;
@@ -126,6 +127,7 @@ namespace Reefkeeper
         // Separate input from motion so a later glove/XR adapter can supply the same commands.
         public void Tick(Vector3 localInput, bool boost, bool brake, float deltaTime)
         {
+            if(ReefBasketCoralMenu.BlocksInput){ClearPropulsionVelocity();return;}
             float dt = Mathf.Clamp(deltaTime, 0, 0.05f);
             Vector3 direction = view.transform.right * localInput.x
                 + Vector3.up * localInput.y + view.transform.forward * localInput.z;
@@ -140,6 +142,7 @@ namespace Reefkeeper
         public void ClearPropulsionVelocity() => Velocity = Vector3.zero;
         public void MovePropelled(Vector3 velocity, float dt)
         {
+            if(ReefBasketCoralMenu.BlocksInput){ClearPropulsionVelocity();return;}
             Velocity = velocity; Braking = Sprinting = false;
             MoveVelocity(Mathf.Clamp(dt, 0, .05f));
         }

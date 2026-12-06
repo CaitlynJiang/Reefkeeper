@@ -104,6 +104,7 @@ namespace Reefkeeper
 
         public void SetOpen(bool value)
         {
+            if(value && ReefBasketCoralMenu.BlocksInput)return;
             if(!Camera.main||!cards)return;
             if(IsOpen==value)return;
             IsOpen=value;

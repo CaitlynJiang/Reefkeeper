@@ -29,6 +29,7 @@ namespace Reefkeeper
         public bool Empty => remaining <= 0;
         public bool Pouring { get; private set; }
         public bool Held => isSelected;
+        public ReefCargoDock CargoDock { get; internal set; }
         public int PelletsRemaining => remaining;
         public int EmptyFeedbackCount { get; private set; }
         public bool DesktopHeld => desktopHand && desktopHand.Holding && isSelected;
@@ -85,6 +86,8 @@ namespace Reefkeeper
         public override bool IsHoverableBy(IXRHoverInteractor interactor) =>
             !ReefToolMenu.BlocksWorldInput && base.IsHoverableBy(interactor);
 
+        protected override void OnSelectEntering(SelectEnterEventArgs args)
+        {if(CargoDock)CargoDock.Release();base.OnSelectEntering(args);}
         protected override void OnSelectEntered(SelectEnterEventArgs args)
         {
             base.OnSelectEntered(args);
@@ -104,7 +107,7 @@ namespace Reefkeeper
             foreach (var c in colliders) c.isTrigger = false;
             Pouring = false; emission = 0; wasAttempting = false;
             AnyHeld = false;
-            if (placed && !isSelected) refill.TryPlace(this);
+            if (placed && !isSelected && !ReefCargoDock.TryStoreReleased(this)) refill.TryPlace(this);
         }
 
         void Update()

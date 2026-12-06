@@ -64,6 +64,14 @@ namespace Reefkeeper
 
         void Update()
         {
+            if(ReefBasketCoralMenu.BlocksInput)
+            {
+                Velocity=Vector3.zero;Gliding=GlidingTogether=Braking=false;
+                surfaceHold.ReleaseAll();surfaceHold.RequireNewStroke();
+                for(int i=0;i<2;i++){hadPalm[i]=false;palmVelocity[i]=Vector3.zero;glideHeld[i]=0;}
+                if(scooter)scooter.StopImmediately();if(simulator)simulator.bodyTranslateMultiplier=0;
+                return;
+            }
             if (!Hands.ReefInput.HandsMode || Automated || simulator && simulator.manipulatingFPS)
                 surfaceHold.ReleaseAll();
             if (!view) return;
@@ -216,6 +224,7 @@ namespace Reefkeeper
 
         public void MovePropelled(Vector3 velocity, float dt)
         {
+            if(ReefBasketCoralMenu.BlocksInput){ClearPropulsionVelocity();return;}
             Braking = false;
             Velocity = velocity;
             body.center = transform.InverseTransformPoint(view.transform.position);

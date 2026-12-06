@@ -104,6 +104,7 @@ namespace Reefkeeper
         void Start() => SeatInitially();
         void StopAndSeat(ReefFeedDispenser item)
         {
+            if(item.CargoDock)item.CargoDock.Release();
             item.GetComponent<ReefUnderwaterThrow>()?.StopMotion();
             var body = item.GetComponent<Rigidbody>(); body.isKinematic = true;
             item.transform.SetPositionAndRotation(RestPosition, RestRotation);

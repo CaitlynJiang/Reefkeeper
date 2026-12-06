@@ -129,6 +129,7 @@ namespace Reefkeeper.Editor
         static void BuildBasket(Transform root, ReefScooterPrototype motor)
         {
             var basket = Node(root, "Basket", new Vector3(0, -.30f, .18f));
+            basket.localRotation=Quaternion.Euler(0,180,0);
             var light = new MeshParts(); var shade = new MeshParts();
             const int count = 32;
             // Separate broad bamboo strips. Small alternating offsets imply weave without a dense texture.
@@ -181,6 +182,7 @@ namespace Reefkeeper.Editor
             var collider = tab.gameObject.AddComponent<BoxCollider>(); collider.size = new Vector3(.075f, .075f, .06f);
             var lid = basket.gameObject.AddComponent<ReefScooterBasketLid>();
             lid.hinge = hinge; lid.scooter = motor; lid.tab = collider; lid.colliders.Clear(); lid.colliders.Add(collider);
+            basket.gameObject.AddComponent<ReefBasketCoralMenu>().lid=lid;
             for (int side = -1; side <= 1; side += 2)
                 Box(basket, side < 0 ? "Hinge left" : "Hinge right", new Vector3(side * .115f, .116f, .137f), new Vector3(.035f, .022f, .025f), brass);
         }

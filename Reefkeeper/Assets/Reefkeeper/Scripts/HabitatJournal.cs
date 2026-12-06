@@ -51,14 +51,9 @@ namespace Reefkeeper
             else if(tab==1)
             {
                 Label("COLLECTED CORALS",new Vector2(-110,118),new Vector2(340,30),22);
-                int start=inventoryPage*6;
-                for(int j=0;j<6&&start+j<habitat.species.Length;j++)
-                {
-                    int id=start+j;float x=-195+(j%3)*195,y=61-(j/3)*107;
-                    Button("Choose "+habitat.species[id].name,new Vector2(x,y),new Vector2(180,97),()=>{if(habitat.Select(id))card.SetOpen(false);},habitat.Count(id)>0?Yellow:new Color(.66f,.79f,.8f));
-                    Picture(habitat.Icon(id),new Vector2(x,y+7),new Vector2(70,70));
-                    Label(habitat.Name(id)+" x"+habitat.Count(id),new Vector2(x,y-31),new Vector2(178,26),13);
-                }
+                ReefCoralGrid.Populate(page.transform,card.OverlayMaterial,font,habitat.species.Length,inventoryPage,
+                    id=>habitat.Icon(id),id=>habitat.Name(id)+" x"+habitat.Count(id),id=>habitat.Count(id)>0,
+                    id=>{if(habitat.Select(id))card.SetOpen(false);},(rect,action)=>buttons.Add((rect,action)));
                 Button("Previous",new Vector2(-235,-121),new Vector2(90,29),()=>{inventoryPage=0;Rebuild();});
                 Button("Next",new Vector2(-130,-121),new Vector2(90,29),()=>{inventoryPage=(inventoryPage+1)%Mathf.CeilToInt(habitat.species.Length/6f);Rebuild();});
                 Button(habitat.Data.testKitUsed?"Test kit claimed":"Get TEST KIT",new Vector2(135,-121),new Vector2(240,29),()=>habitat.GiveTestKit());
