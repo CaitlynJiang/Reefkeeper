@@ -16,7 +16,7 @@ namespace Reefkeeper.Corals
     /// </summary>
     public sealed class ShopCounterItem : XRGrabInteractable
     {
-        public enum Kind { Camera, RecordPlayer }
+        public enum Kind { Camera, RecordPlayer, Cabin }
         public Kind kind;
         [Tooltip("Scallops; 0 means a gift.")] public int price;
         [Tooltip("Once owned, can be picked up and set down anywhere.")] public bool placeable;
@@ -25,7 +25,7 @@ namespace Reefkeeper.Corals
 
         public bool Owned { get; set; }
         public bool Highlighted { get; private set; }
-        public string DisplayName => kind == Kind.Camera ? "Instant camera" : "Record player";
+        public string DisplayName => kind == Kind.Camera ? "Instant camera" : kind == Kind.Cabin ? "Observation cabin" : "Record player";
 
         readonly List<Renderer> outlines = new List<Renderer>();
         bool aimed;

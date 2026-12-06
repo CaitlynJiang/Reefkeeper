@@ -8,12 +8,18 @@ namespace Reefkeeper.Photos
 {
     /// <summary>
     /// An instant photo printed in mid-air in front of the player: it slides out, develops from dark,
-    /// and floats until picked up. Carrying it near the wall deposits it into the matching slot.
-    /// Released prints remain available until their unattended lifetime expires.
+    /// and floats until picked up. Let go of it and it goes to its slot on the photo wall by itself: it flies there
+    /// when the wall is close, otherwise it slips away toward it. Held up to the wall it hangs itself.
+    /// A print that was never picked up stays until its unattended lifetime expires.
     /// </summary>
     public sealed class ReefPrintedPhoto : MonoBehaviour
     {
         public float lifetime = 120f;
+        [Tooltip("Let go for this long and the print goes to the wall (passing it to the other hand doesn't count).")]
+        public float releaseDelay = .35f;
+        [Tooltip("Closer than this to the wall (m), the print flies all the way to its slot.")]
+        public float flyWithin = 3f;
+        bool letGo;
         static readonly HashSet<ReefPrintedPhoto> pending = new HashSet<ReefPrintedPhoto>();
         Texture2D photoTexture;
         string species;
@@ -84,8 +90,9 @@ namespace Reefkeeper.Photos
             grab.retainTransformParent = false;
             ReefUnderwaterThrow.Install(grab, paper: true);
             grab.enabled = false; // not while it is still sliding out
-            grab.selectEntered.AddListener(_ => everHeld = true);
-            grab.selectExited.AddListener(_ => { releasedAt = Time.time; rest = transform.position; });
+            grab.selectEntered.AddListener(_ => { everHeld = true; letGo = false; });
+            // Only a deliberate release sends it off; lost tracking or an opened menu leaves it where it is.
+            grab.selectExited.AddListener(e => { releasedAt = Time.time; rest = transform.position; letGo = !e.isCanceled; });
             born = Time.time;
             releasedAt = born;
             rest = transform.position;
@@ -114,7 +121,44 @@ namespace Reefkeeper.Photos
             if (vanishing || depositing) return;
             if (grab.isSelected) { TryDeposit(); return; }
             if (!everHeld) transform.position = rest + Vector3.up * Mathf.Sin((Time.time - born) * 1.6f) * .006f;
-            if (Time.time - releasedAt > lifetime) Vanish();
+            if (letGo && Time.time - releasedAt > releaseDelay) SendToWall();
+            else if (Time.time - releasedAt > lifetime) Vanish();
+        }
+
+        void SendToWall()
+        {
+            letGo = false;
+            if (ReefPhotoAlbum.Has(species)) { Vanish(); return; }
+            var wall = ReefPhotoWall.For(species);
+            if (!wall || !wall.TryGetSlotPose(species, out var pose)) return; // no wall here: it can be picked up again
+            depositing = true;
+            GetComponent<ReefUnderwaterThrow>()?.StopMotion();
+            grab.enabled = false;
+            bool near = Vector3.Distance(transform.position, pose.position) < flyWithin
+                && Vector3.Dot(transform.position - pose.position, wall.transform.forward) > 0;
+            StartCoroutine(near ? Deposit(wall) : SlipAway(wall, pose.position));
+        }
+
+        /// <summary>The wall is far off: the print lifts, drifts toward it and shrinks to nothing, then appears on the wall.</summary>
+        IEnumerator SlipAway(ReefPhotoWall wall, Vector3 toward)
+        {
+            Vector3 start = transform.position, scale = transform.localScale;
+            Vector3 away = Vector3.ClampMagnitude(toward - start, 1.1f) + Vector3.up * .15f;
+            for (float t = 0; t < 1; t += Time.deltaTime / .7f)
+            {
+                float e = t * t;
+                transform.position = start + away * e + Vector3.up * Mathf.Sin(t * Mathf.PI) * .06f;
+                transform.localScale = scale * (1 - e);
+                yield return null;
+            }
+            transform.localScale = Vector3.zero;
+            if (!ReefPhotoAlbum.Has(species))
+            {
+                ReefPhotoAlbum.Store(species, photoTexture);
+                stored = ReefPhotoAlbum.Get(species) == photoTexture;
+            }
+            vanishing = true;
+            Destroy(gameObject);
         }
 
         bool TryDeposit()

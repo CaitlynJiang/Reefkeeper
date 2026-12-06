@@ -254,7 +254,7 @@ namespace Reefkeeper.Photos
             ReefPrintedPhoto.Spawn(photo, view.transform, name, species);
             Play(printClip, .55f, .25f);
             closeAt = Time.unscaledTime + closeAfterShot;
-            Toast("placeholder text", 4f);
+            Toast("Pinch the photo to look at it", 3f);
         }
 
         Texture2D Capture()
@@ -391,15 +391,16 @@ namespace Reefkeeper.Photos
                 }
             }
             // HUD hint card (outside photo mode); the toast variant drops the glyph.
-            bool showHint = !Active && (hasTarget || showToast);
+            bool framing = frameHeld > 0 || hands && (ReefHands.Get(0).FrameCorner && ReefHands.Get(1).FrameCorner);
+            bool showHint = !Active && (showToast || hasTarget && (framing || AnnounceTarget(hands, dt)));
             hintGroup.alpha = Mathf.MoveTowards(hintGroup.alpha, showHint ? 1 : 0, dt * 4);
             hint.gameObject.SetActive(hintGroup.alpha > 0.001f);
             if (showHint)
             {
                 bool toastCard = showToast && !hasTarget;
                 if (toastCard) SetCard(toast, "Photos hang on the board by the cat stall", false);
-                else SetCard("New species nearby: " + ReefSpecies.DisplayName(target.species),
-                    hands ? "Make a frame with both thumbs and index fingers" : "Press P for photo mode", true);
+                else SetCard(ReefSpecies.DisplayName(target.species),
+                    hands ? "Frame it with both hands" : "Press P for photo mode", true);
                 glyph.localScale = Vector3.one * (!toastCard && frameHeld <= 0 ? 1 + Mathf.Sin(Time.unscaledTime * 4) * .06f : 1);
                 var dim = Fade(Cream, .3f);
                 bool leftOk = !hands || ReefHands.Get(0).FrameCorner, rightOk = !hands || ReefHands.Get(1).FrameCorner;
@@ -408,6 +409,34 @@ namespace Reefkeeper.Photos
                 glyphLens.rectTransform.localScale = Vector3.one * Mathf.Clamp01(frameHeld / holdToEnter);
             }
         }
+
+        /// <summary>
+        /// The hint is a nudge, not a banner: it shows for <see cref="hintSeconds"/> when a new species comes near, and
+        /// not again for that species until <see cref="hintRepeatSeconds"/> later. Busy hands (holding a tool, coral or
+        /// photo, or pinching) keep it away; the gesture itself always works.
+        /// </summary>
+        bool AnnounceTarget(bool hands, float dt)
+        {
+            for (int i = 0; i < 2; i++)
+                if (hands && (ReefInput.HandBusy(i) || ReefHands.Get(i).Pinch)) { announceLeft = 0; return false; }
+            float now = Time.unscaledTime;
+            if (announced != target.species)
+            {
+                announced = target.species;
+                bool rest = announcedAt.TryGetValue(announced, out float last) && now - last < hintRepeatSeconds;
+                announceLeft = rest ? 0 : hintSeconds;
+                if (!rest) announcedAt[announced] = now;
+            }
+            announceLeft -= dt;
+            return announceLeft > 0;
+        }
+        [Header("Nearby hint")]
+        [Min(0), Tooltip("How long the hint shows when a new species comes near (s).")] public float hintSeconds = 3f;
+        [Min(0), Tooltip("The same species is not announced again for this long (s).")] public float hintRepeatSeconds = 60f;
+        [Range(.3f, 1f), Tooltip("Size of the hint card.")] public float hintScale = .6f;
+        string announced;
+        float announceLeft;
+        readonly Dictionary<string, float> announcedAt = new Dictionary<string, float>();
 
         /// <summary>Pill sized to its text (Figma "Pill": 28 px side padding).</summary>
         static void SetPill(Image pill, Text label, string value)
@@ -466,7 +495,8 @@ namespace Reefkeeper.Photos
             finder.gameObject.SetActive(false);
 
             // ---- HUD hint card (Figma "Hint card"): gesture glyph + yellow title + cream body, low in the view
-            hint = MakeCanvas("Photo hint", HintDistance, -.27f, out hintGroup);
+            hint = MakeCanvas("Photo hint", HintDistance, -.31f, out hintGroup);
+            hint.localScale *= hintScale;
             hintCard = Box(hint, "Card", Vector2.zero, new Vector2(700, 112), Panel, disc, 2.1f);
             glyph = Rect(hintCard.transform, "Frame gesture glyph", Vector2.zero, new Vector2(96, 70));
             // Two L's, left hand cream and right hand yellow, closing a rectangle; each half lights while that

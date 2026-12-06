@@ -1,0 +1,349 @@
+using System.Collections;
+using System.Collections.Generic;
+using Reefkeeper.Photos;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Reefkeeper.Corals
+{
+    /// <summary>
+    /// The last thing Lucky Cat sells: a poster for the observation cabin. Until it is bought the cabin is
+    /// not there. Once bought, a call and then hammering come from the building site, so the player can turn to
+    /// it in their own time (the view is never moved); the cabin slowly goes up piece by piece, and then it is
+    /// there to swim into. Lives on the poster in the scene, which can be moved freely.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class ObservationCabinOffer : MonoBehaviour
+    {
+        [Tooltip("Scallops.")] public int price = 150;
+        [Tooltip("The part that is grabbed (has the box collider).")] public GameObject poster;
+        [Tooltip("Goes away together with the poster.")] public Transform stand;
+        [Tooltip("The cabin to build; found by name when empty.")] public GameObject cabin;
+        public string cabinName = "V4 Observation Cabin";
+        [Header("Building")]
+        [Tooltip("From the call until the first piece comes down: time to look round for it (s).")] [Min(0)] public float noticeSeconds = 4f;
+        [Tooltip("From the first piece to the last (s).")] [Min(2f)] public float constructionSeconds = 18f;
+        [Tooltip("How long one piece takes to come down (s).")] [Min(.2f)] public float pieceSeconds = 1.1f;
+        [Tooltip("How far the building can be heard (m).")] [Min(15)] public float hearingRange = 60f;
+        [Tooltip("How dull it sounds while facing away (Hz; lower is duller).")] [Min(300)] public float behindCutoff = 1500f;
+        [Tooltip("How far above its place a piece starts (m).")] public float dropHeight = 1.6f;
+        [Range(0, 1)] public float volume = .8f;
+
+        public bool Built { get; private set; }
+        public bool Building { get; private set; }
+        public ShopCounterItem Item { get; private set; }
+
+        sealed class Piece { public Transform t; public Vector3 home, from; public Quaternion turn; public float start; public bool landed; }
+
+        CoralShop shop;
+        readonly List<Mesh> madeMeshes = new List<Mesh>();
+        ParticleSystem bubbles;
+        Mesh bubbleMesh;
+        AudioSource sound, bed;
+        AudioLowPassFilter soundFilter, bedFilter;
+        AudioClip knock, rumble, fanfare, call;
+
+        /// <summary>Hides the cabin and puts the poster on sale. Called by <see cref="LuckyCatProgress"/>.</summary>
+        public ShopCounterItem Initialize(LuckyCatProgress progress, CoralShop owner)
+        {
+            shop = owner;
+            if (!cabin) cabin = GameObject.Find(cabinName);
+            if (!cabin || !poster) { gameObject.SetActive(false); return null; }
+            cabin.SetActive(false);
+            MakeSounds();
+            Item = progress.SetupItem(poster, ShopCounterItem.Kind.Cabin, price, false);
+            return Item;
+        }
+
+        /// <summary>Starts building. The poster has been paid for.</summary>
+        public void Bought()
+        {
+            if (Built || Building || !cabin) return;
+            Building = true;
+            StartCoroutine(Build());
+        }
+
+        IEnumerator Build()
+        {
+            StartCoroutine(PutAwayStand());
+            shop.Speak("Sold! Building starts now. Listen, it's over by the shipwreck!", LuckyCat.Mood.Happy, 6f);
+            yield return new WaitForSeconds(.9f);
+            MakeEffects();
+            var pieces = MakePieces();
+            var centre = cabin.transform.TransformPoint(new Vector3(0, 1.2f, 0));
+            // Somebody calls from over there, twice, and the water starts to stir: look round.
+            bed.Play();
+            for (int i = 0; i < 2; i++)
+            {
+                sound.PlayOneShot(call, volume);
+                for (float t = 0; t < noticeSeconds * .5f; t += Time.deltaTime)
+                {
+                    bed.volume = Mathf.MoveTowards(bed.volume, volume * .5f, Time.deltaTime * .2f);
+                    if (Random.value < Time.deltaTime * 6) Puff(cabin.transform.position + Vector3.Scale(Random.insideUnitSphere, new Vector3(2, .3f, 2)), 1, .1f);
+                    yield return null;
+                }
+            }
+            float elapsed = 0, lastKnock = -1, total = constructionSeconds + pieceSeconds + .3f, fall = pieceSeconds;
+            while (elapsed < total)
+            {
+                elapsed += Time.deltaTime;
+                if (elapsed > total - 1.5f) bed.volume = Mathf.MoveTowards(bed.volume, 0, Time.deltaTime * volume * .4f);
+                foreach (var p in pieces)
+                {
+                    float t = (elapsed - p.start) / fall;
+                    if (t <= 0 || p.landed) continue;
+                    if (!p.t.gameObject.activeSelf) p.t.gameObject.SetActive(true);
+                    float c = Mathf.Clamp01(t), back = c - 1;
+                    float e = 1 + 2.2f * back * back * back + 1.2f * back * back; // a little past its place, then back
+                    p.t.localPosition = Vector3.LerpUnclamped(p.from, p.home, e);
+                    p.t.localRotation = Quaternion.SlerpUnclamped(p.turn, Quaternion.identity, Mathf.Clamp01(e));
+                    p.t.localScale = Vector3.one * Mathf.SmoothStep(0, 1, c * 1.8f);
+                    if (t < 1) continue;
+                    p.landed = true;
+                    p.t.localPosition = p.home; p.t.localRotation = Quaternion.identity; p.t.localScale = Vector3.one;
+                    Puff(p.t.position, 3, .35f);
+                    if (elapsed - lastKnock > .2f)
+                    {
+                        lastKnock = elapsed;
+                        sound.transform.position = p.t.position; // each knock comes from the piece itself
+                        sound.pitch = Random.Range(.85f, 1.2f);
+                        sound.PlayOneShot(knock, volume * Random.Range(.6f, 1f));
+                    }
+                }
+                yield return null;
+            }
+
+            // Done: the real cabin takes over, gives a little hop, and everything sparkles.
+            sound.pitch = 1; sound.transform.position = centre;
+            cabin.SetActive(true);
+            foreach (var p in pieces) if (p.t) Destroy(p.t.parent.gameObject);
+            foreach (var m in madeMeshes) if (m) Destroy(m);
+            madeMeshes.Clear();
+            sound.PlayOneShot(fanfare, volume);
+            for (int i = 0; i < 60; i++) Puff(centre + Vector3.Scale(Random.onUnitSphere, new Vector3(2.4f, 1.7f, 2.4f)), 1, .1f);
+            var scale = cabin.transform.localScale;
+            for (float t = 0; t < 1; t += Time.deltaTime / .5f)
+            {
+                cabin.transform.localScale = scale * (1 + Mathf.Sin(t * Mathf.PI) * .05f * (1 - t));
+                yield return null;
+            }
+            cabin.transform.localScale = scale;
+            Physics.SyncTransforms();
+            Built = true;
+            yield return new WaitForSeconds(.6f);
+            shop.Speak("Your observation cabin is ready. Swim over and take a seat!", LuckyCat.Mood.Happy, 6f);
+            yield return new WaitForSeconds(3f);
+            Building = false;
+            if (bubbles) Destroy(bubbles.gameObject);
+            if (sound) Destroy(sound.gameObject);
+            if (bed) Destroy(bed.gameObject);
+        }
+
+        IEnumerator PutAwayStand()
+        {
+            if (!stand) yield break;
+            var start = stand.localScale;
+            for (float t = 0; t < 1; t += Time.deltaTime / .4f) { stand.localScale = start * (1 - t * t); yield return null; }
+            stand.gameObject.SetActive(false);
+        }
+
+        // ---------------- the pieces
+
+        /// <summary>Splits the cabin's meshes into their separate parts, to go up from the bottom in turn.</summary>
+        List<Piece> MakePieces()
+        {
+            var pieces = new List<Piece>();
+            var bottoms = new List<float>();
+            foreach (var filter in cabin.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var mesh = filter.sharedMesh;
+                var source = filter.GetComponent<MeshRenderer>();
+                if (!mesh || !source || !source.enabled || !mesh.isReadable) continue;
+                var vertices = mesh.vertices; var normals = mesh.normals; var triangles = mesh.triangles;
+                var parent = new int[vertices.Length];
+                int Find(int i) { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; }
+                var welded = new Dictionary<Vector3Int, int>();
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    parent[i] = i;
+                    var key = Vector3Int.RoundToInt(vertices[i] * 1000);
+                    if (welded.TryGetValue(key, out int same)) parent[i] = Find(same); else welded[key] = i;
+                }
+                for (int i = 0; i < triangles.Length; i += 3)
+                {
+                    parent[Find(triangles[i])] = Find(triangles[i + 1]);
+                    parent[Find(triangles[i + 1])] = Find(triangles[i + 2]);
+                }
+                var groups = new Dictionary<int, List<int>>();
+                foreach (int index in triangles)
+                {
+                    int root = Find(index);
+                    if (!groups.TryGetValue(root, out var list)) groups[root] = list = new List<int>();
+                    list.Add(index);
+                }
+                foreach (var group in groups.Values)
+                {
+                    var map = new Dictionary<int, int>();
+                    var v = new List<Vector3>(); var n = new List<Vector3>(); var t = new List<int>(group.Count);
+                    foreach (int index in group)
+                    {
+                        if (!map.TryGetValue(index, out int at))
+                        {
+                            map[index] = at = v.Count;
+                            v.Add(vertices[index]);
+                            if (normals.Length > 0) n.Add(normals[index]);
+                        }
+                        t.Add(at);
+                    }
+                    var bounds = new Bounds(v[0], Vector3.zero);
+                    foreach (var p in v) bounds.Encapsulate(p);
+                    for (int i = 0; i < v.Count; i++) v[i] -= bounds.center;
+                    var part = new Mesh { name = "Cabin piece" };
+                    part.SetVertices(v);
+                    if (n.Count == v.Count) part.SetNormals(n);
+                    part.SetTriangles(t, 0);
+                    if (n.Count != v.Count) part.RecalculateNormals();
+                    madeMeshes.Add(part);
+
+                    // The cabin itself stays hidden until the end: each piece stands in a holder at its place.
+                    var go = new GameObject("Cabin piece");
+                    go.AddComponent<MeshFilter>().sharedMesh = part;
+                    var r = go.AddComponent<MeshRenderer>();
+                    r.sharedMaterials = source.sharedMaterials;
+                    r.shadowCastingMode = ShadowCastingMode.Off;
+                    var world = filter.transform.TransformPoint(bounds.center);
+                    var holder = new GameObject("Cabin piece (place)").transform;
+                    holder.SetPositionAndRotation(world, filter.transform.rotation);
+                    holder.localScale = filter.transform.lossyScale;
+                    go.transform.SetParent(holder, false);
+                    var outward = Vector3.ProjectOnPlane(world - cabin.transform.position, Vector3.up);
+                    var away = Vector3.up * dropHeight + Vector3.ClampMagnitude(outward, 1.4f) * .7f;
+                    pieces.Add(new Piece
+                    {
+                        t = go.transform, home = Vector3.zero, from = holder.InverseTransformVector(away),
+                        turn = Quaternion.Euler(Random.Range(-50f, 50f), Random.Range(-70f, 70f), Random.Range(-50f, 50f)),
+                    });
+                    bottoms.Add(world.y - bounds.extents.y * .5f);
+                    go.SetActive(false);
+                }
+            }
+            // Bottom first.
+            var order = new List<int>(); for (int i = 0; i < pieces.Count; i++) order.Add(i);
+            order.Sort((a, b) => bottoms[a].CompareTo(bottoms[b]));
+            for (int i = 0; i < order.Count; i++)
+                pieces[order[i]].start = order.Count > 1 ? constructionSeconds * i / (order.Count - 1f) : 0;
+            return pieces;
+        }
+
+        // ---------------- bubbles and sound
+
+        void MakeSounds()
+        {
+            knock = ReefPhotoSounds.BuildKnock(); rumble = ReefPhotoSounds.BuildRumble(4f);
+            fanfare = ReefPhotoSounds.BuildDone(); call = ReefPhotoSounds.BuildCall();
+            sound = Source("Cabin building knocks", out soundFilter);
+            bed = Source("Cabin building water", out bedFilter);
+            bed.clip = rumble; bed.loop = true; bed.volume = 0;
+        }
+
+        /// <summary>Fully directional, and still clear from the far side of the reef.</summary>
+        AudioSource Source(string name, out AudioLowPassFilter filter)
+        {
+            var go = new GameObject(name);
+            go.transform.position = cabin.transform.position + Vector3.up;
+            var a = go.AddComponent<AudioSource>();
+            a.playOnAwake = false; a.spatialBlend = 1; a.spread = 0; a.dopplerLevel = 0; a.priority = 24;
+            a.rolloffMode = AudioRolloffMode.Linear; a.minDistance = 10; a.maxDistance = hearingRange;
+            filter = go.AddComponent<AudioLowPassFilter>();
+            filter.cutoffFrequency = 22000;
+            return a;
+        }
+
+        /// <summary>
+        /// Stereo panning alone can't tell ahead from behind: the sound is duller while the player faces away from it,
+        /// and opens up as they turn towards it.
+        /// </summary>
+        void AimSound(AudioSource source, AudioLowPassFilter filter)
+        {
+            var view = Camera.main;
+            if (!view || !source) return;
+            float ahead = Vector3.Dot(view.transform.forward, (source.transform.position - view.transform.position).normalized);
+            float cutoff = Mathf.Lerp(behindCutoff, 20000, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-.4f, .6f, ahead)));
+            filter.cutoffFrequency = Mathf.Lerp(filter.cutoffFrequency, cutoff, 1 - Mathf.Exp(-Time.deltaTime * 8));
+        }
+
+        void Update()
+        {
+            if (!Building) return;
+            AimSound(sound, soundFilter);
+            AimSound(bed, bedFilter);
+        }
+
+        void MakeEffects()
+        {
+            var opening = FindFirstObjectByType<OpeningDiveSequence>(FindObjectsInactive.Include);
+            var material = opening ? opening.bubbleTemplate : null;
+            if (!material) return;
+            var go = new GameObject("Cabin building bubbles");
+            go.transform.position = cabin.transform.position;
+            bubbles = go.AddComponent<ParticleSystem>();
+            bubbles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = bubbles.main;
+            main.loop = false; main.playOnAwake = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(.9f, 2f);
+            main.startSpeed = 0; main.startSize = new ParticleSystem.MinMaxCurve(.03f, .085f);
+            main.startColor = new Color(.78f, .95f, .97f, .75f);
+            main.maxParticles = 220; main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var emission = bubbles.emission; emission.enabled = false;
+            var shape = bubbles.shape; shape.enabled = false;
+            var velocity = bubbles.velocityOverLifetime; velocity.enabled = true;
+            velocity.space = ParticleSystemSimulationSpace.World; velocity.y = .8f;
+            var size = bubbles.sizeOverLifetime; size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, .4f), new Keyframe(.4f, 1), new Keyframe(1, 0)));
+            bubbleMesh = Bubble();
+            var r = bubbles.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = bubbleMesh;
+            r.sharedMaterial = material; r.shadowCastingMode = ShadowCastingMode.Off;
+            bubbles.Play();
+        }
+
+        /// <summary>A small round bubble: an octahedron divided twice (128 triangles).</summary>
+        static Mesh Bubble()
+        {
+            var v = new List<Vector3> { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back };
+            var t = new List<int> { 0, 4, 3, 0, 3, 5, 0, 5, 2, 0, 2, 4, 1, 3, 4, 1, 5, 3, 1, 2, 5, 1, 4, 2 };
+            for (int step = 0; step < 2; step++)
+            {
+                var middle = new Dictionary<(int, int), int>(); var next = new List<int>();
+                int Mid(int a, int b)
+                {
+                    var key = a < b ? (a, b) : (b, a);
+                    if (!middle.TryGetValue(key, out int m)) { middle[key] = m = v.Count; v.Add(((v[a] + v[b]) * .5f).normalized); }
+                    return m;
+                }
+                for (int i = 0; i < t.Count; i += 3)
+                {
+                    int a = t[i], b = t[i + 1], c = t[i + 2], ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);
+                    next.AddRange(new[] { a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca });
+                }
+                t = next;
+            }
+            var mesh = new Mesh { name = "Round bubble" };
+            mesh.SetVertices(v); mesh.SetNormals(v); mesh.SetTriangles(t, 0);
+            return mesh;
+        }
+
+        void Puff(Vector3 at, int count, float spread)
+        {
+            if (!bubbles) return;
+            for (int i = 0; i < count; i++) bubbles.Emit(new ParticleSystem.EmitParams { position = at + Random.insideUnitSphere * spread }, 1);
+        }
+
+        void OnDestroy()
+        {
+            foreach (var m in madeMeshes) if (m) Destroy(m);
+            if (bubbleMesh) Destroy(bubbleMesh);
+            foreach (var c in new[] { knock, rumble, fanfare, call }) if (c) Destroy(c);
+        }
+    }
+}

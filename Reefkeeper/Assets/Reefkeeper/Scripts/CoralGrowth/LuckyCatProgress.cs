@@ -16,6 +16,7 @@ namespace Reefkeeper.Corals
     /// onto the counter, a gift.</item>
     /// <item>Taking the camera unlocks photo mode; every new photo delivered to the wall pays
     /// <see cref="photoReward"/>. The cat asks for a photo of itself (it takes the coral crab's old place on the wall).</item>
+    /// <item>The last thing to buy: the observation cabin, from its poster (<see cref="ObservationCabinOffer"/>).</item>
     /// <item>The music corner turntable stands on the player's slot and spins while a record plays.</item>
     /// </list>
     /// </summary>
@@ -34,7 +35,8 @@ namespace Reefkeeper.Corals
         CoralShop shop;
         ReefScallopReward wallet;
         Vector3 counterSpot, front, right;
-        ShopCounterItem cameraItem;
+        ShopCounterItem cameraItem, cabinItem;
+        ObservationCabinOffer cabinOffer;
         VinylPlayer vinylPlayer;
         Transform platter, turntable;
         GameObject crate;
@@ -58,6 +60,8 @@ namespace Reefkeeper.Corals
             var placedPlayer = shop.GetComponentInChildren<VinylPlayer>(true);
             crate = placedPlayer && placedPlayer.recordRack ? placedPlayer.recordRack.gameObject : PlaceCrate();
             InitializeVinylShop();
+            cabinOffer = FindFirstObjectByType<ObservationCabinOffer>();
+            if (cabinOffer) cabinItem = cabinOffer.Initialize(this, shop);
             CoralPlanting.CoralPlanted += OnPlanted;
             ReefPhotoAlbum.Changed += OnPhoto;
             shop.Talked += OnTalked;
@@ -294,6 +298,15 @@ namespace Reefkeeper.Corals
                 shop.Speak("It's yours! Frame a shot with both thumbs and index fingers. Every new species photo earns scallops. Try one of me first!", LuckyCat.Mood.Happy, 7f);
                 return;
             }
+            if (item.kind == ShopCounterItem.Kind.Cabin)
+            {
+                // The poster itself is not kept: it goes, and the cabin gets built.
+                if (wallet && !wallet.TrySpend(item.price, item.transform.position)) { StartCoroutine(PutBack(item)); return; }
+                item.Owned = true;
+                StartCoroutine(Keep(item));
+                cabinOffer.Bought();
+                return;
+            }
             if (wallet && !wallet.TrySpend(item.price, item.transform.position))
                 Debug.LogWarning($"[Counter] {item.DisplayName} taken without enough scallops ({wallet.Balance}/{item.price})");
             item.Owned = true;
@@ -340,7 +353,7 @@ namespace Reefkeeper.Corals
             }
             if (gazed != target) { if (gazed) gazed.SetAim(false); gazed = target; if (gazed) gazed.SetAim(true); }
             ShopCounterItem show = null;
-            foreach (var item in new[] { cameraItem })
+            foreach (var item in new[] { cameraItem, cabinItem })
                 if (item && !item.isSelected && (item.isHovered || item.Highlighted) && !item.Owned) { show = item; break; }
             ShowTag(view, show);
 
@@ -390,6 +403,14 @@ namespace Reefkeeper.Corals
         {
             var go = Place(prefab, along);
             if (!go) return null;
+            var item = SetupItem(go, kind, price, placeable);
+            StartCoroutine(PopIn(go.transform));
+            return item;
+        }
+
+        /// <summary>Makes an object with a box collider something to take from the shop.</summary>
+        public ShopCounterItem SetupItem(GameObject go, ShopCounterItem.Kind kind, int price, bool placeable)
+        {
             go.SetActive(false);
             var body = go.AddComponent<Rigidbody>(); body.isKinematic = true; body.useGravity = false;
             var item = go.AddComponent<ShopCounterItem>();
@@ -401,7 +422,6 @@ namespace Reefkeeper.Corals
             go.SetActive(true);
             item.BuildOutline();
             IgnoreBodies(item);
-            StartCoroutine(PopIn(go.transform));
             return item;
         }
 
@@ -421,6 +441,19 @@ namespace Reefkeeper.Corals
                 yield return null;
             }
             t.localScale = target;
+        }
+
+        /// <summary>It could not be paid for after all: out of the hand and back where it was.</summary>
+        IEnumerator PutBack(ShopCounterItem item)
+        {
+            var parent = item.transform.parent;
+            Vector3 at = item.transform.localPosition; var turn = item.transform.localRotation;
+            yield return null; // not from inside the select event
+            if (!item) yield break;
+            if (item.isSelected) item.interactionManager.CancelInteractableSelection((IXRSelectInteractable)item);
+            item.transform.SetParent(parent, false);
+            item.transform.SetLocalPositionAndRotation(at, turn);
+            Refuse(item);
         }
 
         /// <summary>The camera goes into the player's gear: let go of it and shrink it away.</summary>
