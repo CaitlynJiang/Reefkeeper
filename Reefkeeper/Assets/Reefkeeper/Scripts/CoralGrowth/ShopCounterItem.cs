@@ -25,7 +25,8 @@ namespace Reefkeeper.Corals
 
         public bool Owned { get; set; }
         public bool Highlighted { get; private set; }
-        public string DisplayName => kind == Kind.Camera ? "Instant camera" : kind == Kind.Cabin ? "Observation cabin" : "Record player";
+        [Tooltip("Name in the cat's lines; empty uses the kind's name.")] public string label;
+        public string DisplayName => !string.IsNullOrEmpty(label) ? label : kind == Kind.Camera ? "Instant camera" : kind == Kind.Cabin ? "Observation cabin" : "Record player";
 
         readonly List<Renderer> outlines = new List<Renderer>();
         bool aimed;

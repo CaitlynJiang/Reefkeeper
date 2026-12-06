@@ -10,7 +10,7 @@ namespace Reefkeeper.Corals
     /// and follows the time of day (none by day, full at night).
     /// </summary>
     [DisallowMultipleComponent, RequireComponent(typeof(CoralGrowth))]
-    public sealed class CoralNightGlow : MonoBehaviour
+    public sealed class CoralNightGlow : GlowLightSource
     {
         [Tooltip("The two colours the light drifts between.\n光在两种颜色之间缓慢变化")]
         public Color colorA = new Color(0.62f, 0.30f, 1f);
@@ -23,8 +23,6 @@ namespace Reefkeeper.Corals
         [Range(0f, 2f)] public float haloStrength = 1f;
 
         const int MaxTips = 14;
-
-        internal static readonly List<CoralNightGlow> Active = new List<CoralNightGlow>();
 
         CoralGrowth coral;
         Transform shown;
@@ -51,8 +49,20 @@ namespace Reefkeeper.Corals
             phase = Mathf.Repeat(transform.position.x * 5.1f + transform.position.z * 3.7f, Mathf.PI * 2f);
         }
 
-        void OnEnable() { Active.Add(this); CoralGlowRenderer.Ensure(); }
-        void OnDisable() => Active.Remove(this);
+        internal static new readonly List<CoralNightGlow> Active = new List<CoralNightGlow>();   // for the halos
+
+        protected override void OnEnable() { Active.Add(this); base.OnEnable(); }
+        protected override void OnDisable() { Active.Remove(this); base.OnDisable(); }
+
+        internal override bool TryGetLight(float time, out Vector3 position, out float reach, out Color color)
+        {
+            position = default; reach = 0f; color = default;
+            if (lightStrength <= 0f || !Refresh()) return false;
+            position = Centre;
+            reach = Reach;
+            color = ColorAt(time).linear * (lightStrength * PulseAt(time) * Power);
+            return true;
+        }
 
         /// <summary>Re-reads the shape when the coral has changed stage. False if there is nothing to show.</summary>
         internal bool Refresh()

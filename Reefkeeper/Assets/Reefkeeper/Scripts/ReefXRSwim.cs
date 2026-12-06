@@ -29,6 +29,8 @@ namespace Reefkeeper
         public float strokeMaxSpeed = 3f;
         [Tooltip("Palm this far from the head counts as an outstretched arm (m).")]
         public float glideReach = 0.42f;
+        [Tooltip("A hand further than this under the head hangs at the side: resting, not gliding (m).\n手垂到头部以下这么多时不算滑行")]
+        public float restingHandDrop = 0.4f;
         public float glideHoldSeconds = 0.35f;
         [Tooltip("Glide speed as a fraction of cruise speed.\n滑行速度")]
         public float glideSpeed = 0.55f;
@@ -138,7 +140,7 @@ namespace Reefkeeper
                 Vector3 palmFacing = space.TransformDirection(hand.Palm.rotation * Vector3.down);
                 thrust += StrokeThrust(space.TransformVector(palmVelocity[i]), palmFacing, strokeMinSpeed) * strokeGain;
 
-                bool armOut = relative.magnitude > glideReach && palmVelocity[i].magnitude < 0.25f;
+                bool armOut = relative.magnitude > glideReach && relative.y > -restingHandDrop && palmVelocity[i].magnitude < 0.25f;
                 glideHeld[i] = armOut ? glideHeld[i] + dt : 0;
                 if (glideHeld[i] >= glideHoldSeconds) glide += space.TransformDirection(hand.Palm.rotation * Vector3.forward);
             }

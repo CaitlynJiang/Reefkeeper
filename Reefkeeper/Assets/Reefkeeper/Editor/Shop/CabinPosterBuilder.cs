@@ -13,7 +13,7 @@ namespace Reefkeeper.ShopTools
     public static class CabinPosterBuilder
     {
         const string Art = "Assets/Reefkeeper/Textures/Shop/ObservationCabinPoster.png";
-        const string PrefabPath = "Assets/Reefkeeper/Prefabs/Shop/CabinPoster.prefab";
+        const string PrefabPath = "Assets/Reefkeeper/Resources/Shop/CabinPoster.prefab";
         const string MatDir = "Assets/Reefkeeper/Materials/CabinPoster";
         const float Width = .6f, Height = .8f, Thickness = .035f, Centre = .98f;
 

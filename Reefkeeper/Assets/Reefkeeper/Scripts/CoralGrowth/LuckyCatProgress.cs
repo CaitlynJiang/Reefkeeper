@@ -325,6 +325,7 @@ namespace Reefkeeper.Corals
         public void OnItemTaken(ShopCounterItem item)
         {
             if (!item || item.Owned) return;
+            if (item.kind == ShopCounterItem.Kind.Cabin) return;   // ObservationCabinOffer takes its own payment
             if (item.kind == ShopCounterItem.Kind.Camera)
             {
                 item.Owned = true; CameraOwned = true;

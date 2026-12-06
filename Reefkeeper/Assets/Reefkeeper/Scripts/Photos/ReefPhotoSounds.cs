@@ -97,6 +97,38 @@ namespace Reefkeeper.Photos
             });
         }
 
+        /// <summary>Bronze set in place: a short metallic clank with inharmonic ring.</summary>
+        public static AudioClip BuildClank()
+        {
+            var random = new System.Random(53);
+            return Make("Build clank", .6f, (t, i) =>
+            {
+                float hit = (float)(random.NextDouble() * 2 - 1) * Mathf.Exp(-t * 260) * .8f;
+                float ring = (Mathf.Sin(t * 2 * Mathf.PI * 415) + .7f * Mathf.Sin(t * 2 * Mathf.PI * 1027) + .45f * Mathf.Sin(t * 2 * Mathf.PI * 1903)) * Mathf.Exp(-t * 7);
+                return (hit + ring * .32f) * .6f * Mathf.Clamp01((.6f - t) / .1f);
+            });
+        }
+
+        /// <summary>A lamp coming on: a tiny glassy tick.</summary>
+        public static AudioClip BuildTick() => Make("Build tick", .18f, (t, i) =>
+            (Mathf.Sin(t * 2 * Mathf.PI * 2350) + .4f * Mathf.Sin(t * 2 * Mathf.PI * 3530)) * Mathf.Exp(-t * 38) * .35f * Mathf.Clamp01(t / .002f));
+
+        /// <summary>A whale's long rising call with a slow wobble, softened as if heard through the water.</summary>
+        public static AudioClip WhaleCall()
+        {
+            float phase = 0, low = 0;
+            return Make("Whale call", 3.2f, (t, i) =>
+            {
+                float u = t / 3.2f;
+                float f = 170 + 330 * Mathf.Sin(Mathf.PI * Mathf.Min(1, u * 1.25f) * .5f) - 120 * Mathf.Max(0, u - .7f) / .3f + 9 * Mathf.Sin(t * 2 * Mathf.PI * 5.5f);
+                phase += f / Rate;
+                float tone = Mathf.Sin(phase * 2 * Mathf.PI) + .35f * Mathf.Sin(phase * 4 * Mathf.PI) + .12f * Mathf.Sin(phase * 6 * Mathf.PI);
+                low = Mathf.Lerp(low, tone, .25f);
+                float env = Mathf.Clamp01(t / .35f) * Mathf.Clamp01((3.2f - t) / .9f);
+                return low * env * .38f;
+            });
+        }
+
         /// <summary>Finished: four rising bells and a shimmer.</summary>
         public static AudioClip BuildDone()
         {

@@ -184,6 +184,7 @@ namespace Reefkeeper.Photos
             block.SetFloat(Emission, photo ? .45f : .2f);
             slot.SetPropertyBlock(block);
             if (labels) Label(i, photo ? displayName : "???");
+            Note(i, photo ? MucusNote(id) : null);
             if (reveals[i] != null) { StopCoroutine(reveals[i]); reveals[i] = null; }
             if (pop && photo && isActiveAndEnabled) reveals[i] = StartCoroutine(Develop(i));
         }
@@ -213,6 +214,65 @@ namespace Reefkeeper.Photos
             RenderTexture.active = previous;
             placeholders[i] = rt;
             return rt;
+        }
+
+        [Tooltip("Pin a small note beside the photos of corals that make mucus.")] public bool mucusNotes = true;
+        GameObject[] notes;
+        TextMesh[] noteTexts;
+
+        /// <summary>The note for corals whose grown colonies make collectable mucus, or null.</summary>
+        string MucusNote(string id)
+        {
+            if (!mucusNotes) return null;
+            if (id == Mucus.MucusProducer.BranchCoral) return "When grown:\nmakes mucus.\nCollect it!";
+            if (id == Mucus.MucusProducer.TendrilCoral) return "When grown:\nglowing mucus\nat night. Collect it!";
+            return null;
+        }
+
+        /// <summary>A yellow sticky note stuck on the card's upper corner, tilted a little; null text takes it down.</summary>
+        void Note(int i, string text)
+        {
+            notes ??= new GameObject[slots.Length];
+            if (text == null) { if (notes[i]) { notes[i].SetActive(false); noteTexts[i].gameObject.SetActive(false); } return; }
+            if (!notes[i])
+            {
+                var slot = slots[i];
+                var b = slot.bounds;
+                var parent = i < cards.Length && cards[i] ? cards[i] : slot.transform;
+                var note = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(note.GetComponent<Collider>());
+                note.name = "Mucus note " + ReefSpecies.All[speciesAt[i]].id;
+                note.transform.SetParent(parent, true);
+                var facing = ReefPhotoCaption.FacingRotation(slot, transform.forward, transform.up);
+                // the viewer's right is the board's -right; the note overlaps the card's top corner
+                note.transform.SetPositionAndRotation(b.center - transform.right * (b.extents.magnitude * .55f) + transform.up * .055f + transform.forward * .012f,
+                    facing * Quaternion.Euler(0, 0, -9f));
+                var scale = new Vector3(.085f, .068f, .002f);
+                var p = note.transform.parent.lossyScale;
+                note.transform.localScale = new Vector3(scale.x / p.x, scale.y / p.y, scale.z / p.z);
+                var r = note.GetComponent<MeshRenderer>();
+                var m = new Material(Shader.Find("Reefkeeper/UnderWater/Toon") ?? Shader.Find("Universal Render Pipeline/Unlit"));
+                m.SetColor("_BaseColor", new Color(.98f, .88f, .48f));
+                if (m.HasProperty("_Emission")) m.SetFloat("_Emission", .45f);
+                r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                // The text sits beside the note under the same parent (like the card's name), so it isn't squashed by the note's scale.
+                var label = new GameObject("Mucus note text").AddComponent<TextMesh>();
+                label.transform.SetParent(note.transform.parent, false);
+                label.transform.SetPositionAndRotation(note.transform.position + transform.forward * .0022f, note.transform.rotation);
+                label.transform.localScale = Vector3.one;
+                var hud = FindFirstObjectByType<ReefCleaningHUD>(FindObjectsInactive.Include);
+                label.font = hud && hud.boldFont ? hud.boldFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                label.anchor = TextAnchor.MiddleCenter; label.alignment = TextAlignment.Center; label.fontSize = 64;
+                label.gameObject.AddComponent<ReefPhotoCaption>().Bind(label);
+                notes[i] = note;
+                noteTexts ??= new TextMesh[slots.Length];
+                noteTexts[i] = label;
+            }
+            notes[i].SetActive(true);
+            var text3d = noteTexts[i];
+            text3d.gameObject.SetActive(true);
+            var area = ReefPhotoCaption.BoundsIn(notes[i].GetComponent<Renderer>(), text3d.transform).size;
+            text3d.GetComponent<ReefPhotoCaption>().SetCaption(text, new Vector2(area.x * .86f, area.y * .8f), .0045f);
         }
 
         void Label(int i, string text)
