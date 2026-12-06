@@ -7,10 +7,10 @@ using UnityEngine.Rendering;
 namespace Reefkeeper
 {
     /// <summary>
-    /// One stop of the <see cref="SwimTour"/>: a coral that glows while it is the tour's current target
-    /// (halo, rising motes and a light pillar that stays readable from afar), and blooms into its last
-    /// growth stage when the player swims into it. Drawn with the coral glow halo shader, by day and night.
-    /// 巡礁挑战的一个珊瑚点：轮到它时发光，玩家游到后珊瑚长大并发放扇贝。
+    /// One stop of the <see cref="SwimTour"/>: a scallop shell that glows while it is the tour's current
+    /// target (halo, rising motes and a light pillar that stays readable from afar), sways gently while
+    /// it waits, and hops and spins when the player swims into it. Drawn with the coral glow halo shader,
+    /// by day and night. 巡礁挑战的一个贝壳点：轮到它时发光，玩家游到后贝壳弹跳并发放扇贝。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class SwimTourPoint : GlowLightSource
@@ -32,10 +32,8 @@ namespace Reefkeeper
         [Min(0)] public float holdSeconds;
         [Tooltip("Glow centre, relative to this point.\n发光中心偏移")]
         public Vector3 centreOffset = new Vector3(0, .45f, 0);
-        [Tooltip("Coral that blooms when reached (optional).\n到达后长大的珊瑚")]
-        public CoralGrowth coral;
-        [Tooltip("Growth stage the coral waits at before it is reached.\n到达前的生长阶段")]
-        [Min(0)] public int dormantStage = 1;
+        [Tooltip("Shell model that sways while lit and hops when reached (optional).\n贝壳模型")]
+        public Transform model;
         public Color colorA = new Color(.30f, 1f, .86f);
         public Color colorB = new Color(1f, .86f, .42f);
         [Range(0, 3)] public float glowStrength = 1f;
@@ -50,8 +48,12 @@ namespace Reefkeeper
         const int Motes = 12, BurstMotes = 16, BeaconHalos = 9;
         const float FadeIn = .7f, BurstSeconds = 1.3f;
 
+        const float HopSeconds = .9f;
+
         State state;
-        float glow, burstAge = -1;
+        float glow, burstAge = -1, hopAge = -1, sway;
+        Vector3 modelPosition, modelScale;
+        Quaternion modelRotation;
         static Shader haloShader;
         Material material;
         Mesh mesh;
@@ -80,6 +82,7 @@ namespace Reefkeeper
             meshRenderer.lightProbeUsage = LightProbeUsage.Off;
             meshRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
             meshRenderer.enabled = false;
+            if (model) { modelPosition = model.localPosition; modelRotation = model.localRotation; modelScale = model.localScale; }
             ResetDormant();
         }
 
@@ -96,29 +99,57 @@ namespace Reefkeeper
             if (material) Destroy(material);
         }
 
-        /// <summary>Back to an unlit coral at its dormant stage.</summary>
+        /// <summary>Back to an unlit, resting shell.</summary>
         public void ResetDormant()
         {
-            state = State.Dormant; glow = 0; burstAge = -1;
-            if (coral && coral.StageCount > 0) coral.SetStage(Mathf.Min(dormantStage, coral.StageCount - 1), false);
+            state = State.Dormant; glow = 0; burstAge = hopAge = -1; sway = 0;
+            PoseModel(0, -1);
         }
 
         /// <summary>Becomes the tour's current target: starts glowing.</summary>
         public void Light() { if (state != State.Collected) state = State.Lit; }
 
-        /// <summary>Reached: the glow bursts and fades, the coral blooms.</summary>
+        /// <summary>Reached: the glow bursts and fades, the shell hops and spins.</summary>
         public void Collect()
         {
             if (state == State.Collected) return;
-            state = State.Collected; burstAge = 0;
-            if (coral && coral.StageCount > 0) coral.SetStage(coral.StageCount - 1, true);
+            state = State.Collected; burstAge = 0; hopAge = 0;
         }
 
-        /// <summary>Tour finished earlier in this save: grown coral, no glow.</summary>
+        /// <summary>Tour finished earlier in this save: resting shell, no glow.</summary>
         public void ShowCollected()
         {
-            state = State.Collected; glow = 0; burstAge = -1;
-            if (coral && coral.StageCount > 0) coral.SetStage(coral.StageCount - 1, false);
+            state = State.Collected; glow = 0; burstAge = hopAge = -1; sway = 0;
+            PoseModel(0, -1);
+        }
+
+        void AnimateModel(float dt)
+        {
+            if (!model) return;
+            // A slow sway while lit (eased in and out), and a springy hop with one full turn when reached.
+            sway = Mathf.MoveTowards(sway, state == State.Lit ? 1 : 0, dt / FadeIn);
+            if (hopAge >= 0) { hopAge += dt; if (hopAge > HopSeconds) hopAge = -1; }
+            PoseModel(sway, hopAge);
+        }
+
+        void PoseModel(float swayWeight, float hop)
+        {
+            if (!model) return;
+            float t = Time.time;
+            float lift = swayWeight * .03f * Mathf.Sin(t * 1.3f);
+            float yaw = swayWeight * 6f * Mathf.Sin(t * .9f);
+            float squash = 1, spin = 0;
+            if (hop >= 0)
+            {
+                float u = hop / HopSeconds;
+                lift += .3f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(u / .7f));
+                spin = 360f * Mathf.SmoothStep(0, 1, Mathf.Clamp01(u / .8f));
+                squash = 1 + .22f * Mathf.Exp(-5f * u) * Mathf.Sin(u * 22f);
+            }
+            model.localPosition = modelPosition + Vector3.up * lift;
+            model.localRotation = Quaternion.Euler(0, yaw + spin, 0) * modelRotation;
+            float side = 1 / Mathf.Sqrt(squash);
+            model.localScale = Vector3.Scale(modelScale, new Vector3(side, squash, side));
         }
 
         internal override bool TryGetLight(float time, out Vector3 position, out float reach, out Color color)
@@ -132,6 +163,7 @@ namespace Reefkeeper
         {
             if (!meshRenderer) return;
             float dt = Time.deltaTime;
+            AnimateModel(dt);
             if (state == State.Lit) glow = Mathf.MoveTowards(glow, 1, dt / FadeIn);
             else if (state == State.Collected && burstAge >= 0) glow = Mathf.MoveTowards(glow, 0, dt / BurstSeconds);
             else glow = Mathf.MoveTowards(glow, 0, dt / FadeIn);

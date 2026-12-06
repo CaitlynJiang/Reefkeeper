@@ -34,7 +34,7 @@ namespace Reefkeeper
         [Tooltip("Hide the arrow when the target is within this angle of the view centre.\n目标在视野内时隐藏箭头")]
         [Range(5, 60)] public float arrowHideAngle = 26f;
         public string introTitle = "Reef tour";
-        public string introLine = "Glowing corals woke up around the reef. Swim to each one!";
+        public string introLine = "Glowing scallops lit up around the reef. Swim to each one!";
         public string finishTitle = "Reef tour complete!";
         public string finishLine = "Lucky Cat has a job for you next.";
 
@@ -78,7 +78,7 @@ namespace Reefkeeper
         /// <summary>Objective line for the HUD and palm card; empty when not running.</summary>
         public string Objective => !running || finishing ? "" : Target
             ? $"Swim to {Target.title} ({index + 1}/{points.Length})"
-            : "Follow the glowing corals";
+            : "Follow the glowing scallops";
 
         /// <summary>The journal's tutorial toggle: the next lesson ends in the tour even if already done.</summary>
         public static void QueueReplay() => replayQueued = true;
