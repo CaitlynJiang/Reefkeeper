@@ -58,10 +58,11 @@ namespace Reefkeeper
         public bool EditorHandPreview { get; set; }
         public bool FollowsHand => handLayout;
         RectTransform printRect, controlsButton, closeButton;
-        RectTransform skeletonButton, tutorialButton;
+        RectTransform skeletonButton, scallopButton, tutorialButton;
         Image tutorialButtonImage;
         OpeningDiveSequence opening;
         public bool TutorialEnabled => SwimLesson.Running || opening && opening.showSwimLesson;
+        ReefScallopReward wallet;
         Text skeletonLabel;
         Hands.ReefHandOverlay skeleton;
         Text objectiveText;
@@ -92,6 +93,7 @@ namespace Reefkeeper
             // Stored in Resources so Android builds retain the overlay shader.
             OverlayMaterial=new Material(Resources.Load<Shader>("DiveCards/JournalOverlay")){name="Journal UI overlay"};
             generated.Add(OverlayMaterial);
+            wallet = GetComponent<ReefScallopReward>();
             opening = FindFirstObjectByType<OpeningDiveSequence>(FindObjectsInactive.Include);
             skeleton = gameObject.AddComponent<Hands.ReefHandOverlay>();
             cards=new GameObject("Dive journal / PVC cards").transform;
@@ -200,12 +202,18 @@ namespace Reefkeeper
         public bool ClickUI(Ray ray)
         {
             if (Hit(tutorialButton, ray)) { ToggleTutorial(); return true; }
+            if (Hit(scallopButton, ray))
+            {
+                wallet.Award(50, scallopButton.position);
+                return true;
+            }
             if(Hit(skeletonButton,ray)){skeleton.Toggle();return true;}
             if(Hit(closeButton,ray)){SetOpen(false);return true;}
             if(Hit(controlsButton,ray)){controlsPage=!controlsPage;if(habitatJournal)habitatJournal.ShowControls(controlsPage);return true;}
             for(int i=0;i<4;i++)if(Hit((RectTransform)tabs[i],ray)){SelectTab(i);return true;}
             return habitatJournal && habitatJournal.Click(ray);
         }
+
         /// <summary>Explicit debug opt-in. Surface clicks queue it for entry; underwater clicks start now.</summary>
         public bool ToggleTutorial()
         {
@@ -382,7 +390,13 @@ namespace Reefkeeper
             skeleton.VisibilityChanged += visible => skeletonLabel.text = visible ? "Skeleton: ON" : "Skeleton: OFF";
             closeButton=Panel(canvas.transform,"Close journal",new Vector2(286,184),new Vector2(40,33),new Color(.96f,.90f,.75f)).rectTransform;
             Print(closeButton,"X",Vector2.zero,new Vector2(38,32),19,ink);
-            Print(canvas.transform,"A LITTLE HELP FROM LUCKY CAT",new Vector2(-85,-188),new Vector2(420,24),14,ink);
+            Print(canvas.transform,"A LITTLE HELP FROM LUCKY CAT",new Vector2(-135,-188),new Vector2(330,24),14,ink);
+            if (wallet)
+            {
+                scallopButton = Panel(canvas.transform, "Debug scallops", new Vector2(137,-184),
+                    new Vector2(180,39), new Color(.98f,.83f,.43f)).rectTransform;
+                Print(scallopButton, "Debug +50 scallops", Vector2.zero, new Vector2(176,37), 17, ink);
+            }
             var texture=Resources.Load<Texture2D>("DiveCards/LuckyCatStamp");
             if(texture)
             {
