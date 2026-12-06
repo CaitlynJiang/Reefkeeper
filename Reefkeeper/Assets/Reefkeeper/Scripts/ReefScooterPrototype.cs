@@ -202,7 +202,7 @@ namespace Reefkeeper
             var tools = FindFirstObjectByType<ReefBrushPickup>();
             var corals = FindFirstObjectByType<ReefCoralPickup>();
             // On G, an aimed stored tool takes priority over the scooter beneath it.
-            if (tools && (tools.Carrying || tools.AimingAtDockedTool()) || corals && corals.Held) return false;
+            if (tools && (tools.Carrying || tools.AimingAtDockedTool()) || corals && corals.Held || ReefCoralCapsule.OwnsDesktopAim(camera)) return false;
             int count = Physics.RaycastNonAlloc(camera.transform.position, offset.normalized, hits, offset.magnitude, obstacleMask, QueryTriggerInteraction.Ignore);
             if (count == hits.Length) return false;
             for (int i=0; i<count; i++)
@@ -320,6 +320,9 @@ namespace Reefkeeper
 
         bool IsAttachedCollider(Collider collider)
         {
+            // Scene queries still see solid XRI grab targets even when contact overrides
+            // exclude every layer. This includes cargo mounted on another scooter.
+            if (collider.excludeLayers.value == -1 && collider.includeLayers.value == 0) return true;
             if (collider.transform.IsChildOf(transform)) return true;
             // Docked objects deliberately keep their original parent for XRI ownership.
             if (toolDocks != null) foreach (var dock in toolDocks)

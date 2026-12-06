@@ -18,28 +18,22 @@ namespace Reefkeeper.Editor
             if(Application.isPlaying)throw new System.InvalidOperationException("Exit Play Mode first.");
             var scene=EditorSceneManager.OpenScene("Assets/Reefkeeper/Scenes/ShallowReef_V3.unity");
             var ship=Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).First(t=>t.name.StartsWith("Shipwreck"));
-            var rackSlots=ship.GetComponentsInChildren<RackSocket>().OrderBy(s=>s.name).Take(5).ToArray();
-            if(rackSlots.Length!=5)throw new System.InvalidOperationException("The shipwreck must have five authored sockets.");
+            var rackSlots=ship.GetComponentsInChildren<RackSocket>().OrderBy(s=>s.name).ToArray();
             var root=new GameObject("V4 Shipwreck Habitat");var habitat=root.AddComponent<ShipwreckHabitat>();
             habitat.species=AssetDatabase.FindAssets("t:Prefab",new[]{"Assets/Reefkeeper/Prefabs/CoralGrowth"})
                 .Select(g=>AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(g)).GetComponent<CoralGrowth>()).Where(c=>c).OrderBy(c=>c.name).ToArray();
             habitat.slots=rackSlots.Select(s=>s.transform).ToArray();habitat.visitors=new[]{"Fish1","Fish3"}.Select(n=>AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Reefkeeper/Generated/AnimatedFish/"+n+".prefab")).ToArray();
-            Directory.CreateDirectory("Assets/Reefkeeper/Generated/V4");
-            var mat = Resources.Load<Material>("PlacementHologram");
-            if (!mat) throw new System.InvalidOperationException("Missing placement hologram material.");
-            for(int i=0;i<rackSlots.Length;i++)
+            habitat.deck = ship.GetComponent<MeshCollider>();
+            if (!habitat.deck) throw new System.InvalidOperationException("Missing shipwreck hull collider.");
+            foreach (var socket in rackSlots)
             {
-                var socket=rackSlots[i];if(socket.moss)Object.DestroyImmediate(socket.moss.gameObject);
-                var spot=socket.gameObject.AddComponent<HabitatSpot>();spot.index=i;
-                var surface=GameObject.CreatePrimitive(PrimitiveType.Cylinder);surface.name="Habitat pad "+(i+1);surface.transform.SetParent(socket.transform,false);
-                surface.transform.localPosition=new Vector3(0,.025f,0);
-                var scale=socket.transform.lossyScale;surface.transform.localScale=new Vector3(.85f/scale.x,.025f/scale.y,.85f/scale.z);
-                surface.GetComponent<Renderer>().sharedMaterial=mat;
-                // An invisible selection volume remains reachable after placing the displayed coral.
-                var box=socket.gameObject.AddComponent<BoxCollider>();box.isTrigger=true;box.center=new Vector3(0,.3f/scale.y,0);box.size=new Vector3(.9f/scale.x,.7f/scale.y,.9f/scale.z);
+                if(socket.moss)Object.DestroyImmediate(socket.moss.gameObject);
                 Object.DestroyImmediate(socket);
             }
-            var center=new GameObject("Habitat fish orbit").transform;center.SetParent(root.transform);center.position=(habitat.slots[0].position+habitat.slots[1].position+habitat.slots[2].position)/3+Vector3.up;
+            var center=new GameObject("Habitat fish orbit").transform;center.SetParent(root.transform);
+            center.position=habitat.slots.Length>=3
+                ? (habitat.slots[0].position+habitat.slots[1].position+habitat.slots[2].position)/3+Vector3.up
+                : habitat.deck.bounds.center+Vector3.up;
             habitat.visitorCenter=center;
             var workshop=Object.FindFirstObjectByType<ReefWorkshop>();
             workshop.desktopPlayer.transform.position=new Vector3(2.3f,1.4f,6.4f);workshop.desktopPlayer.transform.rotation=Quaternion.identity;

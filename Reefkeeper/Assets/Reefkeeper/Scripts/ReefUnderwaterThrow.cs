@@ -155,6 +155,12 @@ namespace Reefkeeper
             pending = false;
         }
 
+        public void Launch(Vector3 velocity)
+        {
+            StopMotion();
+            BeginFlight(velocity, Vector3.zero);
+        }
+
         void BeginFlight(Vector3 velocity, Vector3 angular)
         {
             if (!body || !grab || grab.isSelected || !grab.isActiveAndEnabled) return;

@@ -59,8 +59,6 @@ namespace Reefkeeper
         {
             get
             {
-                var habitat = ShipwreckHabitat.Instance;
-                if (habitat && habitat.Data != null) return "Wreck visitors: " + habitat.UnlockedCount + " / 2";
                 if (shop && shop.AwaitingJournal) return "Open your dive journal";
                 if (planting) return planting.Objective;
                 return pickup && pickup.workshop.Progress >= .995f ? "Nursery restored" : "Clean the nursery frame";
@@ -117,6 +115,12 @@ namespace Reefkeeper
             prompt = Rect("Context hint", go.transform, new Vector2(0.5f, 0), new Vector2(0, 74), new Vector2(352, 62));
             Background(prompt);
             promptLabel = Label(prompt, "Hint text", Vector2.zero, new Vector2(300, 38), 19);
+            if (ShipwreckHabitat.Instance)
+            {
+                promptLabel.resizeTextForBestFit = true;
+                promptLabel.resizeTextMinSize = 12;
+                promptLabel.resizeTextMaxSize = 18;
+            }
             promptIcon = Icon(prompt, "Input glyph", new Vector2(-132, 0), new Vector2(42, 42));
 
             helpPanel = Rect("Foldable controls", go.transform, new Vector2(0, 1), new Vector2(228, -354), new Vector2(408, 468));
@@ -241,15 +245,11 @@ namespace Reefkeeper
             { context = pickup.Target.CleaningHint; key = ""; }
             if (!pickup.workshop.xrGroup.activeSelf && Cursor.lockState != CursorLockMode.Locked && !pickup.Automated && !pickup.corals.Automated)
             { context = "Click to dive"; key = "mouse_left"; }
-            SetIcon(promptIcon, key);
-            if(ShipwreckHabitat.Instance)
+            var habitat = ShipwreckHabitat.Instance;
+            if (habitat && !(shop && shop.AimingCat))
             {
-                var habitat=ShipwreckHabitat.Instance;
-                promptLabel.resizeTextForBestFit=true;promptLabel.resizeTextMinSize=12;promptLabel.resizeTextMaxSize=18;
-                if(habitat.Notice.Length>0){context=habitat.Notice;key="";}
-                else if(habitat.Prompt.Length>0){context=habitat.Prompt;key="";}
-                objectiveBody.text=CurrentObjective+" — J: journal";
-                SetIcon(promptIcon,key);
+                if (habitat.Prompt.Length > 0) { context = habitat.Prompt; key = ""; }
+                else if (context.Length == 0 && habitat.Notice.Length > 0) { context = habitat.Notice; key = ""; }
             }
             if (opening && opening.State != OpeningDiveSequence.Phase.Swimming)
             {

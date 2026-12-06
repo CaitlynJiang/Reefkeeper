@@ -13,16 +13,16 @@ Distance, height and scale are editable on the Basket's menu component.
 This is unlimited prototype stock, not saved inventory. It neither spends money
 nor edits collection counts. A click produces one stage-0 physical coral using
 CoralSeating/CoralCart contact filtering, closes the menu, waits for the lid to
-finish closing, then displays it on the left cargo dock with a one-shot copy of
+finish closing, then displays it on the coral cargo dock with a one-shot copy of
 the fertilizer refill sparkle. Existing held corals are never silently deleted:
 the basket requires a free coral hand. Only one coral occupies the dock. Selecting
 another replaces only this basket's docked prototype; an unrelated coral blocks it.
 
-Pinch-grab a docked coral normally. Release near the left dock to re-seat it, or
+Pinch-grab a docked coral normally. Release near the coral dock to re-seat it, or
 near the basket's return area to put it away. Desktop: G to pick up, H to release.
 Only this basket's prototypes can be returned here. Inventory refund/reservation
 is deliberately deferred; transactional pseudocode is in ReefScooterCargo.
-The right cargo dock holds the existing fertilizer box without filling it or
+The fertilizer cargo dock holds the existing fertilizer box without filling it or
 spending currency. Its original paid refill station remains separate.
 
 Editable scene children under ScooterPrototype: Cargo left - coral, Cargo right -
@@ -42,3 +42,38 @@ grid ray hit/callback to XRI pickup, rear access and pinch gates, movement lock,
 delayed spawn, replacement, return, fertilizer storage, moving dock follow,
 lid animation, inventory unchanged, close/reopen. PICO eye gaze,
 perceived size and physical reach still require headset testing.
+
+Visual refinement — 2026-12-06
+The names Cargo left - coral / Cargo right - fertilizer are preserved for existing
+references; their current positions are coral on scooter local +X, fertilizer -X.
+Both remain ordinary editable scene Transforms. The fertilizer uses a short
+over-rim hook close to the basket, with the box rotated side-on to clear it.
+Coral has a cream-orange seat and white support. ReefCargoTrayVisual slides and
+shrinks only the Retracting tray mesh group into the basket over 0.18 seconds
+when empty. The snap anchor stays active. Delayed basket spawn deploys the tray;
+pickup/return retracts it, and re-docking deploys it again. Positions and duration
+are editable on the visual component. Edit mode leaves the tray visible to edit.
+
+The original cleaning-tool dock positions/rotations are restored; tools still
+point along scooter +Z. Only clip meshes roll outward against the ring. Curved
+grip sleeves use brown leather; clips, photo clamp, lid tab, and hook use muted
+cream orange. The hub uses a cream cylinder and the user's blue Lucky stamp.
+ReefScooterVisualRefinement.Build is an explicit authoring pass, never a runtime
+or editor-update rebuild. Do not rerun it after hand-adjusting layout unless a
+reset to these authored defaults is intended.
+
+Validated in Play: CheckBasketCoralMenu.cs (including tray occupancy animation)
+and CheckScooterToolDocks.cs (all four docks, real XRI take/release, and recall).
+
+Palette and hook follow-up:
+Project search "Interaction orange" selects the shared material; Inspector Color
+controls all cream-orange parts, including both tool clips, the photo clip, lid
+tab, fertilizer hook and tray seat. Brown grips and white supports are separate.
+The refinement builder now sets this color only on first creation, preserving
+user edits. Material: Assets/Reefkeeper/Generated/ScooterPrototype/MintBasket/
+Interaction orange.mat.
+The hook is a flat 28 mm wide, 7 mm thick strap with rounded bends in one plane.
+The tapered file handle sets the smaller cuff diameters; the temporary brush is
+not the sizing reference. Tool dock transforms and snapping tolerances are unchanged.
+Mesh-only update entry points: UpdateFertilizerHookMesh / UpdateToolClipMesh.
+Mesh updates explicitly refresh render buffers to prevent stale, distorted previews.
