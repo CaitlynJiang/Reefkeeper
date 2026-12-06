@@ -58,8 +58,10 @@ namespace Reefkeeper
         public bool EditorHandPreview { get; set; }
         public bool FollowsHand => handLayout;
         RectTransform printRect, controlsButton, closeButton;
-        RectTransform skeletonButton, scallopButton, tutorialButton, recordButton, restartButton;
+        RectTransform skeletonButton, scallopButton, tutorialButton, recordButton, restartButton, timeButton;
         RectTransform matureCoralButton;
+        Text timeLabel;
+        UnderWater.ReefClock clock;
         bool restarting;
         Image tutorialButtonImage;
         Text recordLabel;
@@ -236,6 +238,7 @@ namespace Reefkeeper
                 else if (SwimLesson.BeginRecording(Camera.main)) SetOpen(false);
                 return true;
             }
+            if(clock&&Hit(timeButton,ray)){clock.CycleDebug();timeLabel.text=TimeText();return true;}
             if (Hit(tutorialButton, ray)) { ToggleTutorial(); return true; }
             if (Hit(scallopButton, ray))
             {
@@ -254,6 +257,8 @@ namespace Reefkeeper
             for(int i=0;i<4;i++)if(Hit((RectTransform)tabs[i],ray)){SelectTab(i);return true;}
             return habitatJournal && habitatJournal.Click(ray);
         }
+
+        string TimeText()=>clock?clock.DebugLabel:"";
 
         public void RestartCurrentSave()
         {
@@ -468,6 +473,13 @@ namespace Reefkeeper
                 Sticker(matureCoralButton, "DiscCoral_S3", new Vector2(42, 0), 54, 0);
                 Sticker(matureCoralButton, "TubeSponge_Lemon_S3", new Vector2(99, 0), 54, 0);
                 matureCoralButton.gameObject.SetActive(false);
+            }
+            // Debug: force day / dusk / night instead of following the real clock (between Reset save and scallops).
+            clock=FindFirstObjectByType<UnderWater.ReefClock>(FindObjectsInactive.Include);
+            if(clock)
+            {
+                timeButton=Panel(canvas.transform,"Debug time of day",new Vector2(-4,-184),new Vector2(84,46),new Color(.70f,.91f,.84f)).rectTransform;
+                timeLabel=Print(timeButton,TimeText(),Vector2.zero,new Vector2(82,44),14,ink);
             }
             if (wallet)
             {

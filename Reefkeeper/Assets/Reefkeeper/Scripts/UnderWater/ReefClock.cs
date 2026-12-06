@@ -57,6 +57,32 @@ namespace Reefkeeper.UnderWater
         static float Fade(float from, float to, float start, float end, float hour) =>
             Mathf.SmoothStep(from, to, Mathf.InverseLerp(start, end, hour));
 
+        // Debug: Auto (real clock) > Day > Dusk > Night > Auto.
+        static readonly (string label, float hour)[] DebugSteps = { ("Day", 12f), ("Dusk", 18.5f), ("Night", 23f) };
+
+        /// <summary>Short name of what the debug button currently forces: Auto, Day, Dusk or Night.</summary>
+        public string DebugLabel
+        {
+            get
+            {
+                if (useRealTime) return "Auto";
+                foreach (var step in DebugSteps) if (Mathf.Approximately(testHour, step.hour)) return step.label;
+                return testHour.ToString("0.#") + "h";
+            }
+        }
+
+        /// <summary>Debug button: steps Auto > Day > Dusk > Night > Auto. Takes effect at once.</summary>
+        public void CycleDebug()
+        {
+            int current = -1;
+            if (!useRealTime)
+                for (int i = 0; i < DebugSteps.Length; i++) if (Mathf.Approximately(testHour, DebugSteps[i].hour)) current = i;
+            int next = current + 1;
+            if (next >= DebugSteps.Length) useRealTime = true;
+            else { useRealTime = false; testHour = DebugSteps[next].hour; }
+            if (time) time.SetTime(Blend);
+        }
+
         void OnEnable()
         {
             time = GetComponent<UnderwaterTimeOfDay>();

@@ -28,7 +28,8 @@ namespace Reefkeeper
         public event Action<int> Spent;
 
         const int PoolSize = 18;
-        sealed class Batch { public int remaining; public Vector3 origin; public bool spend; }
+        const int MaxPaidShells = 30; // a dear purchase pays several scallops per shell, so it doesn't count down for ages
+        sealed class Batch { public int remaining, step = 1; public Vector3 origin; public bool spend; }
         sealed class Flight
         {
             public Sprite sprite;
@@ -104,7 +105,7 @@ namespace Reefkeeper
             if (!isActiveAndEnabled || Balance < amount) return false;
             BuildPresentation();
             Balance -= amount;
-            pending.Enqueue(new Batch { remaining = amount, origin = worldTarget, spend = true });
+            pending.Enqueue(new Batch { remaining = amount, step = (amount + MaxPaidShells - 1) / MaxPaidShells, origin = worldTarget, spend = true });
             idleAge = 0;
             canvas.enabled = true;
             Spent?.Invoke(amount);
@@ -167,13 +168,15 @@ namespace Reefkeeper
                     // Wait for a visible unit before animating its debit, avoiding negative UI balances.
                     if(batch.spend&&DisplayedBalance<=0)break;
                     Spawn(f,batch.origin,camera,batch.spend);
+                    int paid=1;
                     if(batch.spend)
                     {
                         // Paying: the number drops as each shell leaves the counter.
-                        DisplayedBalance--;number.text=DisplayedBalance.ToString();pulse=1;
+                        paid=Mathf.Min(batch.step,Mathf.Min(batch.remaining,DisplayedBalance));
+                        DisplayedBalance-=paid;number.text=DisplayedBalance.ToString();pulse=1;
                         if(collectClip)audioSource.PlayOneShot(collectClip,volume*.7f);
                     }
-                    if(--batch.remaining==0)pending.Dequeue();
+                    if((batch.remaining-=paid)<=0)pending.Dequeue();
                     spawnWait=Mathf.Max(.03f,staggerSeconds);
                     break;
                 }

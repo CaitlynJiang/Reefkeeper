@@ -7,7 +7,8 @@ namespace Reefkeeper.Corals
 {
     /// <summary>
     /// Draws the halos of every <see cref="CoralNightGlow"/> as one mesh (the headset renders without
-    /// bloom, so the glow has to be drawn), and lets the nearest few light their surroundings: the
+    /// bloom, so the glow has to be drawn), and lets the nearest few <see cref="GlowLightSource"/>s
+    /// (corals, glow kelp seeds) light their surroundings: the
     /// underwater shaders read them as globals, plain URP materials get small point lights.
     /// Created on demand; does nothing by day.
     /// </summary>
@@ -23,15 +24,15 @@ namespace Reefkeeper.Corals
         static readonly int LightsId = Shader.PropertyToID("_UW_GlowLight");
         static readonly int ColorsId = Shader.PropertyToID("_UW_GlowColor");
 
-        struct Slot { public CoralNightGlow coral; public float weight; public Vector3 position; public float reach; public Color color; }
+        struct Slot { public GlowLightSource coral; public float weight; public Vector3 position; public float reach; public Color color; }
 
         readonly Slot[] slots = new Slot[MaxLights];
         readonly Light[] lights = new Light[MaxLights];
         readonly Vector4[] lightData = new Vector4[MaxLights], colorData = new Vector4[MaxLights];
-        readonly List<CoralNightGlow> nearest = new List<CoralNightGlow>();
+        readonly List<GlowLightSource> nearest = new List<GlowLightSource>();
 
         static Vector3 sortEye;
-        static readonly System.Comparison<CoralNightGlow> ByDistance = (a, b) =>
+        static readonly System.Comparison<GlowLightSource> ByDistance = (a, b) =>
             (a.transform.position - sortEye).sqrMagnitude.CompareTo((b.transform.position - sortEye).sqrMagnitude);
 
         Mesh mesh;
@@ -93,7 +94,7 @@ namespace Reefkeeper.Corals
         {
             float night = UnderwaterTimeOfDay.NightGlow;
             var view = Camera.main;
-            if (night <= 0.001f || !view || CoralNightGlow.Active.Count == 0) { Hide(); return; }
+            if (night <= 0.001f || !view || GlowLightSource.Active.Count == 0) { Hide(); return; }
             float time = Time.time;
             BuildHalos(night, time);
             UpdateLights(night, time, view.transform.position);
@@ -158,8 +159,8 @@ namespace Reefkeeper.Corals
         void UpdateLights(float night, float time, Vector3 eye)
         {
             nearest.Clear();
-            foreach (var coral in CoralNightGlow.Active)
-                if (coral.lightStrength > 0f && coral.Refresh()) nearest.Add(coral);
+            foreach (var source in GlowLightSource.Active)
+                if (source.TryGetLight(time, out _, out _, out _)) nearest.Add(source);
             sortEye = eye;
             nearest.Sort(ByDistance);
             if (nearest.Count > MaxLights) nearest.RemoveRange(MaxLights, nearest.Count - MaxLights);
@@ -183,11 +184,11 @@ namespace Reefkeeper.Corals
             for (int i = 0; i < MaxLights; i++)
             {
                 var coral = slots[i].coral;
-                if (coral && coral.isActiveAndEnabled && coral.Refresh())
+                if (coral && coral.isActiveAndEnabled && coral.TryGetLight(time, out var at, out var reach, out var colour))
                 {
-                    slots[i].position = coral.Centre;
-                    slots[i].reach = coral.Reach;
-                    slots[i].color = coral.ColorAt(time).linear * (coral.lightStrength * coral.PulseAt(time) * coral.Power);
+                    slots[i].position = at;
+                    slots[i].reach = reach;
+                    slots[i].color = colour;
                 }
                 float strength = slots[i].weight * night;
                 var light = lights[i];

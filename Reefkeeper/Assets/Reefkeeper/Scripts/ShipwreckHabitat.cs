@@ -298,6 +298,7 @@ namespace Reefkeeper
                 {
                     int hand = rightFirst ? 1 - n : n;
                     if (bareHands && ReefInput.HandBusy(hand)) continue;
+                    if (Mucus.MucusBall.OwnsHand(hand)) continue;   // that press is for the mucus ball
                     bool use = ReefInput.UseDown(hand);
                     if (bareHands && use && ReefHands.Get(hand).Tracked && ReefInput.HandTrackingSpace is { } space)
                     {
@@ -360,6 +361,8 @@ namespace Reefkeeper
                 var socket = best.collider.GetComponentInParent<RackSocket>();
                 if (socket && socket.occupant) nurture = socket.occupant.GetComponent<CoralNurture>();
             }
+            // A grown coral bearing mucus balls is not harvested by aiming at it.
+            if (nurture && Mucus.MucusProducer.BlocksHarvest(nurture)) return true;
             if (!nurture || !nurture.FullyGrown) return false;
             Prompt = "harvest " + nurture.DisplayName;
             if (harvest) Harvest(nurture);

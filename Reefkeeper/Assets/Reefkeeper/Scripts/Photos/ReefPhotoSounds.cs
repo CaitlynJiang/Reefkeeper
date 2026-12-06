@@ -45,6 +45,109 @@ namespace Reefkeeper.Photos
             return (a + b) * .35f;
         });
 
+        /// <summary>A wooden part set in place under water: a dull knock with a short ring.</summary>
+        public static AudioClip BuildKnock()
+        {
+            var random = new System.Random(23);
+            float low = 0;
+            return Make("Build knock", .22f, (t, i) =>
+            {
+                low = Mathf.Lerp(low, (float)(random.NextDouble() * 2 - 1), .25f);
+                float body = Mathf.Sin(t * 2 * Mathf.PI * (210 - t * 350)) * Mathf.Exp(-t * 26);
+                float ring = Mathf.Sin(t * 2 * Mathf.PI * 640) * Mathf.Exp(-t * 48) * .35f;
+                // A crisp click on top: high frequencies are what tell the ear where it is.
+                float click = (float)(random.NextDouble() * 2 - 1) * Mathf.Exp(-t * 420) * .7f;
+                return (body + ring + click + low * Mathf.Exp(-t * 90) * .8f) * .62f * Mathf.Clamp01((.22f - t) / .03f);
+            });
+        }
+
+        /// <summary>Busy water under the building work, to loop: a soft low rush with bubbling.</summary>
+        public static AudioClip BuildRumble(float seconds)
+        {
+            var random = new System.Random(31);
+            float low = 0, lower = 0, phase = 0;
+            return Make("Build rumble", seconds, (t, i) =>
+            {
+                low = Mathf.Lerp(low, (float)(random.NextDouble() * 2 - 1), .05f);
+                lower = Mathf.Lerp(lower, low, .2f);
+                float swell = Mathf.Clamp01(t / .25f) * Mathf.Clamp01((seconds - t) / .25f);
+                float gate = Mathf.Max(0, Mathf.Sin(t * 2 * Mathf.PI * 3.1f) * Mathf.Sin(t * 2 * Mathf.PI * 1.3f));
+                phase += (320 + 260 * Mathf.Repeat(t * 3.1f, 1)) / Rate;
+                float bubbles = Mathf.Sin(phase * 2 * Mathf.PI) * gate * .12f;
+                return swell * (lower * 2.2f + bubbles) * .55f;
+            });
+        }
+
+        /// <summary>"Over here": a brass bell struck twice, bright enough to place.</summary>
+        public static AudioClip BuildCall()
+        {
+            var random = new System.Random(41);
+            return Make("Build call", 1.5f, (t, i) =>
+            {
+                float sum = 0;
+                for (int n = 0; n < 2; n++)
+                {
+                    float s = t - n * .28f;
+                    if (s <= 0) continue;
+                    float f = (n == 0 ? 880f : 1174.66f) * 2 * Mathf.PI * s;
+                    sum += (Mathf.Sin(f) + .55f * Mathf.Sin(f * 2.76f) * Mathf.Exp(-s * 6) + .3f * Mathf.Sin(f * 5.4f) * Mathf.Exp(-s * 12)) * Mathf.Exp(-s * 4.2f) * Mathf.Clamp01(s / .003f);
+                    sum += (float)(random.NextDouble() * 2 - 1) * Mathf.Exp(-s * 300) * .5f;
+                }
+                return sum * .32f * Mathf.Clamp01((1.5f - t) / .3f);
+            });
+        }
+
+        /// <summary>Bronze set in place: a short metallic clank with inharmonic ring.</summary>
+        public static AudioClip BuildClank()
+        {
+            var random = new System.Random(53);
+            return Make("Build clank", .6f, (t, i) =>
+            {
+                float hit = (float)(random.NextDouble() * 2 - 1) * Mathf.Exp(-t * 260) * .8f;
+                float ring = (Mathf.Sin(t * 2 * Mathf.PI * 415) + .7f * Mathf.Sin(t * 2 * Mathf.PI * 1027) + .45f * Mathf.Sin(t * 2 * Mathf.PI * 1903)) * Mathf.Exp(-t * 7);
+                return (hit + ring * .32f) * .6f * Mathf.Clamp01((.6f - t) / .1f);
+            });
+        }
+
+        /// <summary>A lamp coming on: a tiny glassy tick.</summary>
+        public static AudioClip BuildTick() => Make("Build tick", .18f, (t, i) =>
+            (Mathf.Sin(t * 2 * Mathf.PI * 2350) + .4f * Mathf.Sin(t * 2 * Mathf.PI * 3530)) * Mathf.Exp(-t * 38) * .35f * Mathf.Clamp01(t / .002f));
+
+        /// <summary>A whale's long rising call with a slow wobble, softened as if heard through the water.</summary>
+        public static AudioClip WhaleCall()
+        {
+            float phase = 0, low = 0;
+            return Make("Whale call", 3.2f, (t, i) =>
+            {
+                float u = t / 3.2f;
+                float f = 170 + 330 * Mathf.Sin(Mathf.PI * Mathf.Min(1, u * 1.25f) * .5f) - 120 * Mathf.Max(0, u - .7f) / .3f + 9 * Mathf.Sin(t * 2 * Mathf.PI * 5.5f);
+                phase += f / Rate;
+                float tone = Mathf.Sin(phase * 2 * Mathf.PI) + .35f * Mathf.Sin(phase * 4 * Mathf.PI) + .12f * Mathf.Sin(phase * 6 * Mathf.PI);
+                low = Mathf.Lerp(low, tone, .25f);
+                float env = Mathf.Clamp01(t / .35f) * Mathf.Clamp01((3.2f - t) / .9f);
+                return low * env * .38f;
+            });
+        }
+
+        /// <summary>Finished: four rising bells and a shimmer.</summary>
+        public static AudioClip BuildDone()
+        {
+            float[] notes = { 523.25f, 659.25f, 783.99f, 1046.5f };
+            return Make("Build done", 2f, (t, i) =>
+            {
+                float sum = 0;
+                for (int n = 0; n < notes.Length; n++)
+                {
+                    float s = t - n * .13f;
+                    if (s <= 0) continue;
+                    float f = notes[n] * 2 * Mathf.PI * s;
+                    sum += (Mathf.Sin(f) + .35f * Mathf.Sin(f * 2) * Mathf.Exp(-s * 5) + .15f * Mathf.Sin(f * 3) * Mathf.Exp(-s * 9))
+                        * Mathf.Exp(-s * (n == 3 ? 2.4f : 3.6f)) * Mathf.Clamp01(s / .006f);
+                }
+                return sum * .26f * Mathf.Clamp01((2f - t) / .3f);
+            });
+        }
+
         static AudioClip Make(string name, float seconds, System.Func<float, int, float> sample)
         {
             int n = Mathf.CeilToInt(seconds * Rate);

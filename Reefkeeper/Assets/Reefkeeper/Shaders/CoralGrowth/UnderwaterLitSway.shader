@@ -35,21 +35,12 @@ Shader "Reefkeeper/UnderWater/Lit Sway"
         // Instancing: needed for Terrain detail meshes (painted ground cover) and DrawMeshInstanced.
         struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; float2 uv:TEXCOORD0; float2 sway:TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
 
-        // World position after the current has pushed it: a slow lean plus a small flutter,
-        // both growing toward the tip; the tip dips a little so blades keep their length.
+        #include "SeaweedSway.hlsl"
+
+        // World position after the current has pushed it (see SeaweedSway.hlsl).
         float3 SwayWS(float3 positionOS, float2 sway)
         {
-            float3 ws = TransformObjectToWorld(positionOS);
-            float3 origin = TransformObjectToWorld(float3(0, 0, 0));
-            float h = saturate(sway.x);
-            float t = _Time.y * _SwaySpeed;
-            float ph = sway.y * 6.2831 + dot(origin.xz, float2(0.7, 1.3));
-            float2 lean = float2(sin(t + ph), cos(t * 0.83 + ph * 1.3) * 0.6) + _SwayDir.xy * 0.6;
-            float flutter = sin(t * 2.7 + h * 5.0 + ph * 3.0);
-            float2 off = lean * _SwayAmount * h * h + flutter * _Flutter * h * float2(0.6, 0.8);
-            ws.xz += off;
-            ws.y -= dot(off, off) * 0.5 / max(_SwayHeight, 0.05);
-            return ws;
+            return SeaweedSwayWS(TransformObjectToWorld(positionOS), TransformObjectToWorld(float3(0, 0, 0)), sway.x, sway.y);
         }
         ENDHLSL
 
