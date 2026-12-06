@@ -33,7 +33,7 @@ public static class CheckBasketCoralMenu
             var opening=Object.FindFirstObjectByType<OpeningDiveSequence>();
             for(int i=0;i<50 && opening.State!=OpeningDiveSequence.Phase.Seated && opening.State!=OpeningDiveSequence.Phase.Swimming;i++)await Task.Delay(100);
             opening.showSwimLesson=false;
-            if(opening.State==OpeningDiveSequence.Phase.Seated)Need(opening.TryBeginDive(),"Dive rejected");
+            if(opening.State==OpeningDiveSequence.Phase.Seated)Need(opening.earlyAccessOpening ? ReefEAWelcome.Active.Confirm() : opening.TryBeginDive(),"Dive rejected");
             for(int i=0;i<50 && opening.State!=OpeningDiveSequence.Phase.Swimming;i++)await Task.Delay(100);
             Need(opening.State==OpeningDiveSequence.Phase.Swimming,"Dive not complete");
             var lid=Object.FindFirstObjectByType<ReefScooterBasketLid>();menu=lid.GetComponent<ReefBasketCoralMenu>();
@@ -76,13 +76,14 @@ public static class CheckBasketCoralMenu
             Need(!pickup.Held && !taken.isSelected && menu.cargo.coralDock.Occupant==taken,"Coral did not appear on left dock");
             Need(Quaternion.Angle(closed,lid.hinge.localRotation)<.1f,"Lid did not close");
             if(habitat)Need(JsonUtility.ToJson(habitat.Data)==inventory,"Mock changed saved inventory");
+            Need(menu.cargo.coralDock.GetComponent<ReefCoralNet>().IsVisible,"Docked coral net missing");
             await CheckCargo(menu,pickup,taken,cam);
             await Task.Delay(150);
             Need(lid.Toggle(),"Basket could not reopen");
             menu.Close();Need(!menu.IsOpen && !lid.IsOpen,"Close did not release modal");
             await Task.Delay(350);
             Need(!ReefBasketCoralMenu.BlocksInput,"Movement lock leaked after close");
-            return "PASS: rear opening/pinch, overlay and movement lock, grid hit/callback, delayed single dock spawn, actual XRI pickup/release/re-dock, basket return, replacement, fertilizer storage and refill separation, moving dock follow, inventory unchanged, close/re-open. Preview: artifacts/scooter-cargo/preview.png";
+            return "PASS: double hook release/regrab, coral net, basket replacement/return, fertilizer hook snap, moving anchors and inventory unchanged";
         }
         finally
         {
@@ -112,22 +113,24 @@ public static class CheckBasketCoralMenu
         Need(!right.Store(coral) && !left.Store(feed),"Dock accepts wrong item kind");
         pickup.Give(coral);
         Need(coral.isSelected && !left.Occupant && !coral.CargoDock,"XRI grab failed to detach coral");
+        await Task.Delay(300);
         Need(!left.Store(coral),"Dock stole held coral");
-        At(coral,left.transform.position);pickup.hand.EndManualInteraction();
+        At(coral,left.snapTarget.position);pickup.hand.EndManualInteraction();
         Need(left.Occupant==coral && !pickup.Held && !coral.isSelected,"Natural XRI release did not dock");
-        await Task.Delay(100);Need(!coral.isSelected && left.Occupant==coral,"Pending regrab undid dock");
+        await Task.Delay(300);Need(!coral.isSelected && left.Occupant==coral,"Pending regrab undid dock");
         pickup.Give(coral);At(coral,left.transform.position+Vector3.up*.5f);pickup.DropHeld();
         Need(coral && coral.gameObject.activeSelf && !left.Occupant,"Far release deleted/docked coral");
-        At(coral,left.transform.position);Need(ReefCargoDock.TryStoreReleased(coral),"Nearby released coral did not snap");
+        At(coral,left.snapTarget.position);Need(ReefCargoDock.TryStoreReleased(coral),"Nearby released coral did not snap");
         Need(menu.lid.Toggle(),"Cannot reopen for replacement");await Task.Delay(500);
         Need(menu.Take(1),"Replacement selection rejected");
         Need(left.Occupant==coral,"Old coral retired before new ready");
         await Task.Delay(650);var replacement=menu.LastTaken;
         Need(!coral && replacement && left.Occupant==replacement,"Replacement left duplicate or lost new coral");
         feed.GrabDesktop();Need(feed.isSelected,"Actual fertilizer desktop XRI grab failed");
-        At(feed,right.transform.position);feed.ReleaseDesktop();
+        At(feed,right.snapTarget.position);feed.ReleaseDesktop();
         Need(right.Occupant==feed && !feed.Held,"Fertilizer release did not dock");
         Need(feed.PelletsRemaining==pellets && refill.RefillCount==refills,"Cargo refilled fertilizer");
+        await CheckMountedCargoContacts(root, replacement, feed);
         var local=root.InverseTransformPoint(replacement.transform.position);var localFeed=root.InverseTransformPoint(feed.transform.position);
         root.SetPositionAndRotation(position+Vector3.up*.23f,Quaternion.Euler(0,35,0)*rotation);
         await Task.Delay(160);
@@ -136,14 +139,48 @@ public static class CheckBasketCoralMenu
         cam.transform.position=root.TransformPoint(new Vector3(.95f,.58f,-1.55f));cam.transform.LookAt(root.TransformPoint(new Vector3(0,.02f,.04f)));
         CaptureCargo(cam);
         feed.GrabDesktop();Need(!right.Occupant && !feed.CargoDock && feed.Held,"Fertilizer could not be taken back");
-        At(feed,right.transform.position);feed.ReleaseDesktop();
+        At(feed,right.snapTarget.position);feed.ReleaseDesktop();
         refill.SeatInitially();await Task.Delay(100);
         Need(!right.Occupant && Vector3.Distance(feed.transform.position,refill.RestPosition)<.002f,"Refill and cargo fight over fertilizer");
         pickup.Give(replacement);At(replacement,cargo.basketReturn.position);pickup.hand.EndManualInteraction();
         Need(!pickup.Held && !replacement.gameObject.activeSelf && !left.Occupant,"Basket return failed");
-        await Task.Delay(100);Need(!replacement,"Returned object survived");
+        await Task.Delay(300);Need(!replacement,"Returned object survived");
         cam.transform.position=menu.lid.transform.position-menu.lid.transform.forward*.65f+Vector3.up*.25f;
         cam.transform.LookAt(menu.lid.transform.position+Vector3.up*.12f);
+    }
+    static async Task CheckMountedCargoContacts(Transform scooter, ReefCoralFragment coral, ReefFeedDispenser fertilizer)
+    {
+        var original = scooter.position;
+        var probe = new GameObject("Mounted cargo collision probe");
+        try
+        {
+            scooter.position = new Vector3(400, 8, 400);
+            await Task.Delay(150);
+            var controller = probe.AddComponent<CharacterController>();
+            controller.radius = .08f;
+            controller.height = .30f;
+            controller.stepOffset = 0;
+            controller.minMoveDistance = 0;
+            foreach (var item in new Transform[] { coral.transform, fertilizer.transform })
+            {
+                foreach (var collider in item.GetComponentsInChildren<Collider>(true))
+                    Need(collider.excludeLayers.value == -1 && collider.includeLayers.value == 0, "Mounted contact override missing on " + collider.name);
+                Physics.SyncTransforms();
+                var target = item.GetComponentInChildren<Collider>().bounds.center;
+                controller.enabled = false;
+                probe.transform.position = target - Vector3.forward;
+                controller.enabled = true;
+                Physics.SyncTransforms();
+                controller.Move(Vector3.forward * 2);
+                Need(Vector3.Distance(probe.transform.position, target + Vector3.forward) < .01f, "Mounted cargo obstructed player capsule: " + item.name);
+            }
+        }
+        finally
+        {
+            scooter.position = original;
+            Object.DestroyImmediate(probe);
+            await Task.Delay(100);
+        }
     }
     static void CaptureCargo(Camera cam)
     {

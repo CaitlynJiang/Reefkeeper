@@ -50,6 +50,7 @@ public static class CheckMintScooter
   var hand=pickup.hand;var pos=s.transform.position;var rot=s.transform.rotation;
   bool focused=(bool)typeof(ReefScooterBasketLid).GetField("focused",F).GetValue(lid);Set(lid,"focused",true);
   ReefPrintedPhoto photo=null,other=null;var head=new GameObject("Clip test camera").transform;
+  var camera=Camera.main;var cameraPosition=camera.transform.position;var cameraRotation=camera.transform.rotation;
   Action<ReefPrintedPhoto> grab=p=>{var g=p.GetComponent<XRGrabInteractable>();hand.Requested=g;hand.transform.SetPositionAndRotation(p.transform.position,p.transform.rotation);hand.StartManualInteraction((IXRSelectInteractable)g);Need(g.isSelected,"Real XRI photo selection failed");};
   Action release=()=>{hand.EndManualInteraction();hand.Requested=null;};
   try
@@ -78,6 +79,9 @@ public static class CheckMintScooter
    photo.transform.position=clip.transform.position;Need(ReefScooterPhotoClip.TryStoreReleased(photo),"Clip could not be reused");
    clip.enabled=false;Need(!photo.Clip&&!clip.Occupant,"Disabled clip retained photo");clip.enabled=true;
 
+   // Current basket opens only from its rear; stage the real viewing camera there.
+   camera.transform.position=lid.transform.position-lid.transform.forward*.65f+Vector3.up*.25f;
+   camera.transform.LookAt(lid.transform.position+Vector3.up*.12f);
    var closed=lid.hinge.localRotation;Need(lid.Toggle(),"Lid did not open");Need(!lid.Toggle(),"Lid debounce failed");
    await Task.Delay(550);Need(lid.IsOpen&&Quaternion.Angle(closed,lid.hinge.localRotation)>100,"Lid opening animation failed");
    Need(lid.Toggle(),"Lid did not close");await Task.Delay(550);Need(!lid.IsOpen&&Quaternion.Angle(closed,lid.hinge.localRotation)<.01f,"Lid closing animation failed");
@@ -103,7 +107,7 @@ public static class CheckMintScooter
   {
    if(hand.isPerformingManualInteraction)release();if(photo)Object.Destroy(photo.gameObject);if(other)Object.Destroy(other.gameObject);Object.Destroy(head.gameObject);
    s.StopImmediately();s.transform.SetPositionAndRotation(pos,rot);pickup.enabled=enabled;Physics.SyncTransforms();
-   Set(lid,"focused",focused);
+   Set(lid,"focused",focused);camera.transform.SetPositionAndRotation(cameraPosition,cameraRotation);
   }
  }
 }

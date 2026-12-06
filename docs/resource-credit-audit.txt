@@ -168,9 +168,11 @@ C. TMP 附带 EmojiOne 样例与引擎示例／依赖
 
 六、正在选／没有作为已用资源计入
 
-- Kenney Impact Sounds：本轮选作碰撞反馈候选，用户正在裁剪；尚未接入。
+- Kenney Impact Sounds：此前选作碰撞反馈候选。
   https://kenney.nl/assets/impact-sounds
-  导入后补具体文件名、裁剪情况和随包许可，再加入正式 Credits。
+  2026-12-06 已接入用户提供的 collided.m4a 第一段（0–0.43 秒）。
+  原文件和处理说明：ArtSource/CollisionAudio/。该裁剪件未能核实对应
+  Kenney 的具体源文件，因此暂不将 Kenney 归属或许可当作已确认事实。
 - Deep Sea Impact：本轮被放弃的试听候选。
 - Gem collect / Plingy Coin：旧的扇贝奖励试听候选；当前 Collect.wav 已换为 bubbles 'pop'。
 - Mermaid、Seal、Plesiomonster 等外部候选：没有确认导入证据。

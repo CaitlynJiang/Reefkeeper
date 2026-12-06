@@ -21,6 +21,7 @@ namespace Reefkeeper
             ("Swim down", Vector3.down, "Open hands: Lift your palms up", "Right stick down", "C", "Q")
         };
         const float StepDistance = .28f;
+        const float ModelScale = 1.5f;
         readonly Transform[] hands = new Transform[2];
         readonly Transform[] fists = new Transform[2];
         static readonly int FingerCurl = Shader.PropertyToID("_FingerCurl");
@@ -147,6 +148,7 @@ namespace Reefkeeper
         Transform Model(GameObject model, Material material)
         {
             var part = Instantiate(model, transform, false);
+            part.transform.localScale = Vector3.one * ModelScale;
             foreach (var renderer in part.GetComponentsInChildren<MeshRenderer>())
             {
                 renderer.sharedMaterial = material;
@@ -178,6 +180,7 @@ namespace Reefkeeper
                     headingLabel.rectTransform.anchoredPosition = Vector2.zero;
                     actionLabel.enabled = false;
                     foreach (var hand in hands) hand.gameObject.SetActive(false);
+                    foreach (var fist in fists) fist.gameObject.SetActive(false);
                     Destroy(gameObject, 1.5f);
                     enabled = false;
                     return;
@@ -206,6 +209,7 @@ namespace Reefkeeper
             else if (current.direction == Vector3.back) ShowBackStroke();
             else ShowDirectionalStroke(-current.direction);
 
+            if (DiveCardMock.Instance && DiveCardMock.Instance.IsOpen && step >= 3) return;
             if (stop)
             {
                 bool braking = desktop ? desktop.Braking : xr.Braking;
@@ -234,7 +238,7 @@ namespace Reefkeeper
             for (int i = 0; i < models.Length; i++)
             {
                 float side = i == 0 ? -1 : 1;
-                models[i].localPosition = new Vector3(side * Mathf.Lerp(.12f, stop ? .049f : .0475f, blend),
+                models[i].localPosition = new Vector3(side * Mathf.Lerp(.12f, stop ? .049f : .0475f, blend) * ModelScale,
                     -.10f, stop ? -.04f : Mathf.Lerp(-.09f, .09f, blend));
                 models[i].localRotation = Quaternion.Euler(stop ? 14f : 48f, side * (stop ? -135f : 8f), 0);
             }

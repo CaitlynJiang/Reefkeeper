@@ -44,6 +44,7 @@ namespace Reefkeeper
         readonly bool[] hadPalm = new bool[2];
         readonly float[] glideHeld = new float[2];
         CharacterController body;
+        ReefCollisionAudio collisionAudio;
         ReefSurfaceHold surfaceHold;
         InputAction moveAction, lookAction, boostAction;
         bool turnArmed = true;
@@ -53,6 +54,7 @@ namespace Reefkeeper
         void Awake()
         {
             body = GetComponent<CharacterController>();
+            collisionAudio = GetComponent<ReefCollisionAudio>() ?? gameObject.AddComponent<ReefCollisionAudio>();
             surfaceHold = GetComponent<ReefSurfaceHold>() ?? gameObject.AddComponent<ReefSurfaceHold>();
             // The starter rig's 1 mm cutoff discards slow movement at high frame rates.
             body.minMoveDistance = 0;
@@ -240,7 +242,7 @@ namespace Reefkeeper
             // Only collide while actually moving. The capsule follows the head, so a Move every frame
             // shoved the player backwards whenever they leaned or reached over the cart or a rack.
             if (Velocity.sqrMagnitude < 1e-8f) Velocity = Vector3.zero;
-            else body.Move(Velocity * dt);
+            else collisionAudio.Move(body, Velocity * dt);
             if (view.transform.position.y > 14.2f)
             {
                 body.Move(Vector3.down * (view.transform.position.y - 14.2f));
@@ -252,6 +254,7 @@ namespace Reefkeeper
         }
         void OnControllerColliderHit(ControllerColliderHit hit)
         {
+            collisionAudio.Contact(Velocity, hit.normal);
             float into = Vector3.Dot(Velocity, hit.normal);
             if (into < 0) Velocity -= hit.normal * into;
         }

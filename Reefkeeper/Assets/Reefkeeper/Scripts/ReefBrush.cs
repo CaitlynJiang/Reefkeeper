@@ -6,6 +6,7 @@ namespace Reefkeeper
 {
     public enum CleaningToolKind { Brush, Scraper }
 
+    [SelectionBase] // Scene clicks move the whole tool: visuals, grip, cleaning tip and colliders together.
     [RequireComponent(typeof(XRGrabInteractable))]
     public sealed class ReefBrush : MonoBehaviour
     {

@@ -32,7 +32,7 @@ public static class CheckVinylTonearm
         Need(arm.GetComponentsInChildren<Collider>(true).Length==0,"Former headshell grab collider remains");
         Need(arm.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRBaseInteractable>()==null,"Tonearm still competes for grabs");
         foreach(var d in p.recordRack.GetComponentsInChildren<VinylDisplay>(true))
-            Need(Mathf.Abs(d.record.sharedMesh.bounds.size.z*Mathf.Abs(d.record.transform.lossyScale.z)-.007f)<.0001f,"Incorrect disc thickness");
+            Need(Mathf.Abs(d.record.sharedMesh.bounds.size.z*Mathf.Abs(d.record.transform.lossyScale.z)-.010f)<.0001f,"Incorrect disc thickness");
         var item=p.recordRack.GetComponentInChildren<ShopRecord>(true);
         var home=item.transform.position;var rotation=item.transform.rotation;var oldClip=item.music;
         bool owned=(bool)typeof(ShopRecord).GetField("owned",F).GetValue(item);
@@ -55,13 +55,14 @@ public static class CheckVinylTonearm
             Need(p.Playing==item&&p.NeedleOverRecord(arm.StylusPosition),"Automatic cue failed to start playback");
             await Task.Delay(100);float initial=source.volume;
             await Task.Delay(400);float middle=source.volume;
-            Need(source.clip==track&&initial<middle&&middle<sound.musicVolume,"Fade-in skipped or wrong album clip: start="+initial+" mid="+middle+" target="+sound.musicVolume+" clip="+source.clip+" playing="+p.Playing+" seated="+p.Seated+" delta="+Time.unscaledDeltaTime);
+            float targetVolume=Mathf.Clamp01(sound.musicVolume*Mathf.Clamp(item.musicGain,0,4));
+            Need(source.clip==track&&initial<middle&&middle<targetVolume,"Fade-in skipped or wrong album clip: start="+initial+" mid="+middle+" target="+targetVolume);
             await Task.Delay(1000);
-            Need(p.Playing==item&&Mathf.Abs(source.volume-sound.musicVolume)<.002f,"Playback or fade-in did not settle across real frames");
+            Need(p.Playing==item&&Mathf.Abs(source.volume-targetVolume)<.002f,"Playback or fade-in did not settle across real frames: playing="+p.Playing+" seated="+p.Seated+" volume="+source.volume+" target="+targetVolume);
             Capture(p,"Turntable-playing.png");
             lift();Need(!p.Playing&&!source.mute&&source.volume>0,"Removal cut music instead of fading");
             await Task.Delay(300);float leaving=source.volume;
-            Need(leaving>0&&leaving<sound.musicVolume,"Fade-out not gradual");
+            Need(leaving>0&&leaving<targetVolume,"Fade-out not gradual");
             await Task.Delay(700);Need(source.mute&&!source.isPlaying&&source.volume<.001f,"Fade-out did not finish");
             item.transform.SetPositionAndRotation(home,rotation);
             // Switching a track during an unfinished fade must cancel the stale transition.
@@ -78,7 +79,7 @@ public static class CheckVinylTonearm
             Need(photo.transform.Find("Visual/Picture").localPosition.z<-.0015f&&photo.transform.Find("Visual/Caption").localPosition.z<-.0015f,"Image/caption is inside paper");
             var grab=photo.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>();
             Need(grab.colliders.Count==1&&grab.colliders[0]==photo.GetComponent<BoxCollider>(),"Photo grab volume includes visual colliders");
-            return "PASS: 7 mm records, solid 3 mm photos, no tonearm grab target; seat -> automatic raise/swing/lower -> playback; interruption returns arm; real-frame fade in/out and rapid track-switch cancellation pass; per-album AudioClip used; authored placement preserved. No saves changed.";
+            return "PASS: 10 mm records, solid 3 mm photos, no tonearm grab target; seat -> automatic raise/swing/lower -> playback; interruption returns arm; real-frame fade in/out and rapid track-switch cancellation pass; per-album AudioClip used; authored placement preserved. No saves changed.";
         }
         finally
         {

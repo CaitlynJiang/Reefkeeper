@@ -39,7 +39,7 @@ namespace Reefkeeper
         IEnumerator Check()
         {
             yield return new WaitForSeconds(.5f);
-            habitat=ShipwreckHabitat.Instance;Require(habitat&&habitat.slots.Length==5,"Five authored habitat slots in the V4 scene");
+            habitat=ShipwreckHabitat.Instance;Require(habitat&&habitat.deck,"The wreck mesh is available for surface planting");
             originalKey=habitat.saveKey;originalPersist=habitat.persist;habitat.saveKey=TestKey;habitat.persist=true;PlayerPrefs.DeleteKey(TestKey);habitat.ReloadSave();
             original=InputSystem.settings;testSettings=Instantiate(original);InputSystem.settings=testSettings;
             testSettings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;testSettings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
@@ -49,34 +49,33 @@ namespace Reefkeeper
             var motor=w.desktopPlayer.GetComponent<DiveMotor>();motor.Automated=true;
             var card=DiveCardMock.Instance;
             Require(habitat.UnlockedCount==0&&!habitat.Select(1),"New profile is locked and empty items cannot be selected");
-            card.SetOpen(true);card.SelectTab(1);yield return new WaitForSeconds(.65f);
-            var kit=card.GetComponentsInChildren<RectTransform>().First(t=>t.name=="Get TEST KIT");
-            var kitPosition=kit.position;ClickAt(kitPosition,true);yield return null;yield return null;ClickAt(kitPosition,false);yield return null;
-            Require(habitat.Data.testKitUsed&&habitat.Data.inventory.Sum()==5,"Mouse click on journal grants the labelled test kit");
-            Require(!habitat.GiveTestKit()&&habitat.Data.inventory.Sum()==5,"Test kit cannot duplicate inventory");
             int branch=habitat.Id("BranchCoral"),disc=habitat.Id("DiscCoral"),lemon=habitat.Id("TubeSponge_Lemon");
-            var choose=card.GetComponentsInChildren<RectTransform>().First(t=>t.name=="Choose BranchCoral");
-            var choosePosition=choose.position;ClickAt(choosePosition,true);yield return null;yield return null;ClickAt(choosePosition,false);yield return new WaitForSeconds(.6f);
-            Require(habitat.Selected==branch&&!card.IsOpen,"Collection selection equips coral and closes journal");
+            habitat.Data.inventory[branch]=2;habitat.Data.inventory[lemon]=2;habitat.Data.inventory[disc]=1;
+            card.SetOpen(true);card.SelectTab(1);yield return new WaitForSeconds(.65f);
+            Require(!card.GetComponentsInChildren<RectTransform>().Any(t=>t.name=="Get TEST KIT"),"The collection has no playtest grant button");
+            var choose=card.GetComponentsInChildren<UnityEngine.UI.Text>().First(t=>t.text==habitat.Name(branch)+" x2");
+            var choosePosition=choose.transform.position;ClickAt(choosePosition,true);yield return null;yield return null;ClickAt(choosePosition,false);yield return new WaitForSeconds(.6f);
+            var issued=FindObjectsByType<ReefCoralCapsule>(FindObjectsSortMode.None).Single(ball=>ball.Species==branch);
+            Require(issued&&!card.IsOpen,"Collection selection issues a coral capsule and closes the journal");
             Require(habitat.Data.inventory.Sum()==5,"Selecting reserves no inventory until placement");
-            var cam=Camera.main;cam.transform.position=habitat.slots[0].position+new Vector3(0,1.3f,-1.8f);cam.transform.LookAt(habitat.slots[0].position+Vector3.up*.2f);
-            yield return null;InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.G));yield return null;yield return null;InputSystem.QueueStateEvent(keyboard,new KeyboardState());yield return null;
-            Require(habitat.Data.placed[0]==branch&&habitat.Count(branch)==1,"Aimed G input snaps a coral into a real wreck slot");
+            Destroy(issued.gameObject);
+            var cam=Camera.main;var first=PlantOnDeck(branch);
+            Require(habitat.Count(branch)==1,"One mature coral is consumed at a real deck contact");
             Require(habitat.UnlockedCount==0,"One coral does not unlock a visitor");
-            habitat.Select(branch);Require(!habitat.Place(0)&&habitat.Count(branch)==1,"Occupied slot rejects replacement without consuming stock");
-            Require(!habitat.Place(-1)&&!habitat.Place(5),"Out-of-range placements are rejected");
-            Require(habitat.Place(1),"Second branch coral places");Require(habitat.UnlockedCount==0,"Incomplete recipe remains locked");
-            habitat.Select(disc);Require(habitat.Place(2),"Mushroom coral places");
+            Require(!habitat.TryPlantCapsule(branch,first.collider,first.point,first.normal)&&habitat.Count(branch)==1,"An occupied position rejects overlap without consuming stock");
+            PlantOnDeck(branch);Require(habitat.UnlockedCount==0,"Incomplete recipe remains locked");
+            var mushroom=PlantOnDeck(disc);
             Require(habitat.Data.unlocked[0]&&!habitat.Data.unlocked[1],"First composition unlocks only its matching visitor");
             yield return null;Require(habitat.GetComponentsInChildren<ReefFishSchool>().Length==1,"Unlocked visitor creates one real animated fish school");
-            habitat.Select(lemon);habitat.Place(3);habitat.Select(lemon);habitat.Place(4);yield return null;
+            PlantOnDeck(lemon);PlantOnDeck(lemon);yield return null;
             Require(habitat.UnlockedCount==2,"Distinct second composition unlocks the second visitor");
             Require(habitat.GetComponentsInChildren<ReefFishSchool>().Length==2,"Both unlocked visitor schools are present without duplicates");
-            Require(habitat.Data.inventory.Sum()+habitat.Data.placed.Count(x=>x>=0)==5,"Inventory is conserved through placements");
-            Require(habitat.Retrieve(2)&&!habitat.Retrieve(2),"Taking back a coral returns it exactly once");
+            Require(habitat.Data.inventory.Sum()+habitat.Data.plants.Count==5,"Inventory is conserved through placements");
+            Require(habitat.Retrieve(2),"Taking back the mushroom returns it to stock");
             Require(habitat.Count(disc)==1&&habitat.UnlockedCount==2,"Discoveries persist after rearranging the habitat");
-            habitat.Select(disc);habitat.Place(2);habitat.ReloadSave();yield return null;
-            Require(habitat.UnlockedCount==2&&habitat.Data.placed.Count(x=>x>=0)==5&&habitat.Data.testKitUsed,"Local save reload preserves layout, inventory, discoveries and kit state");
+            Require(habitat.TryPlantCapsule(disc,mushroom.collider,mushroom.point,mushroom.normal),"A retrieved area can be planted again");
+            habitat.ReloadSave();yield return null;
+            Require(habitat.UnlockedCount==2&&habitat.Data.plants.Count==5,"Local save reload preserves layout, inventory and discoveries");
             Require(habitat.VisitorIcon(0)&&habitat.VisitorIcon(1),"Encyclopedia uses captures of both real visitor models");
             cam.transform.position=new Vector3(2.3f,1.4f,6.4f);cam.transform.rotation=Quaternion.Euler(16,0,0);
             yield return new WaitForEndOfFrame();Save("decorated-wreck.png");card.SetOpen(true);card.SelectTab(2);yield return new WaitForSeconds(.65f);yield return new WaitForEndOfFrame();Save("unlocked-encyclopedia.png");
@@ -94,8 +93,20 @@ namespace Reefkeeper
             yield return new WaitForSeconds(.1f);int before=habitat.Count(branch);
             Require(habitat.Harvest(nurture)&&habitat.Count(branch)==before+1&&socket.IsFree,"Mature harvest adds one collected coral and frees the nursery socket");
             Require(!habitat.Harvest(nurture)&&habitat.Count(branch)==before+1,"A harvested coral cannot be harvested twice");
-            habitat.ResetPrototype();Require(habitat.UnlockedCount==0&&habitat.Data.inventory.Sum()==0&&habitat.Data.placed.All(x=>x==-1)&&!habitat.Data.testKitUsed,"Explicit prototype reset clears all V4 progress");
+            habitat.ResetPrototype();Require(habitat.UnlockedCount==0&&habitat.Data.inventory.Sum()==0&&habitat.Data.plants.Count==0,"Explicit prototype reset clears all habitat progress");
             habitat.ReloadSave();Require(habitat.UnlockedCount==0,"Reset persists to the isolated test profile");
+        }
+        RaycastHit PlantOnDeck(int species)
+        {
+            Bounds bounds=habitat.deck.bounds;
+            for(float z=bounds.min.z;z<bounds.max.z;z+=.35f)
+            for(float x=bounds.min.x;x<bounds.max.x;x+=.35f)
+            {
+                var ray=new Ray(new Vector3(x,bounds.max.y+.5f,z),Vector3.down);
+                if(habitat.deck.Raycast(ray,out var hit,bounds.size.y+1f) &&
+                   habitat.TryPlantCapsule(species,hit.collider,hit.point,hit.normal))return hit;
+            }
+            throw new Exception("Could not find a suitable deck surface for "+habitat.Name(species));
         }
         void ClickAt(Vector3 point,bool down){InputSystem.QueueStateEvent(mouse,new MouseState{position=Camera.main.WorldToScreenPoint(point),buttons=(ushort)(down?1:0)});}
         void Save(string name){var t=ScreenCapture.CaptureScreenshotAsTexture();File.WriteAllBytes(output+"/"+name,t.EncodeToPNG());Destroy(t);}

@@ -8,13 +8,32 @@ namespace Reefkeeper
         public Transform basketReturn;
         public float returnRadius=.20f;
         public ParticleSystem returnSparkle;
+        public ReefCoralCapsule Capsule => coralDock ? coralDock.Capsule : null;
         public bool CanDisplay => coralDock && coralDock.isActiveAndEnabled &&
             (!coralDock.Occupant || coralDock.Occupant is ReefCoralFragment coral && coral.BasketOwner==this);
         public bool Display(ReefCoralFragment coral)
         {
             if(!CanDisplay || !coral || coral.isSelected)return false;
             if(coralDock.Occupant is ReefCoralFragment old)RetirePrototype(old);
+            if(coralDock.HasMountedCapsule)
+            {
+                var capsule = coralDock.Capsule;
+                coralDock.Capsule = null;
+                capsule.gameObject.SetActive(false);
+                Destroy(capsule.gameObject);
+            }
             coral.BasketOwner=this;return coralDock.Store(coral);
+        }
+
+        public bool DisplayMature(ShipwreckHabitat habitat, int species)
+        {
+            if (!CanDisplay || !habitat || habitat.Data == null || habitat.Count(species) < 1) return false;
+            var capsule = ReefCoralCapsule.Create(habitat, species, coralDock);
+            if (!capsule) return false;
+            if (coralDock.Occupant is ReefCoralFragment old) RetirePrototype(old);
+            coralDock.Capsule = capsule;
+            if (coralDock.sparkle) coralDock.sparkle.Play(true);
+            return true;
         }
         public bool TryReturnReleased(ReefCoralFragment coral)
         {

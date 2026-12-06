@@ -13,6 +13,8 @@ namespace Reefkeeper
     public sealed class ReefToolResetButton : XRSimpleInteractable
     {
         public ReefWorkshop workshop;
+        [Tooltip("Optional practice samples restored by this button, alongside the tools.")]
+        public RackDirtPatch[] resetSamples = new RackDirtPatch[0];
         public Transform cap;
         public Renderer capRenderer;
         public Collider pressSurface;
@@ -59,6 +61,7 @@ namespace Reefkeeper
             pressedUntil = Time.unscaledTime + .18f;
             for (int i = 0; i < armed.Length; i++) armed[i] = false;
             workshop.ReturnBrush();
+            foreach (var sample in resetSamples) if (sample) sample.ResetDirt();
             RecallCount++;
             return true;
         }
