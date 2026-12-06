@@ -58,7 +58,9 @@ namespace Reefkeeper
         public bool EditorHandPreview { get; set; }
         public bool FollowsHand => handLayout;
         RectTransform printRect, controlsButton, closeButton;
-        RectTransform skeletonButton, scallopButton, tutorialButton;
+        RectTransform skeletonButton, scallopButton, tutorialButton, timeButton;
+        Text timeLabel;
+        UnderWater.ReefClock clock;
         Image tutorialButtonImage;
         OpeningDiveSequence opening;
         public bool TutorialEnabled => SwimLesson.Running || opening && opening.showSwimLesson;
@@ -209,6 +211,7 @@ namespace Reefkeeper
                 return true;
             }
             if(Hit(skeletonButton,ray)){skeleton.Toggle();return true;}
+            if(clock&&Hit(timeButton,ray)){clock.CycleDebug();timeLabel.text=TimeText();return true;}
             if(Hit(closeButton,ray)){SetOpen(false);return true;}
             if(Hit(controlsButton,ray)){controlsPage=!controlsPage;if(habitatJournal)habitatJournal.ShowControls(controlsPage);return true;}
             for(int i=0;i<4;i++)if(Hit((RectTransform)tabs[i],ray)){SelectTab(i);return true;}
@@ -317,6 +320,8 @@ namespace Reefkeeper
             if(objectiveText)objectiveText.gameObject.SetActive(tab>=0);
             if(hintText){hintText.gameObject.SetActive(Page==0);hintText.text=Hint();}
         }
+        string TimeText()=>clock?"Time: "+clock.DebugLabel:"";
+
         /// <summary>The one-line help printed low on the blank first page.</summary>
         static string Hint() => Hands.ReefInput.HandsMode
             ? "Draw with your fingertip  ·  Turn your right palm over to turn the page  ·  Tap a tab"
@@ -391,7 +396,14 @@ namespace Reefkeeper
             skeleton.VisibilityChanged += visible => skeletonLabel.text = visible ? "Skeleton: ON" : "Skeleton: OFF";
             closeButton=Panel(canvas.transform,"Close journal",new Vector2(286,184),new Vector2(40,33),new Color(.96f,.90f,.75f)).rectTransform;
             Print(closeButton,"X",Vector2.zero,new Vector2(38,32),19,ink);
-            Print(canvas.transform,"A LITTLE HELP FROM LUCKY CAT",new Vector2(-135,-188),new Vector2(330,24),14,ink);
+            Print(canvas.transform,"A LITTLE HELP FROM LUCKY CAT",new Vector2(-190,-188),new Vector2(230,24),14,ink);
+            // Debug: force day / dusk / night instead of following the real clock.
+            clock=FindFirstObjectByType<UnderWater.ReefClock>(FindObjectsInactive.Include);
+            if(clock)
+            {
+                timeButton=Panel(canvas.transform,"Debug time of day",new Vector2(-15,-184),new Vector2(112,39),new Color(.70f,.91f,.84f)).rectTransform;
+                timeLabel=Print(timeButton,TimeText(),Vector2.zero,new Vector2(110,37),16,ink);
+            }
             if (wallet)
             {
                 scallopButton = Panel(canvas.transform, "Debug scallops", new Vector2(137,-184),
