@@ -107474,8 +107474,8 @@ MonoBehaviour:
   startAfterSwimLesson: 1
   startOnDiveWithoutLesson: 0
   startDelay: 1.8
-  introSeconds: 3.5
-  cardSeconds: 7
+  introSeconds: 2.5
+  cardSeconds: 3.5
   finishBonus: 2
   arrowHideAngle: 26
   introTitle: Reef tour

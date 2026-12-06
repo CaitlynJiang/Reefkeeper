@@ -26,9 +26,9 @@ namespace Reefkeeper
         [Tooltip("Seconds after the lesson (or the dive) before the tour card appears.\n开始前的等待")]
         [Min(0)] public float startDelay = 1.8f;
         [Tooltip("Seconds the intro card shows before the first coral lights up.\n开场卡片时长")]
-        [Min(0)] public float introSeconds = 3.5f;
+        [Min(0)] public float introSeconds = 2.5f;
         [Tooltip("Seconds a stop's card stays before it fades (the arrow stays).\n提示卡片显示时长")]
-        [Min(1)] public float cardSeconds = 7f;
+        [Min(1)] public float cardSeconds = 3.5f;
         [Tooltip("Extra scallops for finishing the tour.\n完成奖励")]
         [Min(0)] public int finishBonus = 2;
         [Tooltip("Hide the arrow when the target is within this angle of the view centre.\n目标在视野内时隐藏箭头")]
@@ -265,7 +265,7 @@ namespace Reefkeeper
                 return;
             }
             ShowCard("Well done!", amount > 0 ? $"+{amount} scallop{(amount == 1 ? "" : "s")}" : "", Success);
-            cardUntil = Time.time + 1.6f;
+            cardUntil = Time.time + 1.2f;
             lightAt = Time.time + 1.4f;
         }
 
@@ -300,7 +300,7 @@ namespace Reefkeeper
             ShowUI(!blocked);
             if (blocked) return;
             float dt = Time.unscaledDeltaTime;
-            cardGroup.alpha = Mathf.MoveTowards(cardGroup.alpha, Time.time < cardUntil ? 1 : 0, dt * 2.5f);
+            cardGroup.alpha = Mathf.MoveTowards(cardGroup.alpha, Time.time < cardUntil ? 1 : 0, dt * 4f);
 
             bool showArrow = false;
             if (target)
