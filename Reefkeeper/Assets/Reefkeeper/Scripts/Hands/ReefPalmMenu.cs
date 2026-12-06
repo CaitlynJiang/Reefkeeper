@@ -42,7 +42,7 @@ namespace Reefkeeper.Hands
         void LateUpdate()
         {
             var card=DiveCardMock.Instance;
-            if(!card)return;
+            if(!card || ReefBasketCoralMenu.BlocksInput){holdTime=releaseTime=0;armed=false;return;}
 #if UNITY_EDITOR
             if(!UnityEngine.XR.XRSettings.isDeviceActive&&Keyboard.current?.f6Key.wasPressedThisFrame==true)SetEditorPreview(!EditorPreview);
             if(EditorPreview)return;

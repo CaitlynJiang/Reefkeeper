@@ -132,7 +132,7 @@ namespace Reefkeeper
             if(Data==null)return;
             if(Time.unscaledTime>noticeUntil)Notice="";
             Prompt="";hovered=-1;
-            if(ReefToolMenu.BlocksWorldInput){if(ghost)ghost.gameObject.SetActive(false);return;}
+            if(ReefToolMenu.BlocksWorldInput || ReefFeedDispenser.AnyHeld){if(ghost)ghost.gameObject.SetActive(false);return;}
             bool left=Mouse.current?.leftButton.isPressed??false;
             bool center=pickup.CenterAimMode;
             if(center&&Camera.main)

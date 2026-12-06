@@ -127,7 +127,8 @@ namespace Reefkeeper.Hands
         public static bool TalkDown(int hand) =>
             HandsMode ? !SurfaceOwnsInput(hand) && ReefHands.Get(hand).PinchDown : talk != null && talk[hand].WasPressedThisFrame();
 
-        static bool SurfaceOwnsInput(int hand) => ReefSurfaceHold.Instance && ReefSurfaceHold.Instance.OwnsHand(hand) || Photos.ReefPhotoMode.OwnsHands;
+        static bool SurfaceOwnsInput(int hand) => ReefSurfaceHold.Instance && ReefSurfaceHold.Instance.OwnsHand(hand)
+            || Photos.ReefPhotoMode.OwnsHands || ReefScooterPrototype.Active && ReefScooterPrototype.Active.OwnsHand(hand);
 
         /// <summary>The live hand or controller model root for this hand (hidden while a photo is taken).</summary>
         public static Transform DeviceRoot(int hand)

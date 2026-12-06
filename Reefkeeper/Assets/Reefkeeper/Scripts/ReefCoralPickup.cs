@@ -28,6 +28,19 @@ namespace Reefkeeper
         public Transform HoldParent => holdParent;
         Camera previousView;
         bool clearing, pendingHold;
+        public bool ReleasingForOtherAction => clearing;
+        public void ForgetStored(ReefCoralFragment fragment)
+        {
+            if(Held!=fragment)return;
+            Held=null;pendingHold=false;holdParent=null;
+            if(hand.Requested==fragment)hand.Requested=null;
+        }
+        public void DropHeld()
+        {
+            var fragment=TakeHeld();if(!fragment)return;
+            if(fragment.BasketOwner && fragment.BasketOwner.TryReturnReleased(fragment) || ReefCargoDock.TryStoreReleased(fragment))return;
+            foreach(var c in fragment.colliders)if(c)c.isTrigger=false;
+        }
         struct Home
         {
             public ReefCoralFragment template;
@@ -61,6 +74,7 @@ namespace Reefkeeper
             UpdateHand(view);
             if (ReefToolMenu.BlocksWorldInput) { SetAim(null); return; }
             bool centerAim = CenterAimMode;
+            if(centerAim && Held && Keyboard.current?.hKey.wasPressedThisFrame==true){DropHeld();return;}
             bool canAim = Automated || workshop.xrGroup.activeSelf || Cursor.lockState == CursorLockMode.Locked;
             ReefCoralFragment target = null;
             if (centerAim && canAim) target = FindTarget(new Ray(view.transform.position, view.transform.forward));

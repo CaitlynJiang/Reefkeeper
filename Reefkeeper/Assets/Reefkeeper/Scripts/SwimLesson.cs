@@ -7,6 +7,10 @@ namespace Reefkeeper
     // A view-space diorama driven by the player's swim and brake inputs.
     public sealed class SwimLesson : MonoBehaviour
     {
+        static SwimLesson active;
+        public static bool Running => active && active.gameObject.activeInHierarchy;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetActive() => active = null;
         static readonly (string title, Vector3 direction, string hands, string controller, string key, string simKey)[] Steps = {
             ("Swim forward", Vector3.forward, "Hands together, reach straight ahead.", "Left stick forward", "W", "W"),
             ("Full stop", Vector3.zero, "Make two fists and bring them together.", "Release both sticks", "X", "B"),
@@ -33,24 +37,28 @@ namespace Reefkeeper
         int step, shownMode = -1, shownStep = -1;
         float progress, phase, pause;
 
-        public static void Begin(Camera camera)
+        public static bool Begin(Camera camera)
         {
+            if (!camera) return false;
+            if (active && active.view == camera && Running) return true;
+            Stop();
             var root = new GameObject("Swim lesson");
             root.transform.SetParent(camera.transform, false);
             root.transform.localPosition = new Vector3(0, -.04f, 1.05f);
             var lesson = root.AddComponent<SwimLesson>();
+            active = lesson;
             lesson.view = camera;
             lesson.desktop = camera.GetComponentInParent<DiveMotor>();
             lesson.xr = camera.GetComponentInParent<ReefXRSwim>();
             lesson.motor = lesson.desktop ? lesson.desktop.transform : lesson.xr ? lesson.xr.transform : null;
-            if (!lesson.motor) { Destroy(root); return; }
+            if (!lesson.motor) { Stop(); return false; }
             lesson.previousPosition = lesson.motor.position;
             var glove = Resources.Load<Material>("SwimLesson/SwimGlove");
             if (!glove)
             {
                 Debug.LogError("Missing swim lesson artwork.", root);
-                Destroy(root);
-                return;
+                Stop();
+                return false;
             }
             lesson.palmMaterial = new Material(glove);
             for (int i = 0; i < 2; i++)
@@ -61,18 +69,30 @@ namespace Reefkeeper
                 if (!palm || !fist)
                 {
                     Debug.LogError("Missing swim lesson " + side + " hand poses.", root);
-                    Destroy(root);
-                    return;
+                    Stop();
+                    return false;
                 }
                 lesson.hands[i] = lesson.Model(palm, lesson.palmMaterial);
                 lesson.fists[i] = lesson.Model(fist, glove);
                 lesson.fists[i].gameObject.SetActive(false);
             }
             lesson.BuildInstructionCard();
+            return true;
+        }
+
+        public static void Stop()
+        {
+            if (!active) return;
+            var lesson = active;
+            active = null;
+            // Hide immediately, even if the next toggle happens before deferred destruction.
+            lesson.gameObject.SetActive(false);
+            Destroy(lesson.gameObject);
         }
 
         void OnDestroy()
         {
+            if (active == this) active = null;
             if (palmMaterial) Destroy(palmMaterial);
         }
 

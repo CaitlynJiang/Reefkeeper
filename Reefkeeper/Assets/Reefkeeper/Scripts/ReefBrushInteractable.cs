@@ -14,6 +14,8 @@ namespace Reefkeeper
         readonly List<Renderer> outlines = new List<Renderer>();
         bool aimed;
         public bool Highlighted { get; private set; }
+        public ReefToolDock Dock { get; internal set; }
+        public void Undock() { if (Dock) Dock.Release(); }
         protected override void Awake()
         {
             base.Awake();
@@ -60,11 +62,18 @@ namespace Reefkeeper
             foreach (var c in colliders) c.isTrigger = true;
             aimed = false; Refresh();
         }
+        protected override void OnSelectEntering(SelectEnterEventArgs args)
+        {
+            Undock();
+            base.OnSelectEntering(args);
+        }
         protected override void OnSelectExited(SelectExitEventArgs args)
         {
             base.OnSelectExited(args);
             foreach (var c in colliders) c.isTrigger = false;
+            if (!args.isCanceled && !isSelected) ReefToolDock.TryStoreReleased(this);
             Refresh();
         }
+        protected override void OnDisable() { Undock(); base.OnDisable(); }
     }
 }

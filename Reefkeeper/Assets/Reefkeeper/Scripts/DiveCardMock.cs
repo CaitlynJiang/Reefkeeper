@@ -58,7 +58,11 @@ namespace Reefkeeper
         public bool EditorHandPreview { get; set; }
         public bool FollowsHand => handLayout;
         RectTransform printRect, controlsButton, closeButton;
-        RectTransform skeletonButton;
+        RectTransform skeletonButton, scallopButton, tutorialButton;
+        Image tutorialButtonImage;
+        OpeningDiveSequence opening;
+        public bool TutorialEnabled => SwimLesson.Running || opening && opening.showSwimLesson;
+        ReefScallopReward wallet;
         Text skeletonLabel;
         Hands.ReefHandOverlay skeleton;
         Text objectiveText;
@@ -89,6 +93,8 @@ namespace Reefkeeper
             // Stored in Resources so Android builds retain the overlay shader.
             OverlayMaterial=new Material(Resources.Load<Shader>("DiveCards/JournalOverlay")){name="Journal UI overlay"};
             generated.Add(OverlayMaterial);
+            wallet = GetComponent<ReefScallopReward>();
+            opening = FindFirstObjectByType<OpeningDiveSequence>(FindObjectsInactive.Include);
             skeleton = gameObject.AddComponent<Hands.ReefHandOverlay>();
             cards=new GameObject("Dive journal / PVC cards").transform;
             cards.SetParent(transform,false);
@@ -98,6 +104,7 @@ namespace Reefkeeper
 
         public void SetOpen(bool value)
         {
+            if(value && ReefBasketCoralMenu.BlocksInput)return;
             if(!Camera.main||!cards)return;
             if(IsOpen==value)return;
             IsOpen=value;
@@ -161,6 +168,7 @@ namespace Reefkeeper
             if(!IsOpen&&reveal==0&&locked)RestoreControls();
             UpdatePose();
             UpdateFlip();
+            if(tutorialButtonImage)tutorialButtonImage.color=TutorialEnabled?new Color(.70f,.91f,.84f):new Color(.98f,.83f,.43f);
             if(hintText&&Page==0){string hint=Hint();if(hintText.text!=hint)hintText.text=hint;}
             if(objectiveText)
             {
@@ -194,11 +202,37 @@ namespace Reefkeeper
         static bool Hit(RectTransform rect,Ray ray) => rect && new Plane(rect.forward,rect.position).Raycast(ray,out float d) && rect.rect.Contains(rect.InverseTransformPoint(ray.GetPoint(d)));
         public bool ClickUI(Ray ray)
         {
+            if (Hit(tutorialButton, ray)) { ToggleTutorial(); return true; }
+            if (Hit(scallopButton, ray))
+            {
+                wallet.Award(50, scallopButton.position);
+                return true;
+            }
             if(Hit(skeletonButton,ray)){skeleton.Toggle();return true;}
             if(Hit(closeButton,ray)){SetOpen(false);return true;}
             if(Hit(controlsButton,ray)){controlsPage=!controlsPage;if(habitatJournal)habitatJournal.ShowControls(controlsPage);return true;}
             for(int i=0;i<4;i++)if(Hit((RectTransform)tabs[i],ray)){SelectTab(i);return true;}
             return habitatJournal && habitatJournal.Click(ray);
+        }
+
+        /// <summary>Explicit debug opt-in. Surface clicks queue it for entry; underwater clicks start now.</summary>
+        public bool ToggleTutorial()
+        {
+            if (TutorialEnabled)
+            {
+                if (opening) opening.showSwimLesson = false;
+                SwimLesson.Stop();
+                return false;
+            }
+            bool started;
+            if (opening && opening.State != OpeningDiveSequence.Phase.Swimming)
+            {
+                opening.showSwimLesson = true;
+                started = true;
+            }
+            else started = SwimLesson.Begin(Camera.main);
+            if (started) SetOpen(false);
+            return started;
         }
         public bool OwnsHand(int index)
         {
@@ -346,7 +380,10 @@ namespace Reefkeeper
             // Clear of the binding rings at the top left.
             pageTitle=Print(canvas.transform,"FIELD GUIDE",new Vector2(-100,181),new Vector2(260,32),23,ink);
             hintText=Print(canvas.transform,"",new Vector2(0,-62),new Vector2(600,26),14,ink);
-            objectiveText=Print(canvas.transform,"",new Vector2(-40,146),new Vector2(520,32),17,ink);
+            objectiveText=Print(canvas.transform,"",new Vector2(-95,146),new Vector2(410,32),17,ink);
+            tutorialButtonImage=Panel(canvas.transform,"Tutorial debug toggle",new Vector2(215,146),new Vector2(170,32),new Color(.98f,.83f,.43f));
+            tutorialButton=tutorialButtonImage.rectTransform;
+            Print(tutorialButton,"tutorial",Vector2.zero,new Vector2(166,30),17,ink);
             controlsButton=Panel(canvas.transform,"Controls",new Vector2(190,184),new Vector2(120,33),new Color(.98f,.83f,.43f)).rectTransform;
             Print(controlsButton,"Controls",Vector2.zero,new Vector2(115,32),17,ink);
             skeletonButton=Panel(canvas.transform,"Hand skeleton",new Vector2(52,184),new Vector2(144,33),new Color(.70f,.91f,.84f)).rectTransform;
@@ -354,7 +391,13 @@ namespace Reefkeeper
             skeleton.VisibilityChanged += visible => skeletonLabel.text = visible ? "Skeleton: ON" : "Skeleton: OFF";
             closeButton=Panel(canvas.transform,"Close journal",new Vector2(286,184),new Vector2(40,33),new Color(.96f,.90f,.75f)).rectTransform;
             Print(closeButton,"X",Vector2.zero,new Vector2(38,32),19,ink);
-            Print(canvas.transform,"A LITTLE HELP FROM LUCKY CAT",new Vector2(-85,-188),new Vector2(420,24),14,ink);
+            Print(canvas.transform,"A LITTLE HELP FROM LUCKY CAT",new Vector2(-135,-188),new Vector2(330,24),14,ink);
+            if (wallet)
+            {
+                scallopButton = Panel(canvas.transform, "Debug scallops", new Vector2(137,-184),
+                    new Vector2(180,39), new Color(.98f,.83f,.43f)).rectTransform;
+                Print(scallopButton, "Debug +50 scallops", Vector2.zero, new Vector2(176,37), 17, ink);
+            }
             var texture=Resources.Load<Texture2D>("DiveCards/LuckyCatStamp");
             if(texture)
             {

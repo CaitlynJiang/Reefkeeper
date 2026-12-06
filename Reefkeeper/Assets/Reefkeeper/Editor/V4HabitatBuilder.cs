@@ -25,9 +25,8 @@ namespace Reefkeeper.Editor
                 .Select(g=>AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(g)).GetComponent<CoralGrowth>()).Where(c=>c).OrderBy(c=>c.name).ToArray();
             habitat.slots=rackSlots.Select(s=>s.transform).ToArray();habitat.visitors=new[]{"Fish1","Fish3"}.Select(n=>AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Reefkeeper/Generated/AnimatedFish/"+n+".prefab")).ToArray();
             Directory.CreateDirectory("Assets/Reefkeeper/Generated/V4");
-            const string matPath="Assets/Reefkeeper/Generated/V4/HabitatSpot.mat";
-            var mat=AssetDatabase.LoadAssetAtPath<Material>(matPath);if(!mat){mat=new Material(Shader.Find("Universal Render Pipeline/Lit"));AssetDatabase.CreateAsset(mat,matPath);}
-            mat.SetColor("_BaseColor",new Color(.37f,.88f,.75f));mat.SetColor("_EmissionColor",new Color(.08f,.25f,.19f));mat.EnableKeyword("_EMISSION");
+            var mat = Resources.Load<Material>("PlacementHologram");
+            if (!mat) throw new System.InvalidOperationException("Missing placement hologram material.");
             for(int i=0;i<rackSlots.Length;i++)
             {
                 var socket=rackSlots[i];if(socket.moss)Object.DestroyImmediate(socket.moss.gameObject);

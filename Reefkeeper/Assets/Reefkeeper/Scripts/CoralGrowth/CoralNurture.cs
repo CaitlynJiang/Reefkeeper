@@ -38,6 +38,8 @@ namespace Reefkeeper.Corals
         public event System.Action<CoralNurture> Grew;
 
         float mossTimer;
+        float touchAllowedAt;
+        AudioSource touchAudio;
 
         public void Begin(RackSocket at, CoralGrowth growth, string id)
         {
@@ -45,6 +47,7 @@ namespace Reefkeeper.Corals
             coral.SetStage(0, false);
             Progress = 0f;
             TouchPauseRemaining = 0f;
+            touchAllowedAt = 0f;
             ResetMossTimer();
             var touch = GetComponent<CoralTouchReaction>();
             if (!touch) touch = gameObject.AddComponent<CoralTouchReaction>();
@@ -54,12 +57,25 @@ namespace Reefkeeper.Corals
         /// <summary>Visual recoil and a brief rest; repeated touches reset, never stack, the timer.</summary>
         public void ReactToTouch()
         {
-            if (!isActiveAndEnabled || !coral) return;
+            if (!isActiveAndEnabled || !coral || Progress >= 1f || Paused || Time.time < touchAllowedAt) return;
             coral.Poke();
-            // A coral waiting for fertilizer has nothing left to rest from, and fertilizing by hand means reaching
-            // into it: a rest here cancelled every attempt (headset). Just the recoil.
-            // The same goes for a grown coral that bears mucus balls: picking one is not hurting it.
-            if (Progress >= 1f && (!FinalStage || Mucus.MucusProducer.Makes(species))) return;
+            if (!touchAudio)
+            {
+                var clip = Resources.Load<AudioClip>("CoralAudio/TouchSqueak");
+                if (clip)
+                {
+                    touchAudio = gameObject.AddComponent<AudioSource>();
+                    touchAudio.playOnAwake = false;
+                    touchAudio.clip = clip;
+                    touchAudio.spatialBlend = 1f;
+                    touchAudio.dopplerLevel = 0f;
+                    touchAudio.rolloffMode = AudioRolloffMode.Linear;
+                    touchAudio.minDistance = 0.3f;
+                    touchAudio.maxDistance = 4f;
+                    touchAudio.volume = 0.55f;
+                }
+            }
+            if (touchAudio) touchAudio.Play();
             TouchPauseRemaining = Mathf.Max(0f, touchPauseSeconds);
             var emote = GetComponent<CoralCareEmote>();
             if (!emote)
@@ -95,6 +111,8 @@ namespace Reefkeeper.Corals
             if (!Ready || Paused) return false;
             coral.Grow();
             Progress = 0f;
+            // Let the fertilizing hand withdraw before a new touch can interrupt growth.
+            touchAllowedAt = Time.time + 0.5f;
             ResetMossTimer();
             Grew?.Invoke(this);
             return true;

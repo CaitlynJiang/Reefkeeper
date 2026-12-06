@@ -26,6 +26,11 @@ namespace Reefkeeper.Corals
         [Tooltip("With real controllers: how close a hand must come to the cat (m).")]
         public float touchReach = 0.35f;
         public float lineSeconds = 3.5f;
+        [Header("Nearby wallet")]
+        [Tooltip("Keep the existing scallop balance visible within this distance of the counter (m). Zero disables it.")]
+        [Min(0)] public float walletRadius = 5.5f;
+        [Tooltip("Extra distance before hiding the wallet, to prevent flicker at the boundary (m).")]
+        [Min(0)] public float walletExitMargin = .75f;
         [Tooltip("With real controllers: how far a controller ray reaches the cat (m).")]
         public float rayReach = 8f;
         [SerializeField] AudioClip purrMeow, shortMeow;

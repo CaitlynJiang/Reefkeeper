@@ -21,6 +21,9 @@ namespace Reefkeeper.Photos
         float releasedAt;
         public string Species => species;
         public bool Depositing => depositing;
+        public ReefScooterPhotoClip Clip { get; internal set; }
+        public bool CanClip => isActiveAndEnabled && grab && grab.enabled && !grab.isSelected && !Clip && !depositing && !vanishing;
+        public void RestartLifetime() { releasedAt = Time.time; rest = transform.position; }
         public static bool HasPending(string id)
         {
             foreach (var p in pending) if (p && !p.vanishing && p.species == id) return true;
@@ -59,7 +62,7 @@ namespace Reefkeeper.Photos
         {
             visual = new GameObject("Visual").transform;
             visual.SetParent(transform, false);
-            paper = Toon(new Color(.984f, .965f, .925f), null, .45f);
+            paper = Toon(new Color(.984f, .965f, .925f), null, .8f);
             var stock=GameObject.CreatePrimitive(PrimitiveType.Cube);stock.name="Paper";
             Destroy(stock.GetComponent<Collider>());stock.transform.SetParent(visual,false);
             stock.transform.localScale=new Vector3(Width,Height,Thickness);
@@ -73,8 +76,10 @@ namespace Reefkeeper.Photos
             label.transform.localPosition = new Vector3(0, -Height * .5f + .0125f, -Thickness*.5f-.0004f);
             label.text = caption; label.anchor = TextAnchor.MiddleCenter; label.alignment = TextAlignment.Center;
             label.font = font && font.boldFont ? font.boldFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            label.gameObject.AddComponent<ReefPhotoCaption>().Bind(label);
-            label.fontSize = 64; label.characterSize = .0024f; label.color = new Color(.09f, .25f, .30f);
+            label.fontSize = 64;
+            var fittedCaption = label.gameObject.AddComponent<ReefPhotoCaption>();
+            fittedCaption.Bind(label);
+            fittedCaption.SetCaption(caption, new Vector2(Width - .022f, .020f), .0024f);
 
             grab = gameObject.AddComponent<XRGrabInteractable>();
             grab.colliders.Clear();grab.colliders.Add(GetComponent<BoxCollider>());
@@ -84,8 +89,12 @@ namespace Reefkeeper.Photos
             grab.retainTransformParent = false;
             ReefUnderwaterThrow.Install(grab, paper: true);
             grab.enabled = false; // not while it is still sliding out
-            grab.selectEntered.AddListener(_ => everHeld = true);
-            grab.selectExited.AddListener(_ => { releasedAt = Time.time; rest = transform.position; });
+            grab.selectEntered.AddListener(_ => { Clip?.Release(); everHeld = true; });
+            grab.selectExited.AddListener(args =>
+            {
+                RestartLifetime();
+                if (!args.isCanceled) ReefScooterPhotoClip.TryStoreReleased(this);
+            });
             born = Time.time;
             releasedAt = born;
             rest = transform.position;
@@ -111,7 +120,7 @@ namespace Reefkeeper.Photos
             // Develops from a dark blue-grey to the full picture, like an instant photo.
             developed = Mathf.Min(1, developed + Time.deltaTime / 1.8f);
             picture.SetColor("_BaseColor", Color.Lerp(new Color(.16f, .2f, .26f), Color.white, Mathf.SmoothStep(0, 1, developed)));
-            if (vanishing || depositing) return;
+            if (vanishing || depositing || Clip) return;
             if (grab.isSelected) { TryDeposit(); return; }
             if (!everHeld) transform.position = rest + Vector3.up * Mathf.Sin((Time.time - born) * 1.6f) * .006f;
             if (Time.time - releasedAt > lifetime) Vanish();
@@ -160,6 +169,7 @@ namespace Reefkeeper.Photos
         public void Vanish()
         {
             if (vanishing) return;
+            Clip?.Release();
             vanishing = true;
             GetComponent<ReefUnderwaterThrow>()?.StopMotion();
             if (grab) grab.enabled = false;
@@ -180,6 +190,7 @@ namespace Reefkeeper.Photos
 
         void OnDestroy()
         {
+            Clip?.Release();
             pending.Remove(this);
             if (!stored && photoTexture) Destroy(photoTexture);
             if (picture) Destroy(picture); if (paper) Destroy(paper);

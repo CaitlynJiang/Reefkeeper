@@ -56,8 +56,8 @@ public static class CheckPhotoDeposit
    Need(!Deposit(print),"Unheld print deposited itself");
    Set(print,"everHeld",true);print.transform.position=pose.position+wall.transform.forward*2;
    Need(!Deposit(print),"Distant print deposited");
-   var grab=print.GetComponent<XRGrabInteractable>();grab.selectExited.Invoke(new SelectExitEventArgs());
-   await Task.Delay(350);Need(print&&!print.Depositing,"Release destroyed the undelivered print");
+   var grab=print.GetComponent<XRGrabInteractable>();grab.selectExited.Invoke(new SelectExitEventArgs{isCanceled=true});
+   await Task.Delay(350);Need(print&&!print.Depositing,"Canceled release destroyed the undelivered print");
    // Render the actual caption from both sides, including its paper depth occlusion.
    foreach(var t in print.GetComponentsInChildren<Transform>())t.gameObject.layer=31;
    var cameraObject=new GameObject("photo validation camera");cameraObject.transform.SetParent(root.transform,false);
