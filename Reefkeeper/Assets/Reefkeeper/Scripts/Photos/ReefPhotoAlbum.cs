@@ -17,7 +17,12 @@ namespace Reefkeeper.Photos
         /// <summary>Raised with the species id when its photo is added (or with null after a reset).</summary>
         public static event Action<string> Changed;
 
-        static string Folder => Path.Combine(Application.persistentDataPath, "ReefPhotos");
+        static string Folder => ReefSaveSlots.PhotoFolder;
+        public static void Unload()
+        {
+            foreach(var texture in photos.Values) if(texture) UnityEngine.Object.Destroy(texture);
+            photos.Clear(); loaded = false; Changed?.Invoke(null);
+        }
         static string FileOf(string id) => Path.Combine(Folder, id.Replace(' ', '_') + ".png");
 
         public static bool Has(string id) { Load(); return photos.ContainsKey(id); }

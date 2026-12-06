@@ -2508,6 +2508,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 73f2fb3b5ec58014ca94d27ab20ace78, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.RackDirtPatch
+  surfaceKind: 0
   requiredTravel: 2.8
   dirtVisual: {fileID: 1080391}
   growth:
@@ -27290,7 +27291,14 @@ MonoBehaviour:
   reach: 4
   touchReach: 0.35
   lineSeconds: 3.5
+  walletRadius: 5.5
+  walletExitMargin: 0.75
   rayReach: 8
+  purrMeow: {fileID: 0}
+  shortMeow: {fileID: 0}
+  counterSpot: {fileID: 0}
+  cameraGiftSpawn: {fileID: 0}
+  sellFromCart: 1
 --- !u!1 &497538846
 GameObject:
   m_ObjectHideFlags: 0
@@ -34013,7 +34021,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.ReefBrush
   bristles: {fileID: 1675381680}
+  toolKind: 0
   contactRadius: 0.075
+  scrapeDebris: {fileID: 0}
 --- !u!114 &635208362
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -34163,6 +34173,7 @@ MonoBehaviour:
   pickup: {fileID: 659147663}
   scrubClip: {fileID: 8300000, guid: 4bdd57a32bd1002459655ea6b807f53f, type: 3}
   volume: 0.35
+  lowPassCutoff: 22000
 --- !u!1001 &638444311
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -35520,9 +35531,11 @@ MonoBehaviour:
   desktopPlayer: {fileID: 1423638564}
   xrGroup: {fileID: 1268319623}
   brush: {fileID: 635208361}
+  scraper: {fileID: 0}
   patches:
   - {fileID: 71771019}
   brushHome: {fileID: 398151869}
+  scraperHome: {fileID: 0}
 --- !u!4 &659147657
 Transform:
   m_ObjectHideFlags: 0
@@ -35629,6 +35642,7 @@ MonoBehaviour:
   workshop: {fileID: 659147656}
   corals: {fileID: 659147659}
   brush: {fileID: 635208362}
+  scraper: {fileID: 0}
   hand: {fileID: 1743131980}
   practiceSpot: {fileID: 71771019}
   grabReach: 3
@@ -35727,6 +35741,7 @@ MonoBehaviour:
   rayReach: 4
   secondsPerStage: 30
   mossReturnSeconds: {x: 25, y: 50}
+  showCareEmotes: 0
 --- !u!114 &659147668
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -35751,6 +35766,13 @@ MonoBehaviour:
   fertilize: {fileID: 21300000, guid: f35061d11e7c46848ba5c41885ff5f05, type: 3}
   mouseLeft: {fileID: 21300000, guid: f437ea0b08350b8408d94b678d6f89c0, type: 3}
   bubbleTail: {fileID: 21300000, guid: 98930e313266f234382f667e62aedf18, type: 3}
+  dialogueDistance: 1.25
+  dialogueHeight: -0.22
+  dialogueMetresPerUnit: 0.0012
+  dialogueWidth: 620
+  dialogueFontSize: 26
+  dialogueFollow: 6
+  previewVRDialogue: 0
 --- !u!1001 &659785098
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -46154,7 +46176,15 @@ MonoBehaviour:
   view: {fileID: 896995178}
   simulator: {fileID: 976985703}
   Automated: 0
+  scooter: {fileID: 0}
   snapTurnAngle: 45
+  strokeGain: 2.5
+  strokeMinSpeed: 0.35
+  strokeMaxSpeed: 3
+  glideReach: 0.42
+  glideHoldSeconds: 0.35
+  glideSpeed: 0.55
+  reachForGrab: 0.3
 --- !u!114 &896995183
 MonoBehaviour:
   m_ObjectHideFlags: 0

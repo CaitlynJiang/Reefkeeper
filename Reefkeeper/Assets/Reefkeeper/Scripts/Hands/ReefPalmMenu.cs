@@ -32,17 +32,14 @@ namespace Reefkeeper.Hands
 #endif
             }
         }
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void Install()
-        {
-            var workshop=FindFirstObjectByType<ReefWorkshop>();
-            if(workshop&&!workshop.GetComponent<ReefPalmMenu>())workshop.gameObject.AddComponent<ReefPalmMenu>();
-        }
         void Awake(){Instance=this;}
         void LateUpdate()
         {
             var card=DiveCardMock.Instance;
-            if(!card || ReefBasketCoralMenu.BlocksInput){holdTime=releaseTime=0;armed=false;return;}
+            if(!card || ReefSaveSlotMenu.BlocksInput || ReefBasketCoralMenu.BlocksInput)
+            {
+                holdTime=releaseTime=0; armed=false; return;
+            }
 #if UNITY_EDITOR
             if(!UnityEngine.XR.XRSettings.isDeviceActive&&Keyboard.current?.f6Key.wasPressedThisFrame==true)SetEditorPreview(!EditorPreview);
             if(EditorPreview)return;

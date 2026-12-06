@@ -22,7 +22,7 @@ public static class CheckFertilizerGift
         ReefSaveSlots.Choose(ReefSaveSlots.Current);
         var opening = UnityEngine.Object.FindFirstObjectByType<OpeningDiveSequence>();
         for (int i = 0; i < 100 && opening.State == OpeningDiveSequence.Phase.Preparing; i++) await Task.Delay(100);
-        if (opening.State == OpeningDiveSequence.Phase.Seated) Need(opening.TryBeginDive(), "Dive blocked");
+        if (opening.State == OpeningDiveSequence.Phase.Seated) Need(opening.earlyAccessOpening ? ReefEAWelcome.Active.Confirm() : opening.TryBeginDive(), "Dive blocked");
         for (int i = 0; i < 100 && opening.State != OpeningDiveSequence.Phase.Swimming; i++) await Task.Delay(100);
         Need(opening.State == OpeningDiveSequence.Phase.Swimming, "Dive incomplete");
         var station = UnityEngine.Object.FindFirstObjectByType<ReefFeedRefill>();

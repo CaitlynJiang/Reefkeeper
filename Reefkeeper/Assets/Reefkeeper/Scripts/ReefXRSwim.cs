@@ -29,6 +29,8 @@ namespace Reefkeeper
         public float strokeMaxSpeed = 3f;
         [Tooltip("Palm this far from the head counts as an outstretched arm (m).")]
         public float glideReach = 0.42f;
+        [Tooltip("A hand further than this under the head hangs at the side: resting, not gliding (m).\n手垂到头部以下这么多时不算滑行")]
+        public float restingHandDrop = 0.4f;
         public float glideHoldSeconds = 0.35f;
         [Tooltip("Glide speed as a fraction of cruise speed.\n滑行速度")]
         public float glideSpeed = 0.55f;
@@ -42,6 +44,7 @@ namespace Reefkeeper
         readonly bool[] hadPalm = new bool[2];
         readonly float[] glideHeld = new float[2];
         CharacterController body;
+        ReefCollisionAudio collisionAudio;
         ReefSurfaceHold surfaceHold;
         InputAction moveAction, lookAction, boostAction;
         bool turnArmed = true;
@@ -51,6 +54,7 @@ namespace Reefkeeper
         void Awake()
         {
             body = GetComponent<CharacterController>();
+            collisionAudio = GetComponent<ReefCollisionAudio>() ?? gameObject.AddComponent<ReefCollisionAudio>();
             surfaceHold = GetComponent<ReefSurfaceHold>() ?? gameObject.AddComponent<ReefSurfaceHold>();
             // The starter rig's 1 mm cutoff discards slow movement at high frame rates.
             body.minMoveDistance = 0;
@@ -138,7 +142,7 @@ namespace Reefkeeper
                 Vector3 palmFacing = space.TransformDirection(hand.Palm.rotation * Vector3.down);
                 thrust += StrokeThrust(space.TransformVector(palmVelocity[i]), palmFacing, strokeMinSpeed) * strokeGain;
 
-                bool armOut = relative.magnitude > glideReach && palmVelocity[i].magnitude < 0.25f;
+                bool armOut = relative.magnitude > glideReach && relative.y > -restingHandDrop && palmVelocity[i].magnitude < 0.25f;
                 glideHeld[i] = armOut ? glideHeld[i] + dt : 0;
                 if (glideHeld[i] >= glideHoldSeconds) glide += space.TransformDirection(hand.Palm.rotation * Vector3.forward);
             }
@@ -238,7 +242,7 @@ namespace Reefkeeper
             // Only collide while actually moving. The capsule follows the head, so a Move every frame
             // shoved the player backwards whenever they leaned or reached over the cart or a rack.
             if (Velocity.sqrMagnitude < 1e-8f) Velocity = Vector3.zero;
-            else body.Move(Velocity * dt);
+            else collisionAudio.Move(body, Velocity * dt);
             if (view.transform.position.y > 14.2f)
             {
                 body.Move(Vector3.down * (view.transform.position.y - 14.2f));
@@ -250,6 +254,7 @@ namespace Reefkeeper
         }
         void OnControllerColliderHit(ControllerColliderHit hit)
         {
+            collisionAudio.Contact(Velocity, hit.normal);
             float into = Vector3.Dot(Velocity, hit.normal);
             if (into < 0) Velocity -= hit.normal * into;
         }

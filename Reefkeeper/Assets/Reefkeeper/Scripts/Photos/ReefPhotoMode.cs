@@ -121,7 +121,15 @@ namespace Reefkeeper.Photos
             bool blocked = ReefToolMenu.BlocksWorldInput || DiveCardMock.Instance && DiveCardMock.Instance.IsOpen;
             hasTarget = Unlocked && ReefPhotoTargets.TryFind(head.position, head.forward, out target);
             string nearby = hasTarget ? target.species : null;
-            if (nearby != lastNearby) { Log(nearby != null ? $"near new species {nearby} ({target.distance:F1} m, {target.angle:F0} deg)" : $"left the zone of {lastNearby}"); lastNearby = nearby; }
+            if (nearby != lastNearby)
+            {
+                Log(nearby != null ? $"near new species {nearby} ({target.distance:F1} m, {target.angle:F0} deg)" : $"left the zone of {lastNearby}");
+                // First time near this species: announce it. Later visits: once the player faces it.
+                if (nearby != null) { if (announced.Add(nearby)) hintUntil = Time.unscaledTime + hintSeconds; else waitingToFace = true; }
+                else waitingToFace = false;
+                lastNearby = nearby;
+            }
+            if (waitingToFace && hasTarget && target.angle < facingAngle) { waitingToFace = false; hintUntil = Time.unscaledTime + hintSeconds; }
             float dt = Time.unscaledDeltaTime;
             shotCooldown -= dt;
 
@@ -256,7 +264,7 @@ namespace Reefkeeper.Photos
             ReefPrintedPhoto.Spawn(photo, view.transform, name, species);
             Play(printClip, .55f, .25f);
             closeAt = Time.unscaledTime + closeAfterShot;
-            Toast("placeholder text", 4f);
+            Toast("Pinch the photo to look at it", 3f);
             PhotoTaken?.Invoke(species);
         }
 
@@ -310,6 +318,7 @@ namespace Reefkeeper.Photos
                 photo.ReadPixels(new UnityEngine.Rect(0, 0, photoWidth, photoHeight), 0, 0);
                 var pixels = photo.GetPixels32();
                 for (int i = 0; i < pixels.Length; i++) pixels[i].a = 255;
+                FlashPixels(pixels, photoWidth, photoHeight);
                 photo.SetPixels32(pixels);
                 photo.Apply(false);
             }
@@ -394,15 +403,14 @@ namespace Reefkeeper.Photos
                 }
             }
             // HUD hint card (outside photo mode); the toast variant drops the glyph.
-            bool showHint = !Active && (hasTarget || showToast);
-            hintGroup.alpha = Mathf.MoveTowards(hintGroup.alpha, showHint ? 1 : 0, dt * 4);
+            bool showHint = !Active && (showToast || hasTarget && Time.unscaledTime < hintUntil);
+            hintGroup.alpha = Mathf.MoveTowards(hintGroup.alpha, showHint ? 1 : 0, dt * (showHint ? 4 : 1.6f));   // a soft fade out
             hint.gameObject.SetActive(hintGroup.alpha > 0.001f);
             if (showHint)
             {
                 bool toastCard = showToast && !hasTarget;
                 if (toastCard) SetCard(toast, "Photos hang on the board by the cat stall", false);
-                else SetCard("New species nearby: " + ReefSpecies.DisplayName(target.species),
-                    hands ? "Make a frame with both thumbs and index fingers" : "Press P for photo mode", true);
+                else SetCard(ReefSpecies.DisplayName(target.species), hands ? "Frame it with both hands" : "Press P for photo mode", true);
                 glyph.localScale = Vector3.one * (!toastCard && frameHeld <= 0 ? 1 + Mathf.Sin(Time.unscaledTime * 4) * .06f : 1);
                 var dim = Fade(Cream, .3f);
                 bool leftOk = !hands || ReefHands.Get(0).FrameCorner, rightOk = !hands || ReefHands.Get(1).FrameCorner;
@@ -411,6 +419,51 @@ namespace Reefkeeper.Photos
                 glyphLens.rectTransform.localScale = Vector3.one * Mathf.Clamp01(frameHeld / holdToEnter);
             }
         }
+
+        [Header("Nearby hint")]
+        [Min(0), Tooltip("How long the hint shows when a new species is near (s); then it fades out.")] public float hintSeconds = 3f;
+        [Range(5, 60), Tooltip("On later visits the hint comes back once the player looks this close to the animal (degrees).")] public float facingAngle = 22f;
+        [Range(.3f, 1f), Tooltip("Size of the hint card.")] public float hintScale = .55f;
+        [Header("Night flash")]
+        [Range(0, 3), Tooltip("How much the automatic flash brightens a dark photo.")] public float flashStrength = 2.4f;
+        readonly HashSet<string> announced = new HashSet<string>();
+        bool waitingToFace;
+        float hintUntil;
+
+        /// <summary>
+        /// The automatic flash: in the dark (night, or any dim shot) the picture is lifted the way a flash lights
+        /// what is in front of it: most in the middle, falling off toward the corners, with the blue of the water
+        /// partly washed out to a neutral white.
+        /// </summary>
+        void FlashPixels(Color32[] px, int w, int h)
+        {
+            double sum = 0;
+            for (int i = 0; i < px.Length; i += 7) sum += .2126 * px[i].r + .7152 * px[i].g + .0722 * px[i].b;
+            float mean = (float)(sum / (px.Length / 7.0) / 255.0);
+            float night = Reefkeeper.UnderWater.UnderwaterTimeOfDay.NightGlow;
+            float dark = Mathf.Max(night, Mathf.InverseLerp(.32f, .12f, mean));
+            if (dark <= .02f) return;
+            // Lit scenes (lamps, the glowing stall) need little help; a dark reef gets the full flash.
+            float strength = flashStrength * dark * Mathf.Clamp01(1.45f - mean * 2.2f);
+            if (strength <= .02f) return;
+            float cx = (w - 1) * .5f, cy = (h - 1) * .55f, rx = w * .62f, ry = h * .62f;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float dx = (x - cx) / rx, dy = (y - cy) / ry;
+                    float fall = Mathf.Clamp01(1 - (dx * dx + dy * dy) * .7f);
+                    float gain = 1 + strength * fall, neutral = .45f * dark * fall;
+                    ref var c = ref px[y * w + x];
+                    float r = c.r / 255f, g = c.g / 255f, b = c.b / 255f, lum = .2126f * r + .7152f * g + .0722f * b;
+                    // brighten with a soft shoulder, so lit parts roll off instead of burning out
+                    r = Soft(Mathf.Lerp(r, lum, neutral), gain) + .02f * strength * fall;
+                    g = Soft(Mathf.Lerp(g, lum, neutral), gain) + .02f * strength * fall;
+                    b = Soft(Mathf.Lerp(b, lum, neutral), gain) + .015f * strength * fall;
+                    c.r = (byte)(Mathf.Clamp01(r) * 255); c.g = (byte)(Mathf.Clamp01(g) * 255); c.b = (byte)(Mathf.Clamp01(b) * 255);
+                }
+        }
+
+        static float Soft(float c, float gain) => c * gain / (1 + c * (gain - 1));
 
         /// <summary>Pill sized to its text (Figma "Pill": 28 px side padding).</summary>
         static void SetPill(Image pill, Text label, string value)
@@ -469,7 +522,8 @@ namespace Reefkeeper.Photos
             finder.gameObject.SetActive(false);
 
             // ---- HUD hint card (Figma "Hint card"): gesture glyph + yellow title + cream body, low in the view
-            hint = MakeCanvas("Photo hint", HintDistance, -.27f, out hintGroup);
+            hint = MakeCanvas("Photo hint", HintDistance, -.31f, out hintGroup);
+            hint.localScale *= hintScale;
             hintCard = Box(hint, "Card", Vector2.zero, new Vector2(700, 112), Panel, disc, 2.1f);
             glyph = Rect(hintCard.transform, "Frame gesture glyph", Vector2.zero, new Vector2(96, 70));
             // Two L's, left hand cream and right hand yellow, closing a rectangle; each half lights while that
@@ -563,7 +617,7 @@ namespace Reefkeeper.Photos
             if (Application.isPlaying) ReefPhotoAlbum.ResetAll();
             else
             {
-                var folder = System.IO.Path.Combine(Application.persistentDataPath, "ReefPhotos");
+                var folder = ReefSaveSlots.PhotoFolder;
                 if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
                 Debug.Log("[Photos] Album cleared: " + folder);
             }

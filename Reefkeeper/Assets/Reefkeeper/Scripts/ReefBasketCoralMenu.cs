@@ -128,8 +128,19 @@ namespace Reefkeeper
         public bool Take(int id)
         {
             if(!IsOpen || taking || !pickup || pickup.Held || !cargo || !cargo.CanDisplay || id<0 || id>=stock.Length)return false;
+            var habitat = ShipwreckHabitat.Instance;
+            int species = habitat && habitat.Data != null ? habitat.Id(stock[id].name) : -1;
+            if (species >= 0 && habitat.Count(species) > 0)
+            {
+                if (!ReefCoralCapsule.CanIssue(habitat)) return false;
+                taking = true;
+                LastTaken = null;
+                Close();
+                StartCoroutine(DisplayAfterClose(null, habitat, species));
+                return true;
+            }
             taking=true;
-            // Prototype stock is deliberately separate from saved collection / shop purchases.
+            // Seedlings in the prototype basket are separate from the harvested inventory.
             var coral=Instantiate(stock[id],view.transform.TransformPoint(new Vector3(.2f,-.15f,.5f)),Quaternion.identity);
             coral.name=stock[id].name;coral.SetStage(0,false);
             var fragment=CoralSeating.MakePickable(coral,pickup,shop.outline,pickup.GetComponent<XRInteractionManager>());
@@ -137,12 +148,14 @@ namespace Reefkeeper
             fragment.gameObject.SetActive(false);
             pending=fragment;LastTaken=fragment;Close();StartCoroutine(DisplayAfterClose(fragment));return true;
         }
-        IEnumerator DisplayAfterClose(ReefCoralFragment fragment)
+        IEnumerator DisplayAfterClose(ReefCoralFragment fragment, ShipwreckHabitat habitat = null, int species = -1)
         {
             // Keep the new object hidden until the physical lid finishes closing.
+            var selectedSave = habitat ? habitat.Data : null;
             yield return null;yield return null;
             while(lid && lid.isActiveAndEnabled && !lid.IsClosed)yield return null;
-            if(fragment && lid && lid.IsClosed && cargo && cargo.CanDisplay)
+            if (habitat && habitat.Data == selectedSave && lid && lid.IsClosed && cargo) cargo.DisplayMature(habitat, species);
+            else if(fragment && lid && lid.IsClosed && cargo && cargo.CanDisplay)
             {
                 fragment.gameObject.SetActive(true);
                 if(!cargo.Display(fragment))Destroy(fragment.gameObject);
@@ -154,7 +167,7 @@ namespace Reefkeeper
         void Update()
         {
             if(!IsOpen)return;
-            if(!Camera.main){Close();return;}
+            if(ReefSaveSlotMenu.BlocksInput || !Camera.main){Close();return;}
             if(Keyboard.current?.escapeKey.wasPressedThisFrame==true || back.WasPressedThisFrame()){Close();return;}
             bool held,pressed;int hit=-1;
             if(XRSettings.isDeviceActive)

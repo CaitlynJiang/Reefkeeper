@@ -15,6 +15,8 @@ namespace Reefkeeper.Corals
         [Tooltip("Degrees per second for the broken light arcs.")]
         public float ringRotationSpeed=12f;
         [Min(0)] public float musicFadeIn=1.2f,musicFadeOut=.8f;
+        [Min(.05f)] public float snapRadius=.18f, snapHeight=.16f;
+        readonly System.Collections.Generic.List<ShopRecord> records = new System.Collections.Generic.List<ShopRecord>();
         BoxCollider slot;
         ReefSoundscape soundscape;
         ShopRecord playing,seated;
@@ -84,9 +86,10 @@ namespace Reefkeeper.Corals
                 item.home=disc.transform.position;
                 item.homeRotation=disc.transform.rotation;
                 item.wallet=wallet; item.player=player;
-                item.unlockKey="Reefkeeper.Vinyl."+color;
+                item.unlockKey=ReefSaveSlots.Key("Reefkeeper.Vinyl."+color);
                 item.owned=PlayerPrefs.GetInt(item.unlockKey)==1;
                 item.sales = sales;
+                player.records.Add(item);
                 item.music=placedInScene?player.displays[i].music:null;
                 item.musicGain=placedInScene?player.displays[i].musicGain:1f;
                 item.productName = color + " record";
@@ -135,6 +138,18 @@ namespace Reefkeeper.Corals
 
         void LateUpdate()
         {
+            // Run outside XRI's select callbacks so canceling the hand cannot re-enter selection.
+            if (!ReefToolMenu.BlocksWorldInput)
+                foreach (var item in records)
+                {
+                    if (!item || !item.owned || !item.isSelected) continue;
+                    if (item.MustLeavePlayer)
+                    {
+                        if (!WithinSnapRange(item)) item.MustLeavePlayer=false;
+                        continue;
+                    }
+                    if (WithinSnapRange(item)) { Seat(item); break; }
+                }
             if(placementRing&&placementRing.enabled)
                 placementRing.transform.Rotate(Vector3.up,ringRotationSpeed*Time.deltaTime,Space.Self);
             if(playing&&(!tonearm||!NeedleOverRecord(tonearm.StylusPosition)))StopMusic();
@@ -150,7 +165,13 @@ namespace Reefkeeper.Corals
             placementRing.SetPropertyBlock(tint);
         }
 
-        // Merely touching the slot never starts music or steals a held record.
+        internal bool WithinSnapRange(ShopRecord item)
+        {
+            var delta=Quaternion.Inverse(transform.rotation)*(item.transform.position-SeatPosition);
+            return new Vector2(delta.x,delta.z).magnitude <= snapRadius && Mathf.Abs(delta.y) <= snapHeight;
+        }
+
+        // Keep a picked-up seated record free until it leaves the magnet once.
         void OnTriggerExit(Collider other)
         {
             if(other.TryGetComponent<ShopRecord>(out var item)&&item==seated)LiftRecord(item);
@@ -166,16 +187,32 @@ namespace Reefkeeper.Corals
         internal void Release(ShopRecord item)
         {
             if (placementRing) placementRing.SetPropertyBlock(null);
-            bool inside=slot.ClosestPoint(item.transform.position)==item.transform.position;
-            if(item.owned && inside && (!seated || seated==item)){
-                item.transform.SetPositionAndRotation(SeatPosition,transform.rotation*Quaternion.Euler(90,0,0));
-                StopMusic();seated=item;
-                if(placementRing)placementRing.enabled=false;
-                if(tonearm)tonearm.BeginPlayback();
-            } else {
+            if(item.owned && WithinSnapRange(item)) Seat(item);
+            else {
                 LiftRecord(item);
-                item.transform.SetPositionAndRotation(item.home,item.homeRotation);
+                ReturnHome(item);
             }
+        }
+        void Seat(ShopRecord item)
+        {
+            if(item.isSelected) item.ReleaseToPlayer();
+            var previous=seated;
+            StopMusic();
+            if(tonearm)tonearm.CancelPlayback();
+            if(previous && previous!=item)ReturnHome(previous);
+            item.MustLeavePlayer=false;
+            seated=item;
+            item.transform.SetPositionAndRotation(SeatPosition,transform.rotation*Quaternion.Euler(90,0,0));
+            var body=item.GetComponent<Rigidbody>();
+            if(body){body.position=item.transform.position;body.rotation=item.transform.rotation;}
+            if(placementRing){placementRing.SetPropertyBlock(null);placementRing.enabled=false;}
+            if(tonearm)tonearm.BeginPlayback();
+        }
+        static void ReturnHome(ShopRecord item)
+        {
+            item.transform.SetPositionAndRotation(item.home,item.homeRotation);
+            var body=item.GetComponent<Rigidbody>();
+            if(body){body.position=item.home;body.rotation=item.homeRotation;}
         }
         public bool NeedleOverRecord(Vector3 needle,bool checkHeight=true)
         {

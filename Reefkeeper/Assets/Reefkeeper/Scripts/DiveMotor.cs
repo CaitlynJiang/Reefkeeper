@@ -30,6 +30,7 @@ namespace Reefkeeper
         public float Depth => Mathf.Max(0, surfaceHeight - transform.position.y);
         public bool Automated { get; set; }
         CharacterController body;
+        ReefCollisionAudio collisionAudio;
         Vector3 spawnPosition;
         Quaternion spawnRotation;
         float pitch;
@@ -39,6 +40,7 @@ namespace Reefkeeper
         void Awake()
         {
             body = GetComponent<CharacterController>();
+            collisionAudio = GetComponent<ReefCollisionAudio>() ?? gameObject.AddComponent<ReefCollisionAudio>();
             body.minMoveDistance = 0;
             spawnPosition = transform.position;
             spawnRotation = transform.rotation;
@@ -148,7 +150,7 @@ namespace Reefkeeper
         }
         void MoveVelocity(float dt)
         {
-            if (Velocity.sqrMagnitude > 1e-8f) body.Move(Velocity * dt);
+            if (Velocity.sqrMagnitude > 1e-8f) collisionAudio.Move(body, Velocity * dt);
             // Surface and outer reef bounds are gentle velocity stops, not teleport triggers.
             Vector3 p = transform.position;
             if (p.y > surfaceHeight - 0.8f)
@@ -179,6 +181,7 @@ namespace Reefkeeper
 
         void OnControllerColliderHit(ControllerColliderHit hit)
         {
+            collisionAudio.Contact(Velocity, hit.normal);
             float intoSurface = Vector3.Dot(Velocity, hit.normal);
             if (intoSurface < 0) Velocity -= hit.normal * intoSurface;
         }

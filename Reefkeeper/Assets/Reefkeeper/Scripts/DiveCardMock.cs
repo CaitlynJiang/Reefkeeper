@@ -58,7 +58,10 @@ namespace Reefkeeper
         public bool EditorHandPreview { get; set; }
         public bool FollowsHand => handLayout;
         RectTransform printRect, controlsButton, closeButton;
-        RectTransform skeletonButton, scallopButton, tutorialButton;
+        RectTransform skeletonButton, scallopButton, tutorialButton, restartButton, timeButton;
+        Text timeLabel;
+        UnderWater.ReefClock clock;
+        bool restarting;
         Image tutorialButtonImage;
         OpeningDiveSequence opening;
         public bool TutorialEnabled => SwimLesson.Running || opening && opening.showSwimLesson;
@@ -93,6 +96,8 @@ namespace Reefkeeper
             // Stored in Resources so Android builds retain the overlay shader.
             OverlayMaterial=new Material(Resources.Load<Shader>("DiveCards/JournalOverlay")){name="Journal UI overlay"};
             generated.Add(OverlayMaterial);
+            // The slot picker reloads the scene. Install the gesture on each new journal.
+            if (!GetComponent<Hands.ReefPalmMenu>()) gameObject.AddComponent<Hands.ReefPalmMenu>();
             wallet = GetComponent<ReefScallopReward>();
             opening = FindFirstObjectByType<OpeningDiveSequence>(FindObjectsInactive.Include);
             skeleton = gameObject.AddComponent<Hands.ReefHandOverlay>();
@@ -104,7 +109,7 @@ namespace Reefkeeper
 
         public void SetOpen(bool value)
         {
-            if(value && ReefBasketCoralMenu.BlocksInput)return;
+            if(value && (ReefEAWelcome.BlocksInput || ReefBasketCoralMenu.BlocksInput))return;
             if(!Camera.main||!cards)return;
             if(IsOpen==value)return;
             IsOpen=value;
@@ -130,7 +135,7 @@ namespace Reefkeeper
             var key=Keyboard.current;
             bool j=journalAction.IsPressed(),b=closeAction.IsPressed(),trigger=selectAction.IsPressed();
             bool keyboardJournal=key?.jKey.isPressed??false;
-            if(Available&&(keyboardJournal&&!keyboardJournalDown||j&&!journalDown))SetOpen(!IsOpen);
+            if(!ReefSaveSlotMenu.BlocksInput&&Available&&(keyboardJournal&&!keyboardJournalDown||j&&!journalDown))SetOpen(!IsOpen);
             if((key?.escapeKey.wasPressedThisFrame==true||b&&!closeDown)&&IsOpen)SetOpen(false);
             UpdatePose();
             if(IsOpen&&reveal>.8f&&!MouseLookActive)
@@ -187,11 +192,12 @@ namespace Reefkeeper
                 var away=palm-view.position;
                 facing=away.sqrMagnitude>.0001f?Quaternion.LookRotation(away,Vector3.up):view.rotation;
                 // Attach the lower edge to the palm; preserve readable orientation toward the eyes.
+                facing *= Quaternion.Euler(-12, 0, 0);
                 anchor=palm+facing*new Vector3(0,.24f,0);
             }
             else
             {
-                facing=view.rotation;
+                facing=view.rotation * Quaternion.Euler(handLayout ? -12f : 0f, 0, 0);
                 anchor=view.TransformPoint(EditorHandPreview?new Vector3(-.12f,-.08f,.65f):new Vector3(-.025f,-.015f,.86f));
             }
             float t=Mathf.SmoothStep(0,1,reveal);
@@ -202,6 +208,9 @@ namespace Reefkeeper
         static bool Hit(RectTransform rect,Ray ray) => rect && new Plane(rect.forward,rect.position).Raycast(ray,out float d) && rect.rect.Contains(rect.InverseTransformPoint(ray.GetPoint(d)));
         public bool ClickUI(Ray ray)
         {
+            if(restarting)return true;
+            if(Hit(restartButton,ray)){RestartCurrentSave();return true;}
+            if(clock&&Hit(timeButton,ray)){clock.CycleDebug();timeLabel.text=TimeText();return true;}
             if (Hit(tutorialButton, ray)) { ToggleTutorial(); return true; }
             if (Hit(scallopButton, ray))
             {
@@ -213,6 +222,24 @@ namespace Reefkeeper
             if(Hit(controlsButton,ray)){controlsPage=!controlsPage;if(habitatJournal)habitatJournal.ShowControls(controlsPage);return true;}
             for(int i=0;i<4;i++)if(Hit((RectTransform)tabs[i],ray)){SelectTab(i);return true;}
             return habitatJournal && habitatJournal.Click(ray);
+        }
+
+        string TimeText()=>clock?clock.DebugLabel:"";
+
+        public void RestartCurrentSave()
+        {
+            if(restarting)return;
+            var scene=gameObject.scene;
+            if(!UnityEngine.Application.CanStreamedLevelBeLoaded(scene.path))
+            {Debug.LogError("[SaveSlots] Current scene is not available for reload; save was not cleared.");return;}
+            restarting=true;
+            try
+            {
+                SetOpen(false);SwimLesson.Stop();
+                ReefSaveSlots.Clear(ReefSaveSlots.Current);
+                UnityEngine.SceneManagement.SceneManager.LoadScene(scene.path);
+            }
+            catch(System.Exception e){restarting=false;Debug.LogException(e);}
         }
 
         /// <summary>Explicit debug opt-in. Surface clicks queue it for entry; underwater clicks start now.</summary>
@@ -378,25 +405,36 @@ namespace Reefkeeper
                 Print(tabs[i],new[]{"GUIDE","CORALS","MARINE","NOTES"}[i],new Vector2(0,4),new Vector2(80,26),13,ink);
             }
             // Clear of the binding rings at the top left.
-            pageTitle=Print(canvas.transform,"FIELD GUIDE",new Vector2(-100,181),new Vector2(260,32),23,ink);
+            pageTitle=Print(canvas.transform,"FIELD GUIDE",new Vector2(-175,184),new Vector2(225,32),23,ink);
             hintText=Print(canvas.transform,"",new Vector2(0,-62),new Vector2(600,26),14,ink);
-            objectiveText=Print(canvas.transform,"",new Vector2(-95,146),new Vector2(410,32),17,ink);
-            tutorialButtonImage=Panel(canvas.transform,"Tutorial debug toggle",new Vector2(215,146),new Vector2(170,32),new Color(.98f,.83f,.43f));
+            objectiveText=Print(canvas.transform,"",new Vector2(-202,137),new Vector2(207,48),16,ink);
+            objectiveText.resizeTextForBestFit=true;
+            objectiveText.resizeTextMinSize=12;
+            objectiveText.resizeTextMaxSize=16;
+            tutorialButtonImage=Panel(canvas.transform,"Tutorial debug toggle",new Vector2(3,137),new Vector2(188,46),new Color(.98f,.83f,.43f));
             tutorialButton=tutorialButtonImage.rectTransform;
-            Print(tutorialButton,"tutorial",Vector2.zero,new Vector2(166,30),17,ink);
-            controlsButton=Panel(canvas.transform,"Controls",new Vector2(190,184),new Vector2(120,33),new Color(.98f,.83f,.43f)).rectTransform;
-            Print(controlsButton,"Controls",Vector2.zero,new Vector2(115,32),17,ink);
-            skeletonButton=Panel(canvas.transform,"Hand skeleton",new Vector2(52,184),new Vector2(144,33),new Color(.70f,.91f,.84f)).rectTransform;
-            skeletonLabel=Print(skeletonButton,"Skeleton: OFF",Vector2.zero,new Vector2(143,32),17,ink);
+            Print(tutorialButton,"Tutorial",Vector2.zero,new Vector2(185,43),20,ink);
+            controlsButton=Panel(canvas.transform,"Controls",new Vector2(177,185),new Vector2(140,42),new Color(.98f,.83f,.43f)).rectTransform;
+            Print(controlsButton,"Controls",Vector2.zero,new Vector2(138,40),20,ink);
+            skeletonButton=Panel(canvas.transform,"Hand skeleton",new Vector2(19,185),new Vector2(160,42),new Color(.70f,.91f,.84f)).rectTransform;
+            skeletonLabel=Print(skeletonButton,"Skeleton: OFF",Vector2.zero,new Vector2(156,40),19,ink);
             skeleton.VisibilityChanged += visible => skeletonLabel.text = visible ? "Skeleton: ON" : "Skeleton: OFF";
-            closeButton=Panel(canvas.transform,"Close journal",new Vector2(286,184),new Vector2(40,33),new Color(.96f,.90f,.75f)).rectTransform;
-            Print(closeButton,"X",Vector2.zero,new Vector2(38,32),19,ink);
-            Print(canvas.transform,"A LITTLE HELP FROM LUCKY CAT",new Vector2(-135,-188),new Vector2(330,24),14,ink);
+            closeButton=Panel(canvas.transform,"Close journal",new Vector2(283,185),new Vector2(54,42),new Color(.96f,.90f,.75f)).rectTransform;
+            Print(closeButton,"X",Vector2.zero,new Vector2(52,40),22,ink);
+            restartButton=Panel(canvas.transform,"Debug restart current save",new Vector2(-170,-184),new Vector2(244,46),new Color(.98f,.76f,.60f)).rectTransform;
+            Print(restartButton,"Reset save",Vector2.zero,new Vector2(240,44),20,ink);
+            // Debug: force day / dusk / night instead of following the real clock (between Reset save and scallops).
+            clock=FindFirstObjectByType<UnderWater.ReefClock>(FindObjectsInactive.Include);
+            if(clock)
+            {
+                timeButton=Panel(canvas.transform,"Debug time of day",new Vector2(-4,-184),new Vector2(84,46),new Color(.70f,.91f,.84f)).rectTransform;
+                timeLabel=Print(timeButton,TimeText(),Vector2.zero,new Vector2(82,44),14,ink);
+            }
             if (wallet)
             {
                 scallopButton = Panel(canvas.transform, "Debug scallops", new Vector2(137,-184),
-                    new Vector2(180,39), new Color(.98f,.83f,.43f)).rectTransform;
-                Print(scallopButton, "Debug +50 scallops", Vector2.zero, new Vector2(176,37), 17, ink);
+                    new Vector2(196,46), new Color(.98f,.83f,.43f)).rectTransform;
+                Print(scallopButton, "Debug +50 scallops", Vector2.zero, new Vector2(192,44), 20, ink);
             }
             var texture=Resources.Load<Texture2D>("DiveCards/LuckyCatStamp");
             if(texture)

@@ -10,7 +10,7 @@ public static class RefineVinylPlayback
         foreach(var d in root.GetComponentsInChildren<VinylDisplay>(true))
         {
             var t=d.record.transform;float old=d.record.sharedMesh.bounds.size.z*Mathf.Abs(t.lossyScale.z);
-            if(old>.00001f){var scale=t.localScale;scale.z*=.007f/old;t.localScale=scale;}
+            if(old>.00001f){var scale=t.localScale;scale.z*=.010f/old;t.localScale=scale;}
         }
     }
     public static string Main()

@@ -14,7 +14,7 @@ namespace Reefkeeper
     public sealed class ReefToolMenu : MonoBehaviour
     {
         public static ReefToolMenu Instance { get; private set; }
-        public static bool BlocksWorldInput => ReefBasketCoralMenu.BlocksInput || DiveCardMock.BlocksControls || Instance && (Instance.IsOpen || Instance.consumeClick || Time.frameCount <= Instance.closedFrame + 1);
+        public static bool BlocksWorldInput => ReefEAWelcome.BlocksInput || ReefBasketCoralMenu.BlocksInput || ReefSaveSlotMenu.BlocksInput || DiveCardMock.BlocksControls || Instance && (Instance.IsOpen || Instance.consumeClick || Time.frameCount <= Instance.closedFrame + 1);
         public bool IsOpen { get; private set; }
         public bool Owns(CleaningToolKind kind) => owned[(int)kind];
         public RectTransform ToggleRect => toggle;
@@ -183,7 +183,7 @@ namespace Reefkeeper
         }
         public void SetOpen(bool value)
         {
-            if(value && ReefBasketCoralMenu.BlocksInput)return;
+            if(value && (ReefEAWelcome.BlocksInput || ReefBasketCoralMenu.BlocksInput))return;
             if (IsOpen == value) return;
             IsOpen = value;
             if (value)

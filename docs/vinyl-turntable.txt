@@ -2,26 +2,44 @@ Editable turntable and automatic tonearm - 2026-11-23
 
 In ImmersiveOpening, Turntable - editable contains the model and Record placement
 target. Move the group to reposition everything. Move/rotate Record placement
-target to adjust both the light arcs and actual landing pose. Its BoxCollider
-defines release tolerance. Placement light arcs is its visual child; its Scale
+target to adjust both the light arcs and actual landing pose. Snap Radius and
+Snap Height define the generous magnet region. Placement light arcs is its visual child; its Scale
 controls visual diameter, and VinylPlayer.Ring Rotation Speed controls rotation.
 Do not move only the visual child when changing the gameplay landing position.
 Runtime no longer repositions an authored turntable or placement target.
 
-An owned record released inside the empty target seats, then the arm raises,
-swings over and lowers before music fades in. Taking the record cancels cueing,
-returns the arm and fades music out. There is no headshell grab target, so it
-cannot compete with record selection. The light arcs hide while a record is seated.
+Dragging an owned record within 18 cm horizontally and 16 cm vertically of the
+placement target seats it automatically, at any angle, without requiring release.
+Releasing inside the same generous region also seats it. An existing record is
+returned to its authored rack pose and replaced by the new one; the arm raises,
+swings over and lowers before the new music fades in.
+After automatic seating, the same still-held pinch cannot immediately grab it back.
+Taking a seated record cancels cueing and fades music out; it must leave the magnet
+once before it can auto-seat again. Releasing it over the target still seats it.
+Menu-owned input and unowned records cannot auto-seat. There is no headshell grab
+target, so it cannot compete with record selection. The light arcs hide while seated.
 
 VinylTonearm exposes Play Angle, Lift Height and Animation Seconds in the Inspector.
 VinylPlayer exposes Music Fade In / Out (1.2 / 0.8 seconds). Each VinylDisplay has
 a Music AudioClip field; empty falls back to the existing background track.
 Put new music in Assets/Audio/Music/Vinyl. The existing audio source and purchases
-are reused. No new gameplay text or UI. Scene records are 7 mm thick; printed
+are reused. No new gameplay text or UI. Scene records are 10 mm thick; printed
 photos have solid 3 mm paper stock with image and caption outside the front face.
+Records are now 10 mm thick in the authored scene and rack prefab (previously 7 mm).
 Three soft arcs use a shared 192-triangle mesh and one unlit transparent pass;
 the arm uses constrained transforms without a Rigidbody or physics joint.
 
 Automatic cue/interrupt/return, real-frame volume fades, rapid track-switch
 cancellation, per-album clips and placement persistence checked in Editor.
 PICO hardware grab comfort and device rendering still need a headset test.
+
+Front trim flicker: the orange trim surface was only about 0.06 mm outside the
+body's inverted outline shell. SpaceTurntableTrim places its front surface 3 mm
+outside that shell, on all four sides; both RecordPlayer.prefab and the authored
+scene are repaired, and CounterPropsBuilder preserves the fix on rebuild.
+The trim is flat-colored with no texture, so this was a near-coplanar geometry
+conflict rather than a UV seam. Three-angle renders are under artifacts/turntable/flicker.
+CheckVinylMagnet drives real XRI selection and verifies held/released replacement,
+same-pinch protection, lift/re-enter, far/menu/unowned guards without save writes.
+CheckVinylTonearm covers automatic cueing, real-frame fades with album gain,
+rapid switch cancellation and authored layout. Both pass with 10 mm records.
