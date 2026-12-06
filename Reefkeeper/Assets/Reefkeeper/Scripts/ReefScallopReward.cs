@@ -41,6 +41,9 @@ namespace Reefkeeper
         readonly Flight[] flights = new Flight[PoolSize];
         readonly System.Random cosmeticRandom = new System.Random();
         ReefWorkshop workshop;
+        Corals.CoralShop nearbyShop;
+        float nextShopSearch;
+        public bool NearShop { get; private set; }
         Canvas canvas;
         CanvasGroup group;
         RectTransform root, counter;
@@ -139,7 +142,10 @@ namespace Reefkeeper
         void LateUpdate() => Advance(Time.unscaledDeltaTime);
         void Advance(float dt)
         {
-            if (!canvas || !canvas.enabled) return;
+            UpdateShopVisibility();
+            if (!canvas) return;
+            if (NearShop) canvas.enabled = true;
+            if (!canvas.enabled) return;
             dt=Mathf.Clamp(dt,0,.1f);
             var camera=Camera.main;
             bool vr=worldHud.InWorld;
@@ -209,11 +215,27 @@ namespace Reefkeeper
             worldSprites.End();
             pulse=Mathf.MoveTowards(pulse,0,dt*5);
             counter.localScale=Vector3.one*(vr?vrCounterScale:1)*(1+.14f*Mathf.Sin(pulse*Mathf.PI*.5f));
-            bool busy=pending.Count>0||InFlight>0||shortfall>0;
+            bool busy=pending.Count>0||InFlight>0||shortfall>0||NearShop;
             idleAge=busy?0:idleAge+dt;
             float alpha=busy||idleAge<holdSeconds?1:1-Mathf.Clamp01((idleAge-holdSeconds)/Mathf.Max(.05f,fadeSeconds));
             group.alpha=Mathf.MoveTowards(group.alpha,alpha,dt*10);
             if(!busy && group.alpha<=0)canvas.enabled=false;
+        }
+
+        void UpdateShopVisibility()
+        {
+            // Cache the shop; no physics query or per-frame scene search is needed.
+            if (!nearbyShop && Time.unscaledTime >= nextShopSearch)
+            {
+                nearbyShop = FindFirstObjectByType<Corals.CoralShop>();
+                nextShopSearch = Time.unscaledTime + 1f;
+            }
+            var view = Camera.main;
+            if (!nearbyShop || !nearbyShop.isActiveAndEnabled || nearbyShop.walletRadius <= 0 || !view)
+            { NearShop = false; return; }
+            var origin = nearbyShop.counterSpot ? nearbyShop.counterSpot.position : nearbyShop.transform.position;
+            float radius = nearbyShop.walletRadius + (NearShop ? nearbyShop.walletExitMargin : 0);
+            NearShop = (view.transform.position - origin).sqrMagnitude <= radius * radius;
         }
 
         void Spawn(Flight f,Vector3 origin,Camera camera,bool spend=false)

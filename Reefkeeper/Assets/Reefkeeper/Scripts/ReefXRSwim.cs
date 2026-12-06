@@ -18,6 +18,7 @@ namespace Reefkeeper
         public Camera view;
         public XRInteractionSimulator simulator;
         public bool Automated;
+        public ReefScooterPrototype scooter;
         [Tooltip("Degrees per snap turn.\n每次转身的角度")]
         public float snapTurnAngle = 45;
         [Header("Bare hands")]
@@ -58,14 +59,30 @@ namespace Reefkeeper
             boostAction = new InputAction("Boost", InputActionType.Button, "<XRController>{LeftHand}/{Primary2DAxisClick}");
         }
         void OnEnable() { moveAction.Enable(); lookAction.Enable(); boostAction.Enable(); }
-        void OnDisable() { moveAction.Disable(); lookAction.Disable(); boostAction.Disable(); surfaceHold.ReleaseAll(); }
+        void OnDisable() { moveAction.Disable(); lookAction.Disable(); boostAction.Disable(); surfaceHold.ReleaseAll(); if (scooter) scooter.StopImmediately(); Velocity = Vector3.zero; }
         void OnDestroy() { moveAction.Dispose(); lookAction.Dispose(); boostAction.Dispose(); }
 
         void Update()
         {
+            if(ReefBasketCoralMenu.BlocksInput)
+            {
+                Velocity=Vector3.zero;Gliding=GlidingTogether=Braking=false;
+                surfaceHold.ReleaseAll();surfaceHold.RequireNewStroke();
+                for(int i=0;i<2;i++){hadPalm[i]=false;palmVelocity[i]=Vector3.zero;glideHeld[i]=0;}
+                if(scooter)scooter.StopImmediately();if(simulator)simulator.bodyTranslateMultiplier=0;
+                return;
+            }
             if (!Hands.ReefInput.HandsMode || Automated || simulator && simulator.manipulatingFPS)
                 surfaceHold.ReleaseAll();
             if (!view) return;
+            if (!Automated && scooter && scooter.Drive(Time.deltaTime))
+            {
+                surfaceHold.ReleaseAll();
+                surfaceHold.RequireNewStroke();
+                Gliding = GlidingTogether = false;
+                for (int i = 0; i < 2; i++) { hadPalm[i] = false; palmVelocity[i] = Vector3.zero; glideHeld[i] = 0; }
+                return;
+            }
             // The simulator is EditorOnly, so it is missing on the headset.
             if (simulator)
             {
@@ -140,6 +157,8 @@ namespace Reefkeeper
             int n = Physics.OverlapSphereNonAlloc(palm, reachForGrab, nearby, ~0, QueryTriggerInteraction.Collide);
             for (int k = 0; k < n; k++)
             {
+                var grip = nearby[k].GetComponentInParent<ReefScooterGrip>();
+                if (grip && grip.isActiveAndEnabled && !grip.Held) return true;
                 var grab = nearby[k].GetComponentInParent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>();
                 if (grab && grab.isActiveAndEnabled && !grab.isSelected) return true;
             }
@@ -200,9 +219,25 @@ namespace Reefkeeper
             dt = Mathf.Clamp(dt, 0, 0.05f);
             body.center = transform.InverseTransformPoint(view.transform.position);
             Velocity = DiveMotor.IntegrateVelocity(Velocity, worldDirection, boost, brake, dt, 2.1f, 4, 3.5f, 1.1f, 12);
+            MoveVelocity(dt);
+        }
+
+        public void MovePropelled(Vector3 velocity, float dt)
+        {
+            if(ReefBasketCoralMenu.BlocksInput){ClearPropulsionVelocity();return;}
+            Braking = false;
+            Velocity = velocity;
+            body.center = transform.InverseTransformPoint(view.transform.position);
+            MoveVelocity(Mathf.Clamp(dt, 0, .05f));
+        }
+
+        public void ClearPropulsionVelocity() => Velocity = Vector3.zero;
+
+        void MoveVelocity(float dt)
+        {
             // Only collide while actually moving. The capsule follows the head, so a Move every frame
             // shoved the player backwards whenever they leaned or reached over the cart or a rack.
-            if (Velocity.sqrMagnitude < 1e-4f && worldDirection.sqrMagnitude < 1e-6f) Velocity = Vector3.zero;
+            if (Velocity.sqrMagnitude < 1e-8f) Velocity = Vector3.zero;
             else body.Move(Velocity * dt);
             if (view.transform.position.y > 14.2f)
             {

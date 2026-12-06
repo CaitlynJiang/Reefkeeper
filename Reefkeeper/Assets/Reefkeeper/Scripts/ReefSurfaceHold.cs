@@ -86,6 +86,8 @@ namespace Reefkeeper
             return candidate;
         }
 
+        public void RequireNewStroke() => RememberResumePose();
+
         void RememberResumePose()
         {
             for (int i = 0; i < 2; i++)

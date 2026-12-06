@@ -8,7 +8,7 @@ using Reefkeeper.Photos;
 namespace Reefkeeper.Corals
 {
     /// <summary>
-    /// Lucky Cat's camera gift and photo rewards, alongside the always-open vinyl shop:
+    /// Lucky Cat's camera/fertilizer gifts and photo rewards, alongside the always-open vinyl shop:
     /// <list type="number">
     /// <item>First time the player comes near: the cat waves them over to talk, and tells them about the cart.</item>
     /// <item>The record rack, albums and record player are available from the start; albums still require purchase.</item>
@@ -16,7 +16,7 @@ namespace Reefkeeper.Corals
     /// onto the counter, a gift.</item>
     /// <item>Taking the camera unlocks photo mode; every new photo delivered to the wall pays
     /// <see cref="photoReward"/>. The cat asks for a photo of itself (it takes the coral crab's old place on the wall).</item>
-    /// <item>The last thing to buy: the observation cabin, from its poster (<see cref="ObservationCabinOffer"/>).</item>
+    /// <item>A successful Lucky photo reveals the first free fertilizer box after the shutter feedback.</item>
     /// <item>The music corner turntable stands on the player's slot and spins while a record plays.</item>
     /// </list>
     /// </summary>
@@ -27,6 +27,9 @@ namespace Reefkeeper.Corals
         [Tooltip("Scallops for each coral planted.")] public int plantReward = 3;
         [Tooltip("Scallops for each new photo delivered to the photo wall.")] public int photoReward = 5;
         [Tooltip("How far head gaze reaches the counter items (m).")] public float gazeReach = 4f;
+        [Header("Fertilizer gift")]
+        public string fertilizerGiftLine = "One more gift: free coral food! Bring the empty box back for a refill.";
+        public string fertilizerRefillLine = "Refills are 5 scallops. Put the empty box in the frame!";
 
         public bool CameraOwned { get; private set; }
         public bool VinylShopOpen { get; private set; }
@@ -35,14 +38,15 @@ namespace Reefkeeper.Corals
         CoralShop shop;
         ReefScallopReward wallet;
         Vector3 counterSpot, front, right;
-        ShopCounterItem cameraItem, cabinItem;
-        ObservationCabinOffer cabinOffer;
+        ShopCounterItem cameraItem;
         VinylPlayer vinylPlayer;
         Transform platter, turntable;
         GameObject crate;
         ShopPriceTag tag;
         ShopCounterItem gazed;
         bool talked, cameraOffered;
+        ReefFeedRefill fertilizer;
+        bool catPhotoTaken, fertilizerGiftPending;
         int plantings;
         float nextGreeting, nextRefusal;
         readonly RaycastHit[] hits = new RaycastHit[16];
@@ -50,6 +54,8 @@ namespace Reefkeeper.Corals
         public void Initialize(CoralShop owner)
         {
             shop = owner;
+            fertilizer = FindFirstObjectByType<ReefFeedRefill>(FindObjectsInactive.Include);
+            catPhotoTaken = ReefPhotoAlbum.Has(CatSpecies);
             wallet = shop.workshop ? shop.workshop.GetComponent<ReefScallopReward>() : null;
             if (!wallet) wallet = FindFirstObjectByType<ReefScallopReward>();
             counterSpot = shop.counterSpot ? shop.counterSpot.position : shop.transform.position;
@@ -60,10 +66,9 @@ namespace Reefkeeper.Corals
             var placedPlayer = shop.GetComponentInChildren<VinylPlayer>(true);
             crate = placedPlayer && placedPlayer.recordRack ? placedPlayer.recordRack.gameObject : PlaceCrate();
             InitializeVinylShop();
-            cabinOffer = FindFirstObjectByType<ObservationCabinOffer>();
-            if (cabinOffer) cabinItem = cabinOffer.Initialize(this, shop);
             CoralPlanting.CoralPlanted += OnPlanted;
             ReefPhotoAlbum.Changed += OnPhoto;
+            ReefPhotoMode.PhotoTaken += OnPhotoTaken;
             shop.Talked += OnTalked;
         }
 
@@ -71,6 +76,7 @@ namespace Reefkeeper.Corals
         {
             CoralPlanting.CoralPlanted -= OnPlanted;
             ReefPhotoAlbum.Changed -= OnPhoto;
+            ReefPhotoMode.PhotoTaken -= OnPhotoTaken;
             if (shop) shop.Talked -= OnTalked;
             tag?.Destroy();
             ReefPhotoMode.Unlocked = true;
@@ -85,7 +91,11 @@ namespace Reefkeeper.Corals
         {
             mood = LuckyCat.Mood.Beckon;
             if (cameraItem && !CameraOwned) line = "The camera on the counter is a gift for you. Take it!";
-            else if (CameraOwned && !ReefPhotoAlbum.Has(CatSpecies)) line = "Make a frame with both hands and take a photo of me! Then pin it on the photo wall.";
+            else if (CameraOwned && !catPhotoTaken && !ReefPhotoAlbum.Has(CatSpecies)) line = "Make a frame with both hands and take a photo of me! Then pin it on the photo wall.";
+            else if (fertilizer && (fertilizerGiftPending || fertilizer.GiftAvailable && !fertilizer.GiftClaimed))
+            { line = fertilizerGiftLine; mood = LuckyCat.Mood.Happy; }
+            else if (fertilizer && fertilizer.GiftAvailable && fertilizer.dispenser.Empty)
+                line = fertilizerRefillLine;
             else if (CameraOwned && VinylShopOpen) line = $"Fancy some music? Records are {ShopRecord.Price} scallops. Put one on the record player!";
             else line = null;
             return line != null;
@@ -114,6 +124,31 @@ namespace Reefkeeper.Corals
             // Every new photo pinned on the wall pays (photos are stored when they reach the wall).
             var wall = ReefPhotoWall.For(species);
             if (wallet && photoReward > 0) wallet.Award(photoReward, wall ? wall.transform.position + Vector3.up : counterSpot);
+            // Also accept a Lucky print delivered after another system supplied the camera.
+            OnPhotoTaken(species);
+        }
+
+        void OnPhotoTaken(string species)
+        {
+            if (species != CatSpecies || !CameraOwned) return;
+            catPhotoTaken = true;
+            if (!fertilizer || fertilizer.GiftAvailable || fertilizerGiftPending) return;
+            fertilizerGiftPending = true;
+            StartCoroutine(OfferFertilizer());
+        }
+
+        IEnumerator OfferFertilizer()
+        {
+            // Let the print/shutter feedback finish, then use Lucky's existing speech bubble.
+            yield return new WaitForSeconds(1.25f);
+            while ((ReefPhotoMode.Instance && ReefPhotoMode.Instance.Active) || ReefToolMenu.BlocksWorldInput) yield return null;
+            if (fertilizer && !fertilizer.GiftAvailable)
+            {
+                shop.Speak(fertilizerGiftLine, LuckyCat.Mood.Happy, 7f);
+                yield return new WaitForSeconds(1f);
+                fertilizer.OfferFirstGift();
+            }
+            fertilizerGiftPending = false;
         }
 
         // ---------------- vinyl shop: visible from startup, independent of the camera/photo tutorial
@@ -298,15 +333,6 @@ namespace Reefkeeper.Corals
                 shop.Speak("It's yours! Frame a shot with both thumbs and index fingers. Every new species photo earns scallops. Try one of me first!", LuckyCat.Mood.Happy, 7f);
                 return;
             }
-            if (item.kind == ShopCounterItem.Kind.Cabin)
-            {
-                // The poster itself is not kept: it goes, and the cabin gets built.
-                if (wallet && !wallet.TrySpend(item.price, item.transform.position)) { StartCoroutine(PutBack(item)); return; }
-                item.Owned = true;
-                StartCoroutine(Keep(item));
-                cabinOffer.Bought();
-                return;
-            }
             if (wallet && !wallet.TrySpend(item.price, item.transform.position))
                 Debug.LogWarning($"[Counter] {item.DisplayName} taken without enough scallops ({wallet.Balance}/{item.price})");
             item.Owned = true;
@@ -353,7 +379,7 @@ namespace Reefkeeper.Corals
             }
             if (gazed != target) { if (gazed) gazed.SetAim(false); gazed = target; if (gazed) gazed.SetAim(true); }
             ShopCounterItem show = null;
-            foreach (var item in new[] { cameraItem, cabinItem })
+            foreach (var item in new[] { cameraItem })
                 if (item && !item.isSelected && (item.isHovered || item.Highlighted) && !item.Owned) { show = item; break; }
             ShowTag(view, show);
 
@@ -403,14 +429,6 @@ namespace Reefkeeper.Corals
         {
             var go = Place(prefab, along);
             if (!go) return null;
-            var item = SetupItem(go, kind, price, placeable);
-            StartCoroutine(PopIn(go.transform));
-            return item;
-        }
-
-        /// <summary>Makes an object with a box collider something to take from the shop.</summary>
-        public ShopCounterItem SetupItem(GameObject go, ShopCounterItem.Kind kind, int price, bool placeable)
-        {
             go.SetActive(false);
             var body = go.AddComponent<Rigidbody>(); body.isKinematic = true; body.useGravity = false;
             var item = go.AddComponent<ShopCounterItem>();
@@ -422,6 +440,7 @@ namespace Reefkeeper.Corals
             go.SetActive(true);
             item.BuildOutline();
             IgnoreBodies(item);
+            StartCoroutine(PopIn(go.transform));
             return item;
         }
 
@@ -433,27 +452,17 @@ namespace Reefkeeper.Corals
 
         IEnumerator PopIn(Transform t)
         {
+            if (!t) yield break;
             var target = t.localScale;
             for (float k = 0; k < 1; k += Time.deltaTime / .45f)
             {
+                // Taking the camera immediately can finish Keep before this animation.
+                if (!t) yield break;
                 float s = 1 + Mathf.Sin(k * Mathf.PI) * .25f * (1 - k);
                 t.localScale = target * Mathf.Min(1, k * 1.6f) * s;
                 yield return null;
             }
-            t.localScale = target;
-        }
-
-        /// <summary>It could not be paid for after all: out of the hand and back where it was.</summary>
-        IEnumerator PutBack(ShopCounterItem item)
-        {
-            var parent = item.transform.parent;
-            Vector3 at = item.transform.localPosition; var turn = item.transform.localRotation;
-            yield return null; // not from inside the select event
-            if (!item) yield break;
-            if (item.isSelected) item.interactionManager.CancelInteractableSelection((IXRSelectInteractable)item);
-            item.transform.SetParent(parent, false);
-            item.transform.SetLocalPositionAndRotation(at, turn);
-            Refuse(item);
+            if (t) t.localScale = target;
         }
 
         /// <summary>The camera goes into the player's gear: let go of it and shrink it away.</summary>

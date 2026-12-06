@@ -1,0 +1,56 @@
+Physical tool recall button (2026-11-29)
+
+The tool table has an authored physical button, rather than another HUD panel.
+It recalls the existing brush and scraper to ReefWorkshop.brushHome/scraperHome.
+It does not reset cleaning patches, currency, purchases, photos, or coral progress.
+
+Interaction
+  Bare hands: press the top with an empty index fingertip or palm.
+  Withdraw before another press. Tracking entry/jumps do not count as a press.
+  Existing XRI controller selection also activates the button.
+  Bare-hand XRI selection requires an index pinch, not a fist.
+  Eye gaze and XRI hover tint the cap; eye gaze alone never resets anything.
+  Desktop: click the physical cap (crosshair while cursor is locked).
+  Focus loss and existing world-input-blocking menus disable activation.
+  The cap moves down briefly on activation; no new HUD or player wording.
+
+Tools stay where released/thrown
+  Existing damped throwing is retained. There was no timeout that returned tools.
+  Normal coral/tool switching used to recall both tools as a side effect.
+  These activity changes now release held tools in place, preserving dropped ones.
+  Fake home-display copies were removed so an absent tool is visibly absent.
+  Tool ownership is unchanged. Existing explicit reset and input-mode safety
+  commands retain their existing behavior.
+  Reset cancels XRI selection, stops pending/in-flight throws and clears motion
+  before applying the current home marker position and rotation. No duplicates.
+
+Editor authoring
+  Prefab: Assets/Reefkeeper/Prefabs/Props/ToolResetButton.prefab
+  Move or rotate the unit-scale Tool Table group to reposition the whole assembly:
+  tabletop, legs, reset button, tool home markers and the resting tools move together.
+  Change table height with this group, rather than moving only the Tool rest mesh.
+  For each tool's resting/return pose, edit Brush reset pose or Scraper reset pose.
+  The resting tool is a child of its home marker; keep it aligned with that marker.
+  Moving only the tool child does not change where Reset returns it.
+  Move/rotate/scale the scene instance with normal Transform controls.
+  ReefToolResetButton.workshop binds the existing scene workshop.
+  Press cap, collar, base and arrow are editable child objects/materials.
+  Bottom origin; approximately .22 x .0815 x .20 metres, 165 triangles.
+  Four opaque renderers, simple colliders, no physics joints or runtime mesh builds.
+  One-time helper: Tools/Art/BuildToolResetButton.cs; refuses to overwrite the prefab.
+  PlaceToolResetButton.cs parents new buttons under the unit-scale Tool Table group
+  when present, preserving world placement; legacy scenes fall back to the workshop.
+  Runtime recall reads the current home Transforms; no fixed world positions are used.
+
+Validation
+  Tools/Validation/CheckToolResetButton.cs uses isolated physics and fixture tools.
+  It covers settling away from home, ordinary activity releases, actual XRI-held
+  recall, current home transforms, queued-throw cancellation, debounce, sustained
+  contact/withdrawal, tracking entry, and focus guards.
+  Also verifies that an upward pass through the button cannot trigger recall.
+  Table hierarchy regression passed: XRI grab detaches the tool; drop restores
+  its home parent without snapping; reset after moving/rotating the table uses
+  the new home pose and cancels the held selection and pending throw.
+  Passed in Unity 6000.3.19f1 on 2026-11-29 in an isolated empty Play-mode scene.
+  The saved ImmersiveOpening scene was restored after testing.
+  Physical headset reach, hand pressing comfort and gaze rendering need on-device testing.

@@ -94,7 +94,7 @@ namespace Reefkeeper
         public bool Select(int id)
         {
             if(id<0||id>=species.Length||Count(id)==0)return false;
-            workshop.ReturnBrush();pickup.ClearHeld();Selected=id;hovered=-1;BuildGhost();
+            workshop.ReleaseHeldTools();pickup.ClearHeld();Selected=id;hovered=-1;BuildGhost();
             Say("Aim at a glowing shipwreck spot; G / trigger / pinch to place");return true;
         }
         public void Cancel(){Selected=-1;hovered=-1;if(ghost)Destroy(ghost.gameObject);ghost=null;}
@@ -132,7 +132,7 @@ namespace Reefkeeper
             if(Data==null)return;
             if(Time.unscaledTime>noticeUntil)Notice="";
             Prompt="";hovered=-1;
-            if(ReefToolMenu.BlocksWorldInput){if(ghost)ghost.gameObject.SetActive(false);return;}
+            if(ReefToolMenu.BlocksWorldInput || ReefFeedDispenser.AnyHeld){if(ghost)ghost.gameObject.SetActive(false);return;}
             bool left=Mouse.current?.leftButton.isPressed??false;
             bool center=pickup.CenterAimMode;
             if(center&&Camera.main)

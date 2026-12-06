@@ -1,0 +1,51 @@
+Underwater scooter prototype
+
+Scene: Reefkeeper/Assets/Reefkeeper/Scenes/ImmersiveOpening.unity
+Hierarchy: Scooter prototype, beside the tool table. Position and rotation are authored in the scene.
+Prefab: Assets/Reefkeeper/Generated/ScooterPrototype/ScooterPrototype.prefab
+Original whitebox: 444 rendered triangles (later art revisions described below). Two solid spheres while idle (the rig's casters ignore triggers), triggers while selected; kinematic body, no gravity. Scooter contact filters preserve query discovery while excluding physical contacts. No new scooter UI/text.
+
+Bare hands: reach the left/right grip with the corresponding hand. Index pinch carries it; closed fists on BOTH grips power it after 0.18 s. Ambiguous fist+pinch samples are treated as carrying. One grip never powers it. Releasing either grip decelerates the player; releasing both also lets the scooter drift independently and stop.
+Controllers: near grip selection on each side; both grips power it. No far-ray pickup.
+Desktop: aim at the wheel within 2.5 m and press G to pick up/drop. Hold LMB to power both simulated grips, release LMB to stop. Mouse aims, A/D turn the wheel. Carrying alone never powers it. Uses the existing desktop CharacterController; obstacles block pickup and movement.
+
+Inspector tuning on ReefScooterPrototype:
+- Cruise Speed: 1.6 m/s; Acceleration: 0.65 m/s2; Release Deceleration: 3 m/s2.
+- Heading Follow Degrees: 65 deg/s. Wheel orientation aims travel (including pitch, capped at 40 degrees).
+- Full Wheel Turn: 45 degrees; Wheel Deadzone: 5 degrees; Wheel Steering Degrees: 30 degrees of additional horizontal aim at full roll. Clockwise steers right. This prototype uses a steering angle offset, not an indefinitely accumulating vehicle yaw.
+- Pose Follow: grip pose smoothing. Grab Reach: 0.14 m; Break Distance: 0.45 m.
+- Release Nudge: 0.3 m/s; Drift Deceleration: 2.5 m/s2; Max Drift Distance: 0.85 m total.
+- Obstacle Mask and Collision Radius: only the unattended drift uses a sphere cast. Player movement uses the existing CharacterController and reef bounds.
+
+No forced headset/origin rotation. The active scooter suppresses normal swim gestures and resets their history. After releasing and stopping, a new hand movement is required to resume swimming, rather than reusing an already extended-arm glide.
+
+Editor-only hand preview fields allow scripted pose/motion tests; these are disabled by default and omitted from player builds. Actual XRI left/right simultaneous selection is checked separately. Real bare-hand fist thresholds and comfort still require headset testing.
+Validation: Tools/Validation/CheckScooterPrototype.cs exercises motion. CheckScooterDesktop.cs feeds keyboard/mouse device events through DiveMotor.Update. CheckScooterInput.cs uses real near casters, reproduces the trigger discovery failure, and lets normal XRI input select/release across frames without forced SelectEnter. Background tests temporarily allow synthetic input; production focus-loss protections are unchanged. Stop Play mode afterward.
+
+Rebuild utility (explicit only): Reefkeeper.Editor.ReefScooterPrototypeBuilder.Build(). It leaves an existing authored scooter untouched. There is no automatic spawning or reset-position override.
+
+Twin-thruster whitebox (2026-12-05)
+Prefab: Assets/Reefkeeper/Generated/TwinScooter/TwinScooter.prefab
+Placed beside the original ring in ImmersiveOpening; both remain usable for comparison.
+Gray/white/yellow; 1,200 rendered triangles, 3 shared materials, 12 renderers. Approximately 74 cm wide and 41 cm long. A single transverse handlebar with two near-only grip regions, 36 cm apart; no shell MeshColliders.
+Edit the scene Transform for placement. Expand Left grip / Right grip to adjust spacing and handle position; their visuals and colliders move together. Horizontal handlebar is the shared bar joining the pods; both grip visuals run along its local X direction. Left thruster / Right thruster and Central white pod remain separately editable. Materials control the three colors.
+Both variants share the existing acceleration, steering, carrying and release-drift logic. XR grabbing routes the swimmer to that variant. PC G chooses the nearest aimed visible variant, regardless of the previously used one. One scooter owns the swimmer at a time; hands cannot be split across machines.
+Authoring utility: Reefkeeper.Editor.ReefTwinScooterBuilder.Build(). Only creates missing assets; never resets existing authored placement. CheckScooterVariants.cs checks keyboard switching; CheckScooterInput.BeginTwin checks actual near discovery and XR selection of the new model.
+
+Tool docks (2026-12-05)
+Each variant has two yellow physical clips: Tool dock left / Tool dock right, direct children of the prefab root. Move/rotate these Transforms in the Editor to change the storage pose. ReefToolDock.snapRadius defaults to 14 cm, measured from the tool's grip/attach point. Either slot accepts the existing brush or scraper; occupied slots cannot replace tools. No new UI or text.
+Bare hands/controllers: bring a held tool close, then release to store. Pinch/grab again to remove. Merely passing a held tool nearby never steals it. Docked tools follow the scooter without becoming selected, so they cannot clean accidentally. The existing table Reset recalls both tools and clears the slots.
+Desktop: aim at a stored tool and G to take it; bring the held tool's handle near a clip and H to store. H away from docks retains the existing table recall behavior. Docked tools have input priority over the scooter beneath them.
+Four clips add 144 triangles total, reuse existing gray/yellow materials, and have no colliders. No continuous physics overlap search: slot selection runs only on release; occupied slots update their tool poses in LateUpdate. Original tool parents remain intact.
+Authoring utility: Reefkeeper.Editor.ReefScooterDockBuilder.Build() adds missing docks only, preserving later Editor adjustments. CheckScooterToolDocks.Main tests real XRI release/regrab, movement, occupied slots, throw cancellation and recall; .Desktop tests G/H input priority. Headset reach/comfort still needs device testing.
+
+Compact ring trial (2026-12-05)
+The original ring prefab uses root scale 0.8. Its torus tube and the grip/crossbar cross-sections are a further 0.8 of their previous thickness (0.64 overall). Outer ring diameter is approximately 39.7 cm; left/right grip centers are 36.8 cm apart. Wheel slim.asset preserves the original Wheel.asset and uses the same 384 triangles. Full prefab including docks remains 516 triangles.
+World-space grip discovery spheres remain 8.5 cm, with the existing 14 cm palm-distance limit; neither gesture thresholds nor acceleration changed. Docks move with the smaller frame but retain their clip size to fit the unchanged brush/scraper. Idle drift collision radius is reduced to 20 cm. The twin-thruster variant is unchanged.
+Explicit utility ReefScooterPrototypeBuilder.UseCompactWheel() sets these dimensions once. Later positioning and scaling remain editable in the Inspector.
+
+Re-grab and contact fix (2026-12-06)
+ReefScooterPrototype.DriveCore now resets Heading from the current wheel pose on every fresh catch, including a catch during coast-down. It projects the player's current velocity onto that heading and retains only positive forward speed, capped at Cruise Speed. Old reverse/lateral momentum no longer becomes the new propulsion direction. Two-hand dwell restarts. Movement still uses Vector3.MoveTowards toward heading * Cruise Speed at Acceleration * dt, or toward zero at Release Deceleration * dt.
+CharacterController collision response is still read back after movement, avoiding hidden speed against walls. A backwards response is cleared instead of feeding the next acceleration cycle. StopImmediately clears speed, drift, remaining drift distance, dwell and heading. These values are runtime state, not save-slot data; tuning remains on the prefab/scene component.
+ReefScooterContacts snapshots each collider's layer overrides and suppresses physical contacts while retaining ordinary ray/overlap discovery. It applies to the enabled scooter and temporarily to mounted tools/photos. Removing an attachment restores its exact previous filters. This also covers player capsules enabled after the scooter. Normal player-versus-environment collision remains intact; a released scooter's explicit drift sweep still stops at obstacles. That sweep and desktop pickup now ignore the scooter's own mounted props, even though those props retain their original parents.
+Validation: CheckScooterRegrab.Main covers both variants, 48 repeated catches at 50/72/90/120 Hz, injected reverse momentum, coast re-catch, dwell, angled walls/corners and reset. CheckScooterRegrab.Contacts checks real capsule movement and query visibility, late activation and filter restoration. CheckScooterToolDocks and CheckMintScooter additionally check mounted-tool/photo filters and restoration through actual XRI release/re-grab. Physical headset comfort remains a device test.

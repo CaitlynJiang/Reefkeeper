@@ -1,0 +1,44 @@
+Basket coral selection prototype — 2026-12-06
+
+Basket is rotated 180 degrees locally so the lid tab faces away from the driving
+grips. The player must approach this side and pinch the tab (desktop: click).
+The hinge remains an editable scene Transform. Builder uses the same orientation.
+
+ReefBasketCoralMenu reuses ReefCoralGrid from the journal collection page: six
+cells, existing coral stickers/names, Previous/Next and an existing × convention.
+The world-space journal overlay is visible through scenery, sorting order 94 /
+queue 3990, before dialogue (96 / 4000). It follows the view gently at 0.85 m.
+Distance, height and scale are editable on the Basket's menu component.
+
+This is unlimited prototype stock, not saved inventory. It neither spends money
+nor edits collection counts. A click produces one stage-0 physical coral using
+CoralSeating/CoralCart contact filtering, closes the menu, waits for the lid to
+finish closing, then displays it on the left cargo dock with a one-shot copy of
+the fertilizer refill sparkle. Existing held corals are never silently deleted:
+the basket requires a free coral hand. Only one coral occupies the dock. Selecting
+another replaces only this basket's docked prototype; an unrelated coral blocks it.
+
+Pinch-grab a docked coral normally. Release near the left dock to re-seat it, or
+near the basket's return area to put it away. Desktop: G to pick up, H to release.
+Only this basket's prototypes can be returned here. Inventory refund/reservation
+is deliberately deferred; transactional pseudocode is in ReefScooterCargo.
+The right cargo dock holds the existing fertilizer box without filling it or
+spending currency. Its original paid refill station remains separate.
+
+Editable scene children under ScooterPrototype: Cargo left - coral, Cargo right -
+fertilizer. Basket/Coral return area defines the return zone. Move these Transforms
+and tune snapRadius / returnRadius in Inspector. No runtime layout resets.
+SetupScooterCargo.cs is an explicit, idempotent authoring script; it preserves
+existing anchor positions. The two cleaning-tool docks and photo clip are retained.
+Stored cargo follows the scooter and is excluded from physical contacts/drift
+sweeps, while keeping its XRI interaction colliders. Grabbing restores contacts.
+
+While open, XR hand/stick swimming, desktop swimming and propulsion stop; headset
+tracking stays live. Close via ×, Esc, right controller secondary button, or the
+lid tab. Disabling, unloading or losing focus also releases the modal lock.
+
+Validation: Tools/Validation/CheckBasketCoralMenu.cs. Play-mode test covers actual
+grid ray hit/callback to XRI pickup, rear access and pinch gates, movement lock,
+delayed spawn, replacement, return, fertilizer storage, moving dock follow,
+lid animation, inventory unchanged, close/reopen. PICO eye gaze,
+perceived size and physical reach still require headset testing.

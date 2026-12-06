@@ -51,8 +51,27 @@ namespace Reefkeeper.Corals
             if (!cabin || !poster) { gameObject.SetActive(false); return null; }
             cabin.SetActive(false);
             MakeSounds();
-            Item = progress.SetupItem(poster, ShopCounterItem.Kind.Cabin, price, false);
+            Item = SetupItem(progress, poster, ShopCounterItem.Kind.Cabin, price, false);
             return Item;
+        }
+
+        /// <summary>Makes the poster something to take from the shop (as LuckyCatProgress does for its offers).</summary>
+        ShopCounterItem SetupItem(LuckyCatProgress progress, GameObject go, ShopCounterItem.Kind kind, int price, bool placeable)
+        {
+            go.SetActive(false);
+            var body = go.AddComponent<Rigidbody>(); body.isKinematic = true; body.useGravity = false;
+            var item = go.AddComponent<ShopCounterItem>();
+            item.kind = kind; item.price = price; item.placeable = placeable; item.progress = progress;
+            item.outlineMaterial = shop.outline;
+            item.interactionManager = shop.corals.GetComponent<UnityEngine.XR.Interaction.Toolkit.XRInteractionManager>();
+            item.colliders.Clear();
+            item.colliders.Add(go.GetComponent<BoxCollider>());
+            go.SetActive(true);
+            item.BuildOutline();
+            // The swimmer's body does not bump into it.
+            foreach (var swimmer in FindObjectsByType<CharacterController>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                foreach (var c in item.colliders) if (c && swimmer) Physics.IgnoreCollision(swimmer, c, true);
+            return item;
         }
 
         /// <summary>Starts building. The poster has been paid for.</summary>

@@ -52,6 +52,7 @@ namespace Reefkeeper
             if (corals) corals.ResetCorals();
             var planting = GetComponent<Corals.CoralPlanting>();
             if (planting) planting.ResetAll();
+            FindFirstObjectByType<ReefFeedDispenser>()?.ResetDispenser();
         }
         public void ReturnBrush()
         {
@@ -60,9 +61,29 @@ namespace Reefkeeper
             ReturnTool(brush);
             if (scraper) ReturnTool(scraper);
         }
+        /// <summary>Changing activities releases held tools where they are; only an explicit recall returns them home.</summary>
+        public void ReleaseHeldTools(ReefFeedDispenser keepFeed = null)
+        {
+            var feed = FindFirstObjectByType<ReefFeedDispenser>();
+            if (feed && feed != keepFeed && feed.Held) feed.ReleaseForOtherActivity();
+            bool brushHeld = brush && brush.Held;
+            bool scraperHeld = scraper && scraper.Held;
+            var pickup = GetComponent<ReefBrushPickup>();
+            if (pickup) pickup.Release();
+            if (brushHeld) ReleaseTool(brush);
+            if (scraperHeld) ReleaseTool(scraper);
+        }
+        public void ReleaseTool(ReefBrush tool)
+        {
+            if (!tool) return;
+            var grab = tool.GetComponent<XRGrabInteractable>();
+            if (grab && grab.isSelected) grab.interactionManager.CancelInteractableSelection((IXRSelectInteractable)grab);
+            tool.GetComponent<ReefUnderwaterThrow>()?.StopMotion();
+        }
         public void ReturnTool(ReefBrush tool)
         {
             if (!tool) return;
+            tool.GetComponent<ReefBrushInteractable>()?.Undock();
             var home = tool == scraper ? scraperHome : brushHome;
             var grab = tool.GetComponent<XRGrabInteractable>();
             if (grab.isSelected) grab.interactionManager.CancelInteractableSelection((IXRSelectInteractable)grab);

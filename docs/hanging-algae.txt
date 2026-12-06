@@ -1,0 +1,41 @@
+Hanging anchor algae prototype (2026-11-29)
+
+ImmersiveOpening's 18 Hang sockets now use attached, downward-curving ribbons.
+The tabletop algae and all Fire Coral art are unchanged.
+
+Six prefab variations live in Assets/Reefkeeper/Generated/HangingAlgae.
+Each has a coating over the existing anchor ball and 3-5 ribbons:
+9-18 cm length, 1.3-2.5 cm authored width, varied curvature, colour and angle.
+Seed 291126 creates reproducible assets; scene variants stay fixed across loads.
+186-266 triangles per patch, 4-6 opaque renderers, three shared Simple Lit
+materials, double-sided ribbon geometry, no extra textures, joints or scripts.
+This pass uses static curved meshes; it does not yet animate water sway.
+
+Rope refinement: scene anchor balls and the above visual prefab instances are
+now uniformly enlarged 1.5x (ribbons become 13.5-27 cm long). A scene-specific
+copy of the rack mesh changes only the ball vertices; the original FBX and
+rope/rack geometry remain unchanged. MeshCollider uses the enlarged copy.
+RefineHangingRopeAlgae.cs authors this pass once and preserves later edits.
+
+36 uneven rope clumps add 1,072 triangles in total, with irregular gaps, lengths
+and four green shades from one shared opaque material and a 4x1 palette.
+Their stable seeded placement is baked into the scene, not randomized per load.
+Each Rope algae patch Transform can be moved/scaled independently in Editor.
+These roots are in the existing growth array and clean/regrow with the ball.
+No additional runtime scripts, colliders or joints were added for the clumps.
+
+Edit a prefab's ribbon Transform to change its proportions/angle, or disable a
+ribbon to reduce the count. Each scene socket uses the same RackDirtPatch as
+before, with dirtVisual and growth references redirected to the new art.
+Keep these references intact when changing children. The world-sized visuals
+compensate for the existing patch scale. Original contact colliders and brush
+stroke requirements are preserved for this art prototype.
+
+BuildHangingAlgae.cs authors the assets and installs them once; it refuses to
+overwrite an existing asset folder. A pre-change scene backup is in artifacts/
+hanging-algae/ImmersiveOpening.before-algae.unity.
+
+Validation: disposable copies of all 18 patches passed partial cleaning,
+complete visual removal and ResetDirt restoring original visibility and scales.
+Repeated after rope refinement, including all rope clumps: all 18 passed.
+Screenshots were inspected in game lighting. Headset reach/feel is not tested.
