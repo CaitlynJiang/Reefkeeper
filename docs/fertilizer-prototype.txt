@@ -1,0 +1,105 @@
+Physical fertilizer prototype
+=============================
+
+Scene: Assets/Reefkeeper/Scenes/ImmersiveOpening.unity.
+First box: hidden/ungrabbable during Play until the camera-photo tutorial; visible in Edit mode for authoring.
+Plant the first coral, receive and take the existing camera gift, then successfully photograph Lucky.
+After photo mode closes, Lucky speaks and the full first box appears on the authored refill spot for free.
+Wall delivery is not required for this gift; the existing photo-wall reward remains tied to delivery.
+Other species, failed shots and repeated capture/delivery signals do not grant extra boxes.
+An existing saved Lucky portrait preserves eligibility on load.
+Lucky repeats the gift reminder until pickup, and gives the five-scallop refill reminder when the box is empty.
+New short dialogue (user authorized agent-written wording):
+  One more gift: free coral food! Bring the empty box back for a refill.
+  Refills are 5 scallops. Put the empty box in the frame!
+These are editable on LuckyCatProgress; no new UI panel or interaction was added.
+Source artwork: ArtSource/Fertilizer/glb/Feed_Box.glb; retained unchanged.
+Convert with Blender --background --factory-startup --python Tools/Art/ImportFertilizer.py.
+Unity source assets live in Assets/Reefkeeper/Art/Fertilizer.
+ReefFeedBuilder installs editable scene objects and materials; do not rerun over an installed station.
+
+Editable hierarchy (top-level, independent of the tilted CatStall):
+  Fertilizer refill - 5 scallops : move/rotate the refill frame as a whole.
+    ReplenishFrame             : editable placement anchor; original thin frame renderer is hidden.
+      Placement hologram frame: rectangular blue outline with a short upward light projection.
+      Feed seat                : snap pose moves/rotates with the visible frame.
+      Refill sparkle           : flash also follows the visible frame.
+    Feed box                   : independently edit the bottle's initial Transform rotation in Edit mode.
+      Feed visual              : source-model orientation; only this visual shakes, never the grab pose.
+      Feed grip                : attachment at the upper handle (-.013, .3835, .0156) before root scaling.
+The bottle's initial position/rotation relative to Feed seat is captured on Awake.
+The refill hologram uses an 18 x 13cm green outline, 8mm soft base band and a 2.5cm
+upward light projection with vertical streaks fading toward the top. Its dedicated green
+material reuses the record player's shader; the upper light uses RefillProjection.shader.
+It is hidden before the fertilizer gift and while a full box is seated; lifting the box reveals it.
+Bringing a held empty box closer brightens both layers using a per-renderer property block, leaving
+the shared vinyl material untouched. An empty box stays marked if a refill payment is refused.
+The rectangular frame stays aligned with the refill seat; only its subtle light pattern moves upward.
+Starting, seating, moving the station and refilling preserve this authored offset.
+Runtime changes are Play-mode changes; author persistent placement in Edit mode and save the scene.
+Feed visual and its normalized FeedBox model have identity local rotations.
+Feed box carries the user's authored position/rotation, together with its collider and grip.
+Source FBX axis conversion, the 180-degree label orientation and scale are baked into native mesh assets.
+The original FBX and artist source are retained. Normalized assets and reusable prefabs:
+Assets/Reefkeeper/Art/Fertilizer/Normalized/FeedBox.prefab
+Assets/Reefkeeper/Art/Fertilizer/Normalized/ReplenishFrame.prefab
+Adjust Feed box for the bottle, ReplenishFrame for the single frame, or their common top-level group together.
+Do not rotate several internal mesh/hinge/particle children individually; their pivots have different purposes.
+SelectionBase makes scene-view clicks select Feed box, keeping interaction geometry with the artwork.
+Grab regression: the inner FeedBox had been moved about 0.65m from its collider/grip, while the
+visible refill frame was also moved independently of its snap target. RepairFeedInteractionPose
+preserved every visible mesh world transform, transferred the box pose to its interaction root,
+fitted the collider to the entire model/handle, and parented seat/flash under the visible frame.
+Do not rerun this one-time migration; the original scene is backed up under artifacts/fertilizer/grab-fix.
+
+The whole Feed box root is scaled to 60 percent, including the collider, handle and nozzle.
+Tracked hands use ReefFeedHandPose: keep the handle at the thumb/index pinch point, preserve the
+pickup orientation, then apply the palm's rotation changes one-for-one in tracking space.
+Finger curl no longer steers the box's orientation. Other tools retain their existing pose transformer.
+Controllers use native XRI grabbing at the handle. Tilt 65 degrees from upright to start pouring;
+return below 55 degrees to stop, avoiding flicker around the threshold. Pellets fall down/out at
+the gentler tilt rather than launching upward. Upright, unheld, untracked-hand, unfocused and menu-owned input does not emit.
+Desktop: aim at the box and G to take it; hold LMB to tilt/pour toward the aimed surface;
+H releases. These reuse the existing controls; no new product copy or tutorial was added.
+Changing activities safely releases the bottle. Workshop F5 resets the whole session and feed.
+
+Prototype tuning on ReefFeedDispenser: 60 pellets, 10 emitted per second,
+12 valid pellet hits per stage advance. Capacity/dose/rate/tilt threshold are Inspector fields.
+Desktop handle-to-nozzle positioning accounts for the root scale.
+Particles consume feed when emitted, including misses. Only actual coral collider hits count.
+Dirty, touch-resting, immature-progress, already mature, decorative and unregistered corals reject doses.
+Existing nursery stage times/cleaning rules remain; direct click fertilization is disabled in this scene.
+Holding the box suppresses the conflicting habitat harvest input.
+The fixed pool uses no per-pellet rigidbodies; pellets slow and sink, collide or expire after four seconds.
+Fish feeding remains a separate proposed iteration; no attraction/feeding logic is installed.
+
+One vertical world-space quantity bar sits beside the held box using existing cleaning UI colors.
+Emptying the last pellet shakes the visual and empty bar together; retrying an empty pour can shake again.
+The bar never intercepts input and introduces no labels or other product copy.
+
+Release an empty box upright inside the frame to refill for exactly five scallops.
+Payment uses the existing wallet and spending animation; success plays a short sparkle burst.
+The same box is refreshed immediately, so regrabbing during the effect cannot create duplicates.
+No payment for selected, full, partial, canceled, distant or sideways placements.
+Insufficient funds retain the empty box in the frame and reuse the existing shortfall feedback.
+After earning more currency, pick it up and place it again; standing in the frame never auto-charges.
+Feed remaining and nursery growth are session state, matching the existing nursery persistence scope.
+
+Validation via the installed Unity Pipeline, in Play mode:
+  script run --file ../Tools/Validation/CheckFertilizerGeometry.cs (also works in Edit)
+  script run --file ../Tools/Validation/CheckFertilizerGift.cs
+  script run --file ../Tools/Validation/CheckFertilizer.cs
+  script run --file ../Tools/Validation/CheckFertilizerInput.cs
+  script run --file ../Tools/Validation/CheckFertilizerHands.cs
+The gift fixture drives an actual successful shutter without depositing/saving test prints, using an isolated wallet.
+The care/refill fixture uses an isolated wallet and temporary coral and does not write saved collection data.
+Checks cover real emitted pellet collision, doses, invalid targets, capacity, payment bounds,
+real XRI select/release/cancellation, duplicate payment guards, throw priority, sparkle,
+empty feedback/meter and independent bottle/frame rotations.
+The input fixture aims at visible mesh geometry, not the collider, before actual G pickup and mouse pouring.
+The hands fixture uses both scene NearFar interactors and synthetic ReefHands samples: near-cast
+at the smaller handle, pinch selection, handle alignment, preserved pickup rotation, one-for-one
+wrist pitch/yaw/roll, carry/start/return angles and tracking-loss/release guards.
+It is not a hardware hand-tracking test. Desktop XR simulation uses the same cursor eligibility
+as the existing coral/brush pickup; selection is retained when input mode changes while holding.
+Preview: artifacts/fertilizer/station.png. Headset grip and UI readability require device testing.

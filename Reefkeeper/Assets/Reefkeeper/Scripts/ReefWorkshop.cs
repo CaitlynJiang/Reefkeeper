@@ -52,6 +52,7 @@ namespace Reefkeeper
             if (corals) corals.ResetCorals();
             var planting = GetComponent<Corals.CoralPlanting>();
             if (planting) planting.ResetAll();
+            FindFirstObjectByType<ReefFeedDispenser>()?.ResetDispenser();
         }
         public void ReturnBrush()
         {
@@ -61,8 +62,10 @@ namespace Reefkeeper
             if (scraper) ReturnTool(scraper);
         }
         /// <summary>Changing activities releases held tools where they are; only an explicit recall returns them home.</summary>
-        public void ReleaseHeldTools()
+        public void ReleaseHeldTools(ReefFeedDispenser keepFeed = null)
         {
+            var feed = FindFirstObjectByType<ReefFeedDispenser>();
+            if (feed && feed != keepFeed && feed.Held) feed.ReleaseForOtherActivity();
             bool brushHeld = brush && brush.Held;
             bool scraperHeld = scraper && scraper.Held;
             var pickup = GetComponent<ReefBrushPickup>();

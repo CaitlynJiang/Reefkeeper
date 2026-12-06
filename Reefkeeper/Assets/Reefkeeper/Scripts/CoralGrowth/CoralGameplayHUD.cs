@@ -136,7 +136,7 @@ namespace Reefkeeper.Corals
             fillImage.color = shown.GrowthPaused ? Amber : Green;
             percent.text = Mathf.FloorToInt(p * 100) + "%";
 
-            bool ready = shown.Ready && !shown.Paused;
+            bool ready = shown.Ready && !shown.Paused && !planting.requireFertilizerTool;
             button.gameObject.SetActive(ready);
             status.gameObject.SetActive(!ready && !shown.TouchPaused);
             card.sizeDelta = new Vector2(CardWidth, ready ? 150 : 132);

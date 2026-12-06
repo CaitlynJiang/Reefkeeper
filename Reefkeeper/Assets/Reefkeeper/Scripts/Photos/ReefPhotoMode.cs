@@ -26,8 +26,10 @@ namespace Reefkeeper.Photos
         public static bool OwnsHands => Instance && Instance.owning;
         /// <summary>False until the player has a camera (Lucky Cat's gift): no hint, no gesture while locked.</summary>
         public static bool Unlocked = true;
+        /// <summary>A successful capture/print, before it is delivered to the photo wall.</summary>
+        public static event System.Action<string> PhotoTaken;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetUnlock() => Unlocked = true;
+        static void ResetUnlock() { Unlocked = true; PhotoTaken = null; }
 
         [Header("Gesture")]
         [Tooltip("Seconds the frame gesture must be held to enter photo mode.")] public float holdToEnter = 0.3f;
@@ -255,6 +257,7 @@ namespace Reefkeeper.Photos
             Play(printClip, .55f, .25f);
             closeAt = Time.unscaledTime + closeAfterShot;
             Toast("placeholder text", 4f);
+            PhotoTaken?.Invoke(species);
         }
 
         Texture2D Capture()

@@ -1,0 +1,364 @@
+using System.Collections.Generic;
+using System.Linq;
+using Reefkeeper.Corals;
+using Reefkeeper.Hands;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.UI;
+using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
+
+namespace Reefkeeper
+{
+    /// <summary>Physical fertilizer. Only emitted pellets that hit a ready, clean coral count.</summary>
+    [SelectionBase] // Scene-view selection moves the grab body together with its visible model.
+    [DefaultExecutionOrder(115)]
+    public sealed class ReefFeedDispenser : XRGrabInteractable
+    {
+        public ReefWorkshop workshop;
+        public ReefFeedRefill refill;
+        public CoralPlanting planting;
+        public Transform visual, nozzle, flap;
+        public Material pelletMaterial, meterMaterial;
+        public Mesh pelletMesh;
+        public int capacity = 60, pelletsPerDose = 12;
+        public float pelletsPerSecond = 10f, pourAngle = 65f;
+        public float Remaining { get; private set; } = 1f;
+        public bool Empty => remaining <= 0;
+        public bool Pouring { get; private set; }
+        public bool Held => isSelected;
+        public int PelletsRemaining => remaining;
+        public int EmptyFeedbackCount { get; private set; }
+        public bool DesktopHeld => desktopHand && desktopHand.Holding && isSelected;
+        public bool Automated { get; set; }
+        public static bool AnyHeld { get; private set; }
+
+        struct Pellet { public Transform visual; public Vector3 velocity; public float life; }
+        struct Dose { public int stage, count; }
+        readonly Pellet[] pellets = new Pellet[64];
+        readonly RaycastHit[] hits = new RaycastHit[48];
+        readonly Dictionary<CoralNurture, Dose> doses = new Dictionary<CoralNurture, Dose>();
+        ReefFeedDesktopInteractor desktopHand;
+        ReefCoralPickup coralPickup;
+        Rigidbody body;
+        Transform pelletRoot, meter;
+        RectTransform meterFill;
+        Canvas meterCanvas;
+        Quaternion flapClosed;
+        Vector3 visualRest;
+        int remaining, nextPellet;
+        float emission, shakeLeft, emptyRetryAt;
+        bool wasAttempting, focused = true, selectionActive;
+
+        protected override void Awake()
+        {
+            base.Awake();
+            body = GetComponent<Rigidbody>();
+            coralPickup = workshop.GetComponent<ReefCoralPickup>();
+            ReefUnderwaterThrow.Install(this);
+            remaining = Mathf.Max(1, capacity);
+            visualRest = visual.localPosition;
+            flapClosed = flap ? flap.localRotation : Quaternion.identity;
+            var hand = new GameObject("Feed desktop hand");
+            hand.transform.SetParent(workshop.transform, false);
+            desktopHand = hand.AddComponent<ReefFeedDesktopInteractor>();
+            desktopHand.interactionManager = interactionManager;
+            BuildPellets(); BuildMeter();
+        }
+
+        protected override void AddDefaultSingleGrabTransformer()
+        {
+            base.AddDefaultSingleGrabTransformer();
+            var pose = GetComponent<ReefFeedHandPose>();
+            if (!pose) pose = gameObject.AddComponent<ReefFeedHandPose>();
+            AddSingleGrabTransformer(pose);
+        }
+
+        public override bool IsSelectableBy(IXRSelectInteractor interactor) =>
+            (!refill || refill.GiftAvailable) &&
+            (!ReefToolMenu.BlocksWorldInput || isSelected) &&
+            (!ReefInput.TryGetBareHand(interactor, out int hand) || ReefHands.Get(hand).Pinch) &&
+            (isSelected || !coralPickup || !coralPickup.CenterAimMode || ReferenceEquals(interactor, desktopHand)) && base.IsSelectableBy(interactor);
+
+        public override bool IsHoverableBy(IXRHoverInteractor interactor) =>
+            !ReefToolMenu.BlocksWorldInput && base.IsHoverableBy(interactor);
+
+        protected override void OnSelectEntered(SelectEnterEventArgs args)
+        {
+            base.OnSelectEntered(args);
+            selectionActive = true;
+            refill.OnTaken(this);
+            workshop.ReleaseHeldTools(this);
+            coralPickup.ClearHeld();
+            foreach (var c in colliders) c.isTrigger = true;
+            AnyHeld = true;
+        }
+
+        protected override void OnSelectExited(SelectExitEventArgs args)
+        {
+            bool placed = selectionActive && !args.isCanceled;
+            selectionActive = false;
+            base.OnSelectExited(args);
+            foreach (var c in colliders) c.isTrigger = false;
+            Pouring = false; emission = 0; wasAttempting = false;
+            AnyHeld = false;
+            if (placed && !isSelected) refill.TryPlace(this);
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            bool usable = focused && !ReefToolMenu.BlocksWorldInput;
+            var view = coralPickup.View;
+            if (coralPickup.CenterAimMode && view && usable &&
+                (Automated || workshop.xrGroup.activeSelf || Cursor.lockState == CursorLockMode.Locked))
+            {
+                if (!Held && Keyboard.current?.gKey.wasPressedThisFrame == true && Aimed(view)) GrabDesktop();
+                else if (DesktopHeld && Keyboard.current?.hKey.wasPressedThisFrame == true) ReleaseDesktop();
+            }
+            bool desktopPour = DesktopHeld && usable && Mouse.current?.leftButton.isPressed == true;
+            if (DesktopHeld && view)
+            {
+                // Tilt the actual held box. The same nozzle/particle collision path serves VR and desktop.
+                var aim = DesktopAim(view);
+                var rotation = desktopPour
+                    ? Quaternion.Euler(180, view.transform.eulerAngles.y, 0)
+                    : Quaternion.Euler(0, view.transform.eulerAngles.y, 0);
+                var attach = attachTransform ? attachTransform : transform;
+                var attachLocal = transform.InverseTransformPoint(attach.position);
+                var nozzleLocal = transform.InverseTransformPoint(nozzle.position);
+                Vector3 grip = desktopPour ? aim + Vector3.up * .2f + rotation * Vector3.Scale(attachLocal - nozzleLocal, transform.lossyScale)
+                    : view.transform.TransformPoint(new Vector3(.23f, -.23f, .48f));
+                desktopHand.transform.SetPositionAndRotation(grip, rotation);
+            }
+            bool tracking = true;
+            if (Held && interactorsSelecting.Count > 0 && ReefInput.TryGetBareHand(interactorsSelecting[0], out int hand))
+                tracking = ReefHands.Get(hand).Tracked;
+            // A small return-angle margin prevents hand tracking jitter from flickering the stream.
+            float threshold = wasAttempting ? Mathf.Max(0, pourAngle - 10f) : pourAngle;
+            bool attempting = usable && tracking && Held && (DesktopHeld ? desktopPour :
+                Vector3.Angle(nozzle.forward, Vector3.up) >= threshold);
+            if (attempting && Empty && !wasAttempting && Time.unscaledTime >= emptyRetryAt) EmptyFeedback();
+            Pouring = attempting && !Empty;
+            if (Pouring)
+            {
+                emission += dt * Mathf.Max(1, pelletsPerSecond);
+                while (emission >= 1 && !Empty) { emission -= 1; EmitPellet(); }
+                if (Empty) { Pouring = false; emission = 0; EmptyFeedback(); }
+            }
+            else emission = 0;
+            wasAttempting = attempting;
+            if (flap) flap.localRotation = Quaternion.Slerp(flap.localRotation,
+                flapClosed * Quaternion.Euler(Pouring ? -109 : 0, 0, 0), 1 - Mathf.Exp(-18 * dt));
+            AdvancePellets(dt);
+        }
+
+        void LateUpdate()
+        {
+            shakeLeft = Mathf.Max(0, shakeLeft - Time.unscaledDeltaTime);
+            float shake = shakeLeft > 0 ? Mathf.Sin(shakeLeft * 95) * .009f * Mathf.Clamp01(shakeLeft / .15f) : 0;
+            var view = coralPickup.View;
+            visual.localPosition = visualRest;
+            visual.position += (view ? view.transform.right : transform.right) * shake;
+            Remaining = Mathf.Clamp01((float)remaining / Mathf.Max(1, capacity));
+            meterFill.anchorMax = new Vector2(1, Remaining);
+            meterCanvas.enabled = Held && view && !ReefToolMenu.BlocksWorldInput;
+            if (!meterCanvas.enabled) return;
+            meter.position = transform.position + view.transform.right * .14f + Vector3.up * .12f + view.transform.right * shake;
+            meter.rotation = Quaternion.LookRotation(meter.position - view.transform.position, view.transform.up);
+        }
+
+        bool Aimed(Camera view)
+        {
+            int count = Physics.RaycastNonAlloc(new Ray(view.transform.position, view.transform.forward), hits, 3f, ~0, QueryTriggerInteraction.Ignore);
+            Collider best = null; float distance = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                var c = hits[i].collider;
+                if (c.transform.IsChildOf(workshop.desktopPlayer.transform) || c.transform.IsChildOf(workshop.xrGroup.transform)) continue;
+                if (hits[i].distance < distance) { distance = hits[i].distance; best = c; }
+            }
+            return best && best.GetComponentInParent<ReefFeedDispenser>() == this;
+        }
+
+        Vector3 DesktopAim(Camera view)
+        {
+            var ray = new Ray(view.transform.position, view.transform.forward);
+            int count = Physics.RaycastNonAlloc(ray, hits, 2.5f, ~0, QueryTriggerInteraction.Collide);
+            float best = 2.5f; Vector3 aim = ray.GetPoint(1.05f);
+            for (int i = 0; i < count; i++)
+            {
+                var c = hits[i].collider;
+                if (c.transform.IsChildOf(transform) || c.transform.IsChildOf(workshop.desktopPlayer.transform) || c.transform.IsChildOf(workshop.xrGroup.transform)) continue;
+                if (c.isTrigger && !CoralAt(c)) continue;
+                if (hits[i].distance >= best) continue;
+                best = hits[i].distance;
+                var care = CoralAt(c);
+                aim = care ? c.bounds.center + Vector3.up * c.bounds.extents.y : hits[i].point;
+            }
+            return aim;
+        }
+
+        public void GrabDesktop()
+        {
+            if (!isActiveAndEnabled || !refill.GiftAvailable || Held || ReefToolMenu.BlocksWorldInput) return;
+            desktopHand.transform.SetPositionAndRotation(attachTransform.position, attachTransform.rotation);
+            desktopHand.Begin(this);
+        }
+
+        public void ReleaseDesktop()
+        {
+            if (desktopHand) desktopHand.End();
+        }
+
+        public void ReleaseForOtherActivity()
+        {
+            if (isSelected) interactionManager.CancelInteractableSelection((IXRSelectInteractable)this);
+            ReleaseDesktop();
+            GetComponent<ReefUnderwaterThrow>()?.StopMotion();
+        }
+
+        public void ResetDispenser()
+        {
+            ReleaseForOtherActivity(); remaining = Mathf.Max(1, capacity); Remaining = 1;
+            doses.Clear(); emission = 0; shakeLeft = 0; wasAttempting = false;
+            for (int i = 0; i < pellets.Length; i++) { pellets[i].life = 0; pellets[i].visual.gameObject.SetActive(false); }
+            refill.SeatInitially();
+        }
+
+        void EmitPellet()
+        {
+            int index = -1;
+            for (int i = 0; i < pellets.Length; i++)
+            {
+                int candidate = (nextPellet + i) % pellets.Length;
+                if (pellets[candidate].life <= 0) { index = candidate; break; }
+            }
+            if (index < 0) return; // Never consume invisible feed when the presentation pool is full.
+            nextPellet = (index + 1) % pellets.Length;
+            var p = pellets[index];
+            p.life = 4f;
+            // At the gentler pour angle, feed falls out instead of firing upwards from the opening.
+            p.velocity = (nozzle.forward + Vector3.down).normalized * .35f + Random.insideUnitSphere * .045f;
+            p.visual.SetPositionAndRotation(nozzle.position, Random.rotation);
+            p.visual.gameObject.SetActive(true);
+            pellets[index] = p;
+            remaining--;
+        }
+
+        void AdvancePellets(float dt)
+        {
+            for (int i = 0; i < pellets.Length; i++)
+            {
+                var p = pellets[i];
+                if (p.life <= 0) continue;
+                float step = Mathf.Min(dt, .05f);
+                p.velocity += Vector3.down * (.65f * step);
+                p.velocity *= Mathf.Exp(-.45f * step);
+                Vector3 move = p.velocity * step;
+                int count = move.sqrMagnitude > 0 ? Physics.RaycastNonAlloc(new Ray(p.visual.position, move.normalized), hits,
+                    move.magnitude + .006f, ~0, QueryTriggerInteraction.Collide) : 0;
+                Collider closest = null; float best = float.PositiveInfinity;
+                for (int h = 0; h < count; h++)
+                {
+                    var c = hits[h].collider;
+                    if (c.transform.IsChildOf(transform) || c.transform.IsChildOf(workshop.desktopPlayer.transform) || c.transform.IsChildOf(workshop.xrGroup.transform)) continue;
+                    var nurture = CoralAt(c);
+                    if (c.isTrigger && !nurture) continue;
+                    if (hits[h].distance < best) { best = hits[h].distance; closest = c; }
+                }
+                p.life -= dt;
+                if (closest) { AcceptPellet(CoralAt(closest)); p.life = 0; }
+                p.visual.position += move;
+                if (p.life <= 0) p.visual.gameObject.SetActive(false);
+                pellets[i] = p;
+            }
+        }
+
+        static CoralNurture CoralAt(Collider c)
+        {
+            return c.GetComponentInParent<CoralNurture>();
+        }
+
+        bool AcceptPellet(CoralNurture target)
+        {
+            if (!target || !target.isActiveAndEnabled || !target.Ready || target.Paused || !planting.Planted.Contains(target)) return false;
+            doses.TryGetValue(target, out var dose);
+            if (dose.stage != target.Stage) dose = new Dose { stage = target.Stage };
+            dose.count++;
+            if (dose.count >= Mathf.Max(1, pelletsPerDose))
+            {
+                doses.Remove(target);
+                return planting.Fertilize(target);
+            }
+            doses[target] = dose;
+            return false;
+        }
+
+        void EmptyFeedback()
+        {
+            shakeLeft = .32f; emptyRetryAt = Time.unscaledTime + .6f; EmptyFeedbackCount++;
+        }
+
+        public bool Fill()
+        {
+            if (!Empty || Held) return false;
+            remaining = Mathf.Max(1, capacity); Remaining = 1; emission = 0;
+            shakeLeft = 0; wasAttempting = false; doses.Clear();
+            return true;
+        }
+
+        void BuildPellets()
+        {
+            pelletRoot = new GameObject("Feed pellets").transform;
+            pelletRoot.SetParent(workshop.transform, false);
+            for (int i = 0; i < pellets.Length; i++)
+            {
+                var go = new GameObject("Pellet", typeof(MeshFilter), typeof(MeshRenderer));
+                go.transform.SetParent(pelletRoot, false); go.transform.localScale = new Vector3(.012f, .008f, .01f);
+                go.GetComponent<MeshFilter>().sharedMesh = pelletMesh;
+                var renderer = go.GetComponent<MeshRenderer>(); renderer.sharedMaterial = pelletMaterial;
+                renderer.shadowCastingMode = ShadowCastingMode.Off; renderer.receiveShadows = false;
+                go.SetActive(false); pellets[i].visual = go.transform;
+            }
+        }
+
+        void BuildMeter()
+        {
+            var go = new GameObject("Feed remaining", typeof(RectTransform), typeof(Canvas));
+            meter = go.transform; meter.SetParent(workshop.transform, false);
+            meterCanvas = go.GetComponent<Canvas>(); meterCanvas.renderMode = RenderMode.WorldSpace;
+            meterCanvas.sortingOrder = 81; meterCanvas.enabled = false;
+            var rect = (RectTransform)meter; rect.sizeDelta = new Vector2(12, 110); rect.localScale = Vector3.one * .001f;
+            RectTransform Layer(string name, Transform parent, Color color)
+            {
+                var layer = new GameObject(name, typeof(RectTransform), typeof(Image));
+                var r = (RectTransform)layer.transform; r.SetParent(parent, false);
+                r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero;
+                var img = layer.GetComponent<Image>(); img.color = color; img.raycastTarget = false; img.material = meterMaterial;
+                return r;
+            }
+            var track = Layer("Track", meter, new Color(.15f, .22f, .28f, .94f));
+            var inset = Layer("Inset", track, new Color(.97f, .93f, .81f, .22f));
+            inset.offsetMin = new Vector2(3, 3); inset.offsetMax = new Vector2(-3, -3);
+            meterFill = Layer("Fill", inset, new Color(.68f, .79f, .36f));
+        }
+
+        void OnApplicationFocus(bool value) { focused = value; if (!value) { Pouring = false; emission = 0; } }
+        protected override void OnDisable()
+        {
+            ReleaseDesktop(); AnyHeld = false; Pouring = false;
+            if (meterCanvas) meterCanvas.enabled = false;
+            base.OnDisable();
+        }
+        protected override void OnDestroy()
+        {
+            if (pelletRoot) Destroy(pelletRoot.gameObject);
+            if (meter) Destroy(meter.gameObject);
+            if (desktopHand) Destroy(desktopHand.gameObject);
+            base.OnDestroy();
+        }
+    }
+}

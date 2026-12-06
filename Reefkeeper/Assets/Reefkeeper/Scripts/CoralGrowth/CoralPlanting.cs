@@ -29,6 +29,7 @@ namespace Reefkeeper.Corals
         [Min(1)] public float secondsPerStage = 30f;
         public Vector2 mossReturnSeconds = new Vector2(25f, 50f);
         [SerializeField] bool showCareEmotes;
+        public bool requireFertilizerTool;
 
         public string Prompt { get; private set; } = "";
         public string PromptKey { get; private set; } = "";
@@ -116,6 +117,7 @@ namespace Reefkeeper.Corals
         {
             if (nurture.Paused) { if (!BrushInHand) Prompt = nurture.socket.CleaningHint; return; }
             if (!nurture.Ready) return;
+            if (requireFertilizerTool) return;
             Prompt = controller ? $"{Hands.ReefInput.UseVerb} to fertilize" : "Fertilize";
             PromptKey = controller ? "" : "mouse_left";
             if (pressed) Fertilize(nurture);
@@ -203,10 +205,10 @@ namespace Reefkeeper.Corals
             }
             if (!Hovered) return;
             if (Hovered.Paused) Prompt = Hovered.socket.CleaningHint;
-            else if (Hovered.Ready)
+            else if (Hovered.Ready && !requireFertilizerTool)
             {
                 Prompt = $"{Hands.ReefInput.UseVerb} to fertilize";
-                if (Hands.ReefInput.UseDown(0) || Hands.ReefInput.UseDown(1)) Fertilize(Hovered);
+                if (!requireFertilizerTool && (Hands.ReefInput.UseDown(0) || Hands.ReefInput.UseDown(1))) Fertilize(Hovered);
             }
         }
 
