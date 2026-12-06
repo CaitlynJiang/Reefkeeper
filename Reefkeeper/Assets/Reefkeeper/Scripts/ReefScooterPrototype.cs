@@ -202,7 +202,10 @@ namespace Reefkeeper
             var tools = FindFirstObjectByType<ReefBrushPickup>();
             var corals = FindFirstObjectByType<ReefCoralPickup>();
             // On G, an aimed stored tool takes priority over the scooter beneath it.
-            if (tools && (tools.Carrying || tools.AimingAtDockedTool()) || corals && corals.Held || ReefCoralCapsule.OwnsDesktopAim(camera)) return false;
+            if (tools && (tools.Carrying || tools.AimingAtDockedTool()) || corals && corals.Held ||
+                ReefFeedDispenser.AnyHeld || ReefCoralCapsule.OwnsDesktopAim(camera)) return false;
+            foreach (var dock in cargoDocks)
+                if (dock && dock.Occupant is ReefFeedDispenser feed && feed.Aimed(camera)) return false;
             int count = Physics.RaycastNonAlloc(camera.transform.position, offset.normalized, hits, offset.magnitude, obstacleMask, QueryTriggerInteraction.Ignore);
             if (count == hits.Length) return false;
             for (int i=0; i<count; i++)

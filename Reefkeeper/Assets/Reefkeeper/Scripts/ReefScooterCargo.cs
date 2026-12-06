@@ -5,59 +5,49 @@ namespace Reefkeeper
     public sealed class ReefScooterCargo : MonoBehaviour
     {
         public ReefCargoDock coralDock, fertilizerDock;
-        public Transform basketReturn;
-        public float returnRadius=.20f;
-        public ParticleSystem returnSparkle;
-        public ReefCoralCapsule Capsule => coralDock ? coralDock.Capsule : null;
-        public bool CanDisplay => coralDock && coralDock.isActiveAndEnabled &&
-            (!coralDock.Occupant || coralDock.Occupant is ReefCoralFragment coral && coral.BasketOwner==this);
-        public bool Display(ReefCoralFragment coral)
+        public ReefCoralCapsule Capsule => coralDock && coralDock.HasMountedCapsule ? coralDock.Capsule :
+            fertilizerDock && fertilizerDock.HasMountedCapsule ? fertilizerDock.Capsule : null;
+        public bool CanDisplay => DisplayDock();
+
+        ReefCargoDock DisplayDock()
         {
-            if(!CanDisplay || !coral || coral.isSelected)return false;
-            if(coralDock.Occupant is ReefCoralFragment old)RetirePrototype(old);
-            if(coralDock.HasMountedCapsule)
-            {
-                var capsule = coralDock.Capsule;
-                coralDock.Capsule = null;
-                capsule.gameObject.SetActive(false);
-                Destroy(capsule.gameObject);
-            }
-            coral.BasketOwner=this;return coralDock.Store(coral);
+            // A new inventory selection can replace its capsule. A physical shop item owns its hook until taken.
+            if (coralDock && coralDock.isActiveAndEnabled && coralDock.HasMountedCapsule) return coralDock;
+            if (fertilizerDock && fertilizerDock.isActiveAndEnabled && fertilizerDock.HasMountedCapsule) return fertilizerDock;
+            if (coralDock && coralDock.IsFree) return coralDock;
+            return fertilizerDock && fertilizerDock.IsFree ? fertilizerDock : null;
         }
 
         public bool DisplayMature(ShipwreckHabitat habitat, int species)
         {
-            if (!CanDisplay || !habitat || habitat.Data == null || habitat.Count(species) < 1) return false;
-            var capsule = ReefCoralCapsule.Create(habitat, species, coralDock);
+            var dock = DisplayDock();
+            if (!dock || !habitat || habitat.Data == null || habitat.Count(species) < 1) return false;
+            var capsule = ReefCoralCapsule.Create(habitat, species, dock);
             if (!capsule) return false;
-            if (coralDock.Occupant is ReefCoralFragment old) RetirePrototype(old);
-            coralDock.Capsule = capsule;
-            if (coralDock.sparkle) coralDock.sparkle.Play(true);
+            dock.Capsule = capsule;
+            if (dock.sparkle) dock.sparkle.Play(true);
             return true;
         }
-        public bool TryReturnReleased(ReefCoralFragment coral)
+
+        ShipwreckHabitat watched;
+        void OnEnable()
         {
-            if(!isActiveAndEnabled || !basketReturn || !coral || coral.BasketOwner!=this || coral.isSelected || ReefToolMenu.BlocksWorldInput)return false;
-            var point=coral.attachTransform?coral.attachTransform.position:coral.transform.position;
-            if(Vector3.Distance(point,basketReturn.position)>returnRadius)return false;
-            RetirePrototype(coral);if(returnSparkle)returnSparkle.Play(true);return true;
+            watched = ShipwreckHabitat.Instance ? ShipwreckHabitat.Instance : FindFirstObjectByType<ShipwreckHabitat>();
+            if (!watched) return;
+            watched.SaveLoaded += RestoreSavedCapsule;
+            RestoreSavedCapsule();
         }
-        void RetirePrototype(ReefCoralFragment coral)
+        void OnDisable()
         {
-            // TODO real inventory transaction (pseudocode; no save writes in this mock):
-            // reserve(newSpecies, 1); if reservation fails keep old coral unchanged.
-            // if old coral is still docked: inventory.return(oldCoral.itemId, 1) ONCE.
-            // commit reservation; display new item; atomically save inventory + dock state.
-            // On basket return: consume the physical item's unique ID, then return 1.
-            // Never return an item already planted, sold, returned or held elsewhere.
-            // On canceled selection / scene unload: release reservations without granting items.
-            if(coral.CargoDock)coral.CargoDock.Release();
-            if(coral.owner)coral.owner.ForgetStored(coral);
-            coral.GetComponent<ReefUnderwaterThrow>()?.StopMotion();
-            coral.gameObject.SetActive(false);Destroy(coral.gameObject);
+            if (watched) watched.SaveLoaded -= RestoreSavedCapsule;
+            watched = null;
         }
-#if UNITY_EDITOR
-        void OnDrawGizmosSelected(){if(basketReturn){Gizmos.color=Color.yellow;Gizmos.DrawWireSphere(basketReturn.position,returnRadius);}}
-#endif
+        // Put back the mature coral this save slot had clipped to the scooter.
+        void RestoreSavedCapsule()
+        {
+            if (!watched || watched.Data == null || Capsule) return;
+            int species = watched.ScooterCapsule;
+            if (species >= 0 && ReefCoralCapsule.CanIssue(watched)) DisplayMature(watched, species);
+        }
     }
 }

@@ -5,9 +5,12 @@ using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using Reefkeeper;
+using Reefkeeper.Corals;
+using Reefkeeper.Hands;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.XR.Interaction.Toolkit.Inputs;
 using Object = UnityEngine.Object;
 
 // Run with the ImmersiveOpening scene playing. The test owns a temporary PlayerPrefs key.
@@ -80,6 +83,17 @@ public static class CheckCoralCapsule
         }
         Require(menu.IsOpen, "Coral grid did not open");
         await Task.Delay(450);
+        var habitat = ShipwreckHabitat.Instance;
+        if (delivered == null)
+        {
+            Require(habitat.Count(index) == 0 && !menu.Take(index) && lid.IsOpen, "Empty basket species could be dispensed");
+            menu.Close();
+            await Wait(() => lid.IsClosed && !ReefToolMenu.BlocksWorldInput, "Lid did not close after rejecting empty stock");
+            return;
+        }
+        if (index < 6)
+            Require(menu.Canvas.GetComponentsInChildren<UnityEngine.UI.RawImage>().Any(i => i.texture == habitat.Icon(index)),
+                "Harvested species did not show its mature sticker");
         Require(menu.Take(index), "Grid refused selection " + index);
         Require(!menu.IsOpen && !lid.IsOpen, "Grid or lid stayed open");
         await Wait(() => lid.IsClosed && delivered(), "Selection did not appear when the lid closed");
@@ -90,6 +104,149 @@ public static class CheckCoralCapsule
         capsule.transform.position = at;
         capsule.GetComponent<Rigidbody>().position = at;
         Physics.SyncTransforms();
+    }
+
+    static void PinchAt(ShipwreckHabitat habitat, ReefWorkshop workshop, Vector3 world)
+    {
+        const BindingFlags statics = BindingFlags.Static | BindingFlags.NonPublic;
+        var mode = typeof(XRInputModalityManager).GetField("s_CurrentInputMode", statics).GetValue(null);
+        var value = mode.GetType().GetProperty("Value");
+        var oldMode = value.GetValue(mode);
+        var frame = typeof(ReefHands).GetField("frame", statics);
+        var oldFrame = frame.GetValue(null);
+        var hands = (ReefHands.State[])typeof(ReefHands).GetField("states", statics).GetValue(null);
+        var left = hands[0];
+        var right = hands[1];
+        var xrActive = workshop.xrGroup.activeSelf;
+        try
+        {
+            workshop.xrGroup.SetActive(true);
+            value.SetValue(mode, XRInputModalityManager.InputMode.TrackedHand);
+            var point = ReefInput.HandTrackingSpace.InverseTransformPoint(world);
+            hands[0] = default;
+            hands[1] = new ReefHands.State { Tracked = true, Pinch = true, PinchDown = true, Grab = true,
+                PinchPoint = point, Palm = new Pose(point, Quaternion.identity), IndexTip = new Pose(point, Quaternion.identity) };
+            frame.SetValue(null, Time.frameCount);
+            Require(!ReefInput.HandBusy(1) && ReefInput.UseDown(1), "Pinch did not reach the free-hand input path");
+            typeof(ShipwreckHabitat).GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(habitat, null);
+        }
+        finally
+        {
+            workshop.xrGroup.SetActive(xrActive);
+            value.SetValue(mode, oldMode);
+            hands[0] = left; hands[1] = right;
+            frame.SetValue(null, oldFrame);
+        }
+    }
+
+    static async Task HarvestShopSeed(ShipwreckHabitat habitat, ReefScooterCargo cargo, ReefScooterBasketLid lid)
+    {
+        habitat.ReloadSave();
+        var seed = Object.FindObjectsByType<ReefCoralFragment>(FindObjectsSortMode.None)
+            .First(f => f.purchaseAllowed != null && CoralRules.CanPlant(f.name, RackSocket.Grade.B));
+        int species = habitat.Id(seed.name);
+        Require(species >= 0 && habitat.Count(species) == 0, "Expected an empty isolated inventory");
+        await Choose(lid, species, null);
+        var left = cargo.coralDock;
+        var right = cargo.fertilizerDock;
+        var refill = Object.FindFirstObjectByType<ReefFeedRefill>();
+        refill.OfferFirstGift();
+        var feed = refill.dispenser;
+        feed.GrabDesktop();
+        Require(feed.DesktopHeld, "Cannot grab fertilizer from the refill station");
+        feed.transform.position += left.snapTarget.position - feed.attachTransform.position;
+        feed.GetComponent<Rigidbody>().position = feed.transform.position;
+        feed.ReleaseDesktop();
+        Require(left.Occupant == feed, "Fertilizer could not mount left hook first");
+        var pickup = Object.FindFirstObjectByType<ReefCoralPickup>();
+        bool oldHand = pickup.hand.enabled;
+        try
+        {
+            var wallet = Object.FindFirstObjectByType<ReefScallopReward>();
+            int price = CoralRules.Price(seed.name);
+            wallet.Award(price, seed.transform.position);
+            int before = wallet.Balance;
+            pickup.hand.enabled = true;
+            pickup.Give(seed);
+            Require(pickup.Held == seed && before - wallet.Balance == price, "Real cart seed purchase failed");
+            var grip = seed.attachTransform ? seed.attachTransform : seed.transform;
+            seed.transform.position += right.snapTarget.position - grip.position;
+            seed.GetComponent<Rigidbody>().position = seed.transform.position;
+            pickup.hand.EndManualInteraction();
+            await Wait(() => right.GetComponent<ReefCoralNet>() && right.GetComponent<ReefCoralNet>().IsVisible, "Seed sling missing on right hook");
+            Require(left.Occupant == feed && !left.GetComponent<ReefCoralNet>().IsVisible, "Fertilizer was replaced or placed inside sling");
+            var socket = Object.FindObjectsByType<RackSocket>(FindObjectsSortMode.None)
+                .First(s => s.grade == RackSocket.Grade.B && s.IsFree && s.moss && s.moss.surfaceKind == ReefSurfaceKind.Algae);
+            socket.moss.ApplyStroke(1000);
+            pickup.hand.enabled = true;
+            pickup.Give(seed);
+            Require(pickup.Held == seed && !right.Occupant, "Seed did not leave the other hook");
+            var nursery = Object.FindFirstObjectByType<CoralPlanting>();
+            var care = nursery.Plant(socket);
+            Require(care && care.Stage == 0 && !socket.IsFree, "Purchased seed could not be planted in nursery");
+            PinchAt(habitat, pickup.workshop, care.transform.position);
+            Require(habitat.Count(species) == 0 && !socket.IsFree, "Immature coral harvested");
+            care.secondsPerStage = .1f;
+            care.mossReturnSeconds = new Vector2(100, 100);
+            for (int i = 0; i < 2; i++)
+            {
+                await Wait(() => care.Ready, "Nursery growth did not become ready for feeding");
+                Require(nursery.Fertilize(care), "Nursery rejected feed " + i);
+            }
+            await Wait(() => care.FullyGrown, "Third stage never finished growing");
+            await Task.Delay(450);
+            var tip = care.coral.BitePoint(care.transform.position + Vector3.up * 4);
+            PinchAt(habitat, pickup.workshop, tip + Vector3.up * 2);
+            Require(habitat.Count(species) == 0, "Distant untargeted pinch harvested coral");
+            PinchAt(habitat, pickup.workshop, tip);
+            Require(habitat.Count(species) == 1 && socket.IsFree, "Pinching mature canopy did not harvest one coral");
+            PinchAt(habitat, pickup.workshop, tip);
+            Require(habitat.Count(species) == 1, "Second pinch duplicated harvest");
+            habitat.ReloadSave();
+            Require(habitat.Count(species) == 1, "Harvest did not survive reloading isolated save");
+            await Choose(lid, species, () => right.HasMountedCapsule);
+            var ball = cargo.Capsule;
+            Require(ball && ball.MountedDock == right && left.Occupant == feed && habitat.Count(species) == 1,
+                "Issuing adult displaced the fertilizer or debited stock early");
+            var hit = FindDeckHits(habitat)[0];
+            Throw(ball, hit.point + Vector3.up * .30f, Vector3.down);
+            await Wait(() => habitat.Data.plants.Count == 1, "Thrown harvested specimen did not plant");
+            Require(habitat.Count(species) == 0 && habitat.Data.plants[0].species == species, "Harvested stock not conserved after planting");
+            await Wait(() => !ball, "Spent nursery ball survived burst");
+        }
+        finally
+        {
+            pickup.hand.enabled = oldHand;
+            refill.SeatInitially();
+        }
+    }
+
+    static async Task CheckDebugGrant(ShipwreckHabitat habitat)
+    {
+        int branch = habitat.Id("BranchCoral"), disc = habitat.Id("DiscCoral"), lemon = habitat.Id("TubeSponge_Lemon");
+        habitat.Data.testKitUsed = true;
+        habitat.Data.inventory[disc] = 2;
+        var card = DiveCardMock.Instance;
+        card.SetOpen(true);
+        card.GoToPage(0);
+        await Wait(() => card.Page == 0 && !card.Flipping, "Testing page did not open");
+        var button = card.Cards.GetComponentsInChildren<RectTransform>(true).First(r => r.name == "Debug mature corals");
+        await Wait(() => button.gameObject.activeInHierarchy, "Testing button hidden on front page");
+        Func<bool> press = () => card.ClickUI(new Ray(button.position - button.forward * .2f, button.forward));
+        try
+        {
+            Require(press() && habitat.Count(branch) == 1 && habitat.Count(disc) == 2 && habitat.Count(lemon) == 1,
+                "Debug grant did not top up three species while retaining existing adults");
+            int revision = habitat.Revision;
+            Require(press() && habitat.Revision == revision, "Consecutive debug presses duplicated stock or wrote an unchanged save");
+            habitat.ReloadSave();
+            Require(habitat.Count(branch) == 1 && habitat.Count(disc) == 2 && habitat.Count(lemon) == 1, "Debug adults lost on reload");
+            Require(FindDeckHits(habitat).Any(hit => habitat.TryPlantCapsule(branch, hit.collider, hit.point, hit.normal)), "Could not consume one Debug adult");
+            Require(press() && habitat.Count(branch) == 1 && habitat.Count(disc) == 2 && habitat.Count(lemon) == 1,
+                "Spent Debug adult was not replenished");
+        }
+        finally { card.SetOpen(false); }
+        await Wait(() => !DiveCardMock.BlocksControls, "Closing debug journal did not release input");
     }
 
     static async Task CheckJournal()
@@ -207,6 +364,8 @@ public static class CheckCoralCapsule
             int adult = habitat.Id("BranchCoral");
             int young = habitat.Id("DiscCoral");
             Require(adult >= 0 && young >= 0, "Test species missing");
+            await HarvestShopSeed(habitat, cargo, lid);
+            await CheckDebugGrant(habitat);
             var legacy = new OldSave { inventory = new int[habitat.species.Length] };
             legacy.placed[0] = young;
             legacy.inventory[adult] = 2;
@@ -218,8 +377,8 @@ public static class CheckCoralCapsule
             habitat.ReloadSave();
             Require(habitat.Data.plants.Count == 1 && habitat.Data.plants[0].localPosition == migrated, "Repeated migration duplicated/moved old coral");
             var targets = FindDeckHits(habitat);
-            await Choose(lid, young, () => cargo.coralDock.Occupant is ReefCoralFragment);
-            Require(!cargo.Capsule && habitat.Count(young) == 0, "Zero-stock specimen was issued as an adult");
+            await Choose(lid, young, null);
+            Require(!cargo.Capsule && !cargo.coralDock.Occupant && habitat.Count(young) == 0, "Zero-stock specimen was dispensed");
             await Choose(lid, adult, () => cargo.Capsule);
             var ball = cargo.Capsule;
             Require(!cargo.coralDock.Occupant && ball.IsMounted && ball.Species == adult && habitat.Count(adult) == 2, "Adult was not correctly issued on the hook");
@@ -283,7 +442,7 @@ public static class CheckCoralCapsule
             Require(habitat.Retrieve(1) && habitat.Count(adult) == 1, "Could not return planted adult to collection");
             habitat.ReloadSave();
             Require(habitat.Count(adult) == 1 && habitat.Data.plants.Count == 2, "Retrieval did not persist");
-            return "PASS: migrated original position, baby/net and adult/sticker, mounted contacts, missed and occupied throws, two actual unconstrained deck throws, retrieval and repeated reloads. Deck hits " + targets[0].point + " and " + targets[1].point;
+            return "PASS: zero-stock rejection, purchased shop seed and fertilizer side by side, growing all nursery stages, mature hand pinch on the canopy, saved harvest, right adult capsule, harvest-to-deck throw, debug grants, migration, mounted contacts, missed and occupied throws, retrieval and reload. Deck hits " + targets[0].point + " and " + targets[1].point;
         }
         finally
         {

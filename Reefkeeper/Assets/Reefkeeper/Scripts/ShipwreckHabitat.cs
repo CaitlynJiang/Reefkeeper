@@ -36,7 +36,10 @@ namespace Reefkeeper
             public List<DeckPlant> plants;
             public int[] placed; // Legacy five-slot saves only.
             public bool[] unlocked;
-            public bool testKitUsed;
+            public bool testKitUsed; // Preserve the old one-time V4 grant flag in existing saves.
+            // Mature coral clipped to the scooter (-1 = none). Inventory is only spent when the
+            // capsule plants, so this is a loadout, not a reservation: it can't lose or dupe coral.
+            public int scooterCapsule = -1;
         }
 
         public State Data { get; private set; }
@@ -47,11 +50,23 @@ namespace Reefkeeper
         public readonly string[] VisitorNames = { "Reef shoal", "Striped reef fish" };
         public readonly string[] Recipes = { "2 Branch Coral + 1 Mushroom Coral", "2 Lemon Tube Sponge + 1 Mushroom Coral" };
         public event Action SaveReloading;
+        /// <summary>Raised after this save slot's data is (re)loaded, so scene objects can restore from it.</summary>
+        public event Action SaveLoaded;
+        public int ScooterCapsule => Data != null && Data.scooterCapsule >= 0 && Count(Data.scooterCapsule) > 0 ? Data.scooterCapsule : -1;
+        public void SetScooterCapsule(int id)
+        {
+            if (Data == null) return;
+            if (id < 0 || id >= species.Length) id = -1;
+            if (Data.scooterCapsule == id) return;
+            Data.scooterCapsule = id;
+            Changed();
+        }
         readonly Dictionary<DeckPlant, HabitatSpot> displays = new Dictionary<DeckPlant, HabitatSpot>();
         readonly List<GameObject> visitorGroups = new List<GameObject>();
         readonly RaycastHit[] hits = new RaycastHit[80];
         ReefWorkshop workshop;
         ReefCoralPickup pickup;
+        CoralPlanting nursery;
         float noticeUntil;
 
         public int Count(int i) => Data?.inventory != null && i >= 0 && i < Data.inventory.Length ? Data.inventory[i] : 0;
@@ -70,6 +85,7 @@ namespace Reefkeeper
             Instance = this;
             workshop = FindFirstObjectByType<ReefWorkshop>();
             pickup = workshop ? workshop.GetComponent<ReefCoralPickup>() : null;
+            nursery = FindFirstObjectByType<CoralPlanting>();
 #if UNITY_EDITOR
             if (workshop && !UnityEngine.XR.XRSettings.isDeviceActive)
             {
@@ -83,6 +99,7 @@ namespace Reefkeeper
         {
             Load();
             Rebuild();
+            SaveLoaded?.Invoke();
             yield return null;
             if (DiveCardMock.Instance) DiveCardMock.Instance.Available = true;
         }
@@ -101,6 +118,7 @@ namespace Reefkeeper
             Array.Resize(ref Data.unlocked, VisitorNames.Length);
             for (int i = 0; i < Data.inventory.Length; i++) Data.inventory[i] = Mathf.Max(0, Data.inventory[i]);
             Data.plants ??= new List<DeckPlant>();
+            if (Data.scooterCapsule < -1 || Data.scooterCapsule >= species.Length) Data.scooterCapsule = -1;
             Data.plants.RemoveAll(p => p == null || p.species < 0 || p.species >= species.Length);
             if (Data.placed == null || Data.placed.Length == 0) return;
 
@@ -148,6 +166,7 @@ namespace Reefkeeper
             Load();
             Revision++;
             Rebuild();
+            SaveLoaded?.Invoke();
         }
 
         public void ResetPrototype()
@@ -156,6 +175,7 @@ namespace Reefkeeper
             Data = new State { inventory = new int[species.Length], unlocked = new bool[VisitorNames.Length], plants = new List<DeckPlant>() };
             Changed();
             Rebuild();
+            SaveLoaded?.Invoke();
         }
 
         public void Say(string text)
@@ -174,7 +194,6 @@ namespace Reefkeeper
                 Say("Move dependent corals first");
                 return false;
             }
-            var nursery = FindFirstObjectByType<CoralPlanting>();
             if (!nursery || !nursery.Harvest(nurture)) return false;
             Data.inventory[id]++;
             Changed();
@@ -205,6 +224,7 @@ namespace Reefkeeper
                     return false;
             var plant = PlantAt(id, worldPoint, worldNormal);
             Data.inventory[id]--;
+            Data.scooterCapsule = -1;
             Data.plants.Add(plant);
             AddDisplay(plant, true);
             for (int i = 0; i < VisitorNames.Length; i++)
@@ -243,36 +263,68 @@ namespace Reefkeeper
 
         public bool GiveTestKit()
         {
-            if (Data.testKitUsed) return false;
-            int branch = Id("BranchCoral"), lemon = Id("TubeSponge_Lemon"), disc = Id("DiscCoral");
-            if (branch < 0 || lemon < 0 || disc < 0) return false;
-            Data.inventory[branch] += 2;
-            Data.inventory[lemon] += 2;
-            Data.inventory[disc]++;
-            Data.testKitUsed = true;
-            Changed();
-            return true;
+            if (Data == null) return false;
+            int[] specimens = { Id("BranchCoral"), Id("DiscCoral"), Id("TubeSponge_Lemon") };
+            if (Array.Exists(specimens, id => id < 0)) return false;
+            bool added = false;
+            foreach (int id in specimens)
+            {
+                if (Count(id) > 0) continue;
+                Data.inventory[id] = 1;
+                added = true;
+            }
+            if (added) Changed();
+            return added;
         }
 
         void Update()
         {
             if (Time.unscaledTime > noticeUntil) Notice = "";
             Prompt = "";
-            if (Data == null || !pickup || ReefToolMenu.BlocksWorldInput || ReefFeedDispenser.AnyHeld) return;
+            if (Data == null || !pickup || ReefToolMenu.BlocksWorldInput) return;
             if (pickup.CenterAimMode && Camera.main)
             {
-                if (ReefCoralCapsule.OwnsDesktopAim(Camera.main)) return;
+                if (ReefFeedDispenser.AnyHeld || ReefCoralCapsule.OwnsDesktopAim(Camera.main)) return;
                 var view = Camera.main.transform;
                 Aim(new Ray(view.position, view.forward), Keyboard.current?.gKey.wasPressedThisFrame == true,
                     Mouse.current?.leftButton.wasPressedThisFrame == true);
             }
-            else for (int hand = 0; hand < 2; hand++)
+            else
             {
-                var origin = ReefInput.RayOrigin(hand);
-                if (!origin) continue;
-                bool use = ReefInput.UseDown(hand);
-                if (Aim(new Ray(origin.position, origin.forward), use, use)) break;
+                bool bareHands = ReefInput.HandsMode;
+                if (!bareHands && ReefFeedDispenser.AnyHeld) return;
+                bool rightFirst = ReefInput.UseDown(1) && !ReefInput.UseDown(0);
+                for (int n = 0; n < 2; n++)
+                {
+                    int hand = rightFirst ? 1 - n : n;
+                    if (bareHands && ReefInput.HandBusy(hand)) continue;
+                    bool use = ReefInput.UseDown(hand);
+                    if (bareHands && use && ReefHands.Get(hand).Tracked && ReefInput.HandTrackingSpace is { } space)
+                    {
+                        var near = NearbyMatureCoral(space.TransformPoint(ReefHands.Get(hand).PinchPoint));
+                        if (near) { Harvest(near); return; }
+                    }
+                    var origin = ReefInput.RayOrigin(hand);
+                    if (origin && Aim(new Ray(origin.position, origin.forward), use, use)) return;
+                }
             }
+        }
+
+        internal CoralNurture NearbyMatureCoral(Vector3 pinchPoint)
+        {
+            if (!nursery || Data == null) return null;
+            CoralNurture nearest = null;
+            float distance = .08f;
+            foreach (var plant in nursery.Planted)
+            {
+                if (!plant || !plant.FullyGrown || plant.Paused ||
+                    !plant.TryGetComponent<CoralTouchReaction>(out var touch)) continue;
+                float d = touch.DistanceToCoral(pinchPoint);
+                if (d > distance || (d == distance && nearest && !plant.transform.IsChildOf(nearest.transform))) continue;
+                distance = d;
+                nearest = plant;
+            }
+            return nearest;
         }
 
         bool Aim(Ray ray, bool retrieve, bool harvest)
@@ -286,7 +338,11 @@ namespace Reefkeeper
                 if (hits[i].distance >= distance ||
                     c.transform.IsChildOf(workshop.desktopPlayer.transform) || c.transform.IsChildOf(workshop.xrGroup.transform) ||
                     c.GetComponentInParent<ReefBrush>() || c.GetComponentInParent<ReefCoralFragment>()) continue;
-                if (c.isTrigger && !c.GetComponentInParent<HabitatSpot>() && !c.GetComponentInParent<CoralNurture>()) continue;
+                if (c.isTrigger && !c.GetComponentInParent<HabitatSpot>() && !c.GetComponentInParent<CoralNurture>())
+                {
+                    var rack = c.GetComponentInParent<RackSocket>();
+                    if (!rack || !rack.occupant) continue;
+                }
                 best = hits[i];
                 distance = best.distance;
             }
@@ -328,7 +384,7 @@ namespace Reefkeeper
             coral.enabled = false;
             foreach (var c in coral.GetComponentsInChildren<Collider>(true)) { c.enabled = false; Destroy(c); }
             foreach (var socket in coral.GetComponentsInChildren<RackSocket>(true)) { socket.enabled = false; Destroy(socket); }
-            var bounds = LocalBounds(root, coral.Current);
+            var bounds = CoralSeating.LocalBounds(root, coral.Current);
             float scale = .65f / Mathf.Max(.001f, bounds.size.x, bounds.size.y, bounds.size.z);
             coral.transform.localScale = Vector3.one * scale;
             coral.transform.localPosition = -new Vector3(bounds.center.x, bounds.min.y, bounds.center.z) * scale;
@@ -338,26 +394,6 @@ namespace Reefkeeper
             box.center = Vector3.up * (box.size.y * .5f);
             displays.Add(plant, holder);
             if (bloom) holder.StartCoroutine(holder.Bloom());
-        }
-
-        static Bounds LocalBounds(Transform parent, Transform stage)
-        {
-            var bounds = new Bounds();
-            bool hasCorner = false;
-            if (!stage) return bounds;
-            foreach (var r in stage.GetComponentsInChildren<Renderer>())
-            {
-                var toParent = parent.worldToLocalMatrix * r.localToWorldMatrix;
-                var b = r.localBounds;
-                for (int corner = 0; corner < 8; corner++)
-                {
-                    var p = toParent.MultiplyPoint3x4(new Vector3((corner & 1) == 0 ? b.min.x : b.max.x,
-                        (corner & 2) == 0 ? b.min.y : b.max.y, (corner & 4) == 0 ? b.min.z : b.max.z));
-                    if (hasCorner) bounds.Encapsulate(p);
-                    else { bounds = new Bounds(p, Vector3.zero); hasCorner = true; }
-                }
-            }
-            return bounds;
         }
 
         void SpawnVisitor(int i)

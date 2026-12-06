@@ -66,7 +66,7 @@ namespace Reefkeeper
 
         void Update()
         {
-            if(ReefBasketCoralMenu.BlocksInput)
+            if(ReefBasketCoralMenu.BlocksInput || SwimLesson.UsingHandAuthoring)
             {
                 Velocity=Vector3.zero;Gliding=GlidingTogether=Braking=false;
                 surfaceHold.ReleaseAll();surfaceHold.RequireNewStroke();
@@ -226,7 +226,7 @@ namespace Reefkeeper
 
         public void MovePropelled(Vector3 velocity, float dt)
         {
-            if(ReefBasketCoralMenu.BlocksInput){ClearPropulsionVelocity();return;}
+            if(ReefBasketCoralMenu.BlocksInput || SwimLesson.UsingHandAuthoring){ClearPropulsionVelocity();return;}
             Braking = false;
             Velocity = velocity;
             body.center = transform.InverseTransformPoint(view.transform.position);

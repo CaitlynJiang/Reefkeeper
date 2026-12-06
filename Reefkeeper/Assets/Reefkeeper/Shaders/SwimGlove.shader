@@ -5,6 +5,7 @@ Shader "Reefkeeper/Swim Lesson/Glove"
         _BaseColor ("Glove", Color) = (1, .90, .73, .70)
         _CuffColor ("Cuff", Color) = (.98, .49, .38, .94)
         _FingerCurl ("Finger curl", Range(0, 1)) = 0
+        _CuffPlane ("Wrist height plane", Vector) = (0, 1, 0, 0)
     }
     SubShader
     {
@@ -22,6 +23,7 @@ Shader "Reefkeeper/Swim Lesson/Glove"
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor, _CuffColor;
                 float _FingerCurl;
+                float4 _CuffPlane;
             CBUFFER_END
             struct Input
             {
@@ -41,7 +43,7 @@ Shader "Reefkeeper/Swim Lesson/Glove"
                 Output o;
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                o.wristHeight = v.vertex.y;
+                o.wristHeight = dot(float4(v.vertex.xyz, 1), _CuffPlane);
                 // FUZE palms use metres, with fingers along +Y and the palm facing +Z.
                 // Bend the finger centreline in an arc, then rotate its cross-section and normal.
                 const float knuckleY = .076, centreZ = .006;

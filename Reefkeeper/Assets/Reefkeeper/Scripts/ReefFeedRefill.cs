@@ -45,10 +45,16 @@ namespace Reefkeeper
             capturedPose = true;
         }
 
+        internal bool InRefillPosition(ReefFeedDispenser item)
+        {
+            return GiftAvailable && item && item == dispenser && item.Empty && !stored &&
+                Vector3.Distance(item.transform.position, RestPosition) <= snapRadius &&
+                Vector3.Angle(item.transform.up, RestRotation * Vector3.up) <= 40;
+        }
+
         public bool TryPlace(ReefFeedDispenser item)
         {
-            if (!GiftAvailable || !item || item != dispenser || item.Held || !item.Empty || stored || ReefToolMenu.BlocksWorldInput ||
-                Vector3.Distance(item.transform.position, RestPosition) > snapRadius || Vector3.Angle(item.transform.up, RestRotation * Vector3.up) > 40) return false;
+            if (!InRefillPosition(item) || item.Held || ReefToolMenu.BlocksWorldInput) return false;
             if (!wallet || !wallet.TrySpend(price, seat.position))
             {
                 stored = item; StopAndSeat(item);

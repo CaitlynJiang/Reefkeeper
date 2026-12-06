@@ -16,16 +16,13 @@ public static class SetupScooterCargo
             Undo.RecordObject(cargo,"Set scooter cargo anchors");
             cargo.coralDock=Dock(root,"Cargo left - coral",new Vector3(-.46f,.30f,-.12f),ReefCargoDock.Kind.Coral,source);
             cargo.fertilizerDock=Dock(root,"Cargo right - fertilizer",new Vector3(.46f,.30f,-.12f),ReefCargoDock.Kind.Fertilizer,source);
-            var target=menu.transform.Find("Coral return area");
-            if(!target){target=new GameObject("Coral return area").transform;Undo.RegisterCreatedObjectUndo(target.gameObject,"Add basket return area");target.SetParent(menu.transform,false);target.localPosition=new Vector3(0,.13f,0);}
-            cargo.basketReturn=target;cargo.returnSparkle=Sparkle(target,source);
             Undo.RecordObject(menu,"Link basket cargo");menu.cargo=cargo;
             EditorUtility.SetDirty(menu);EditorUtility.SetDirty(cargo);
             PrefabUtility.RecordPrefabInstancePropertyModifications(menu);PrefabUtility.RecordPrefabInstancePropertyModifications(cargo);
             EditorSceneManager.MarkSceneDirty(root.gameObject.scene);count++;
         }
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
-        return "Authored "+count+" editable left/right cargo dock pairs and basket return areas.";
+        return "Authored "+count+" editable left/right cargo dock pairs.";
     }
     static ReefCargoDock Dock(Transform root,string name,Vector3 at,ReefCargoDock.Kind kind,ParticleSystem source)
     {

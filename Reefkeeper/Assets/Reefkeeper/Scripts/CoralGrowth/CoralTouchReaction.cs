@@ -64,7 +64,7 @@ namespace Reefkeeper.Corals
             nurture.ReactToTouch();
         }
 
-        float DistanceToCoral(Vector3 worldPoint)
+        internal float DistanceToCoral(Vector3 worldPoint)
         {
             var current = nurture.coral.Current;
             if (stage != current)

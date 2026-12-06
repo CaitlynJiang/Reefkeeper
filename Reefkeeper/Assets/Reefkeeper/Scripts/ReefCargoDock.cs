@@ -26,24 +26,32 @@ namespace Reefkeeper
         static void ResetRegistry()=>docks.Clear();
         void OnEnable(){if(!docks.Contains(this))docks.Add(this);}
         void OnDisable(){Release();docks.Remove(this);if(sparkle)sparkle.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);}
-        public bool Accepts(XRGrabInteractable item)=>kind==Kind.Coral?item is ReefCoralFragment:item is ReefFeedDispenser;
+        public Transform Hook => snapTarget ? snapTarget : transform;
+        public bool IsFree => isActiveAndEnabled && !Occupant && !HasMountedCapsule;
+        public bool Accepts(XRGrabInteractable item) => item is ReefCoralFragment || item is ReefFeedDispenser;
         public static bool TryStoreReleased(XRGrabInteractable item)
         {
             if(!item || item.isSelected || !item.isActiveAndEnabled || ReefToolMenu.BlocksWorldInput)return false;
+            var nearest = NearestFree(item);
+            return nearest && nearest.Store(item);
+        }
+
+        internal static ReefCargoDock NearestFree(XRGrabInteractable item, ReefCargoDock ignore = null)
+        {
             var point=item.attachTransform?item.attachTransform.position:item.transform.position;
             ReefCargoDock nearest=null;float best=float.PositiveInfinity;
             foreach(var dock in docks)
             {
-                if(!dock || dock.Occupant || dock.HasMountedCapsule || !dock.Accepts(item))continue;
-                if(!dock.isActiveAndEnabled)continue;
-                float distance=(point-(dock.snapTarget?dock.snapTarget.position:dock.transform.position)).sqrMagnitude;
-                if(distance<dock.snapRadius*dock.snapRadius && distance<best){nearest=dock;best=distance;}
+                if(!dock || dock == ignore || !dock.IsFree || !dock.Accepts(item))continue;
+                float radius = item is ReefFeedDispenser feed ? feed.hookSnapRadius : dock.snapRadius;
+                float distance=(point-dock.Hook.position).sqrMagnitude;
+                if(distance <= radius * radius && distance < best){nearest=dock;best=distance;}
             }
-            return nearest && nearest.Store(item);
+            return nearest;
         }
         public bool Store(XRGrabInteractable item)
         {
-            if(!isActiveAndEnabled || Occupant || HasMountedCapsule || !item || !item.isActiveAndEnabled || item.isSelected || !Accepts(item))return false;
+            if(!IsFree || !item || !item.isActiveAndEnabled || item.isSelected || !Accepts(item))return false;
             var coral=item as ReefCoralFragment;var feed=item as ReefFeedDispenser;
             if(coral && coral.CargoDock)coral.CargoDock.Release();
             if(feed){if(feed.CargoDock)feed.CargoDock.Release();if(feed.refill)feed.refill.Detach(feed);}
@@ -53,17 +61,26 @@ namespace Reefkeeper
             body.isKinematic=true;
             foreach(var c in item.colliders)if(c)c.isTrigger=false;
             contacts.Capture(item.transform);
-            item.transform.rotation=transform.rotation;
-            var bounds=new Bounds(item.transform.position,Vector3.zero);bool first=true;
-            foreach(var r in item.GetComponentsInChildren<MeshRenderer>())
-            {
-                if(!r.enabled || r.name.Contains("outline"))continue;
-                if(first){bounds=r.bounds;first=false;}else bounds.Encapsulate(r.bounds);
-            }
-            bottom=item.transform.InverseTransformPoint(new Vector3(bounds.center.x,bounds.min.y,bounds.center.z));
             hangingOffset=Vector3.zero;
-            hangingCoral=coral && snapTarget ? coral.GetComponent<Corals.CoralGrowth>() : null;
-            if(hangingCoral) FitBelowHook();
+            hangingCoral=null;
+            if (feed)
+            {
+                bottom = feed.attachTransform ? feed.transform.InverseTransformPoint(feed.attachTransform.position) : Vector3.zero;
+                hangingOffset = transform.InverseTransformPoint(Hook.position);
+            }
+            else
+            {
+                item.transform.rotation=transform.rotation;
+                var bounds=new Bounds(item.transform.position,Vector3.zero);bool first=true;
+                foreach(var r in item.GetComponentsInChildren<MeshRenderer>())
+                {
+                    if(!r.enabled || r.name.Contains("outline"))continue;
+                    if(first){bounds=r.bounds;first=false;}else bounds.Encapsulate(r.bounds);
+                }
+                bottom=item.transform.InverseTransformPoint(new Vector3(bounds.center.x,bounds.min.y,bounds.center.z));
+                hangingCoral=snapTarget ? coral.GetComponent<Corals.CoralGrowth>() : null;
+                if(hangingCoral) FitBelowHook();
+            }
             Occupant=item;if(coral)coral.CargoDock=this;if(feed)feed.CargoDock=this;
             Follow();if(sparkle)sparkle.Play(true);return true;
         }
@@ -102,18 +119,22 @@ namespace Reefkeeper
             if(first)return;
             // Suspend from the top, so larger stages grow down into the sling and clear the basket.
             bottom=new Vector3(bounds.center.x,bounds.max.y,bounds.center.z);
-            var hook=transform.InverseTransformPoint(snapTarget.position);
-            float width=bounds.extents.x*Mathf.Abs(item.lossyScale.x/transform.lossyScale.x);
-            hangingOffset=hook+new Vector3(width*.68f,-.09f,0);
+            var cargo = GetComponentInParent<ReefScooterCargo>();
+            var other = cargo ? (this == cargo.coralDock ? cargo.fertilizerDock : cargo.coralDock) : null;
+            var outward = other ? Vector3.ProjectOnPlane(Hook.position-other.Hook.position,transform.up).normalized : transform.right;
+            var localOutward = transform.InverseTransformDirection(outward);
+            var extents = Vector3.Scale(bounds.extents, item.lossyScale);
+            float width = Mathf.Abs(localOutward.x*extents.x) + Mathf.Abs(localOutward.z*extents.z);
+            hangingOffset = transform.InverseTransformPoint(Hook.position + outward*(width*.68f)) + Vector3.down*.09f;
         }
         void Follow()
         {
-            var rotation=transform.rotation;
+            var rotation=Occupant is ReefFeedDispenser ? Hook.rotation : transform.rotation;
             var position=transform.TransformPoint(hangingOffset)-rotation*Vector3.Scale(bottom,Occupant.transform.lossyScale);
             Occupant.transform.SetPositionAndRotation(position,rotation);body.position=position;body.rotation=rotation;
         }
 #if UNITY_EDITOR
-        void OnDrawGizmosSelected(){Gizmos.color=Color.cyan;Gizmos.DrawWireSphere(transform.position,snapRadius);}
+        void OnDrawGizmosSelected(){Gizmos.color=Color.cyan;Gizmos.DrawWireSphere(Hook.position,snapRadius);}
 #endif
     }
 }

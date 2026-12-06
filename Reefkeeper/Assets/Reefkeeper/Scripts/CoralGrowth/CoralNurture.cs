@@ -45,6 +45,7 @@ namespace Reefkeeper.Corals
         {
             socket = at; coral = growth; species = id;
             coral.SetStage(0, false);
+            FitInteractionTrigger();
             Progress = 0f;
             TouchPauseRemaining = 0f;
             touchAllowedAt = 0f;
@@ -110,12 +111,23 @@ namespace Reefkeeper.Corals
         {
             if (!Ready || Paused) return false;
             coral.Grow();
+            FitInteractionTrigger();
             Progress = 0f;
             // Let the fertilizing hand withdraw before a new touch can interrupt growth.
             touchAllowedAt = Time.time + 0.5f;
             ResetMossTimer();
             Grew?.Invoke(this);
             return true;
+        }
+
+        // The pickup box was sized for the seedling. Feeding and harvesting must
+        // also reach the branches of the visible stage after growth.
+        void FitInteractionTrigger()
+        {
+            if (!TryGetComponent<BoxCollider>(out var box) || !box.isTrigger || !coral.Current) return;
+            var bounds = CoralSeating.LocalBounds(transform, coral.Current);
+            box.center = bounds.center;
+            box.size = Vector3.Max(bounds.size, Vector3.one * .04f);
         }
 
         void ResetMossTimer() => mossTimer = Random.Range(mossReturnSeconds.x, mossReturnSeconds.y);
