@@ -62,11 +62,21 @@ namespace Reefkeeper
         Vector3 driveVelocity, driftVelocity;
         Quaternion leftOffset, rightOffset;
         readonly RaycastHit[] hits = new RaycastHit[24];
+        readonly ReefScooterContacts contacts = new ReefScooterContacts();
+        ReefToolDock[] toolDocks;
+        Photos.ReefScooterPhotoClip[] photoClips;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetRegistry() { instances.Clear(); Active = null; }
-        void OnEnable() { Heading = transform.forward; if (!instances.Contains(this)) instances.Add(this); }
-        void OnDisable() { StopImmediately(); instances.Remove(this); }
+        void OnEnable()
+        {
+            Heading = transform.forward;
+            contacts.Capture(transform);
+            toolDocks = GetComponentsInChildren<ReefToolDock>(true);
+            photoClips = GetComponentsInChildren<Photos.ReefScooterPhotoClip>(true);
+            if (!instances.Contains(this)) instances.Add(this);
+        }
+        void OnDisable() { StopImmediately(); contacts.Restore(); instances.Remove(this); }
         void OnApplicationFocus(bool value) { focused = value; if (!value) StopImmediately(); }
 
         // One shared swimmer may have several physical scooter variants in the scene.
@@ -188,11 +198,12 @@ namespace Reefkeeper
             if (along <= 0 || offset.magnitude > desktopGrabReach || Vector3.Cross(offset, camera.transform.forward).magnitude > .34f) return false;
             var tools = FindFirstObjectByType<ReefBrushPickup>();
             var corals = FindFirstObjectByType<ReefCoralPickup>();
-            if (tools && tools.Carrying || corals && corals.Held) return false;
+            // On G, an aimed stored tool takes priority over the scooter beneath it.
+            if (tools && (tools.Carrying || tools.AimingAtDockedTool()) || corals && corals.Held) return false;
             int count = Physics.RaycastNonAlloc(camera.transform.position, offset.normalized, hits, offset.magnitude, obstacleMask, QueryTriggerInteraction.Ignore);
             if (count == hits.Length) return false;
             for (int i=0; i<count; i++)
-                if (!hits[i].transform.IsChildOf(transform) && !hits[i].transform.IsChildOf(Driver)) return false;
+                if (!IsAttachedCollider(hits[i].collider) && !hits[i].transform.IsChildOf(Driver)) return false;
             return true;
         }
 
@@ -295,6 +306,17 @@ namespace Reefkeeper
         public static Vector3 NextVelocity(Vector3 velocity, Vector3 heading, bool powered, float dt, float speed, float acceleration, float deceleration)
             => Vector3.MoveTowards(velocity, powered ? heading.normalized * speed : Vector3.zero, (powered ? acceleration : deceleration) * dt);
 
+        bool IsAttachedCollider(Collider collider)
+        {
+            if (collider.transform.IsChildOf(transform)) return true;
+            // Docked objects deliberately keep their original parent for XRI ownership.
+            if (toolDocks != null) foreach (var dock in toolDocks)
+                if (dock && dock.Occupant && collider.transform.IsChildOf(dock.Occupant.transform)) return true;
+            if (photoClips != null) foreach (var clip in photoClips)
+                if (clip && clip.Occupant && collider.transform.IsChildOf(clip.Occupant.transform)) return true;
+            return false;
+        }
+
         void LateUpdate()
         {
             if (!DriverReady) { StopImmediately(); return; }
@@ -313,7 +335,7 @@ namespace Reefkeeper
                 else for (int i = 0; i < count; i++)
                 {
                     var c = hits[i].collider;
-                    if (c.transform.IsChildOf(transform) || c.transform.IsChildOf(Driver)) continue;
+                    if (IsAttachedCollider(c) || c.transform.IsChildOf(Driver)) continue;
                     allowed = Mathf.Min(allowed, Mathf.Max(0, hits[i].distance - .01f));
                 }
                 transform.position += travel.normalized * allowed;

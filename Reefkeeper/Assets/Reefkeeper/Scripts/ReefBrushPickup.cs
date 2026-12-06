@@ -69,7 +69,11 @@ namespace Reefkeeper
             bool heldButton = Mouse.current != null && Mouse.current.leftButton.isPressed;
             IsScrubbing = Carrying && canAct && SpotInReach && CorrectTool && heldButton;
             if (Carrying) Pose(); else posed = false;
-            if (Carrying && Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame) workshop.ReturnBrush();
+            if (Carrying && Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame)
+            {
+                if (ReefToolDock.FindAvailable(ActiveInteractable)) Release();
+                else workshop.ReturnBrush();
+            }
         }
         // A patch hit directly, or the moss on the socket of a planted coral.
         static RackDirtPatch PatchOf(Collider c)
@@ -93,6 +97,13 @@ namespace Reefkeeper
                 if (hits[i].distance < best) { best = hits[i].distance; nearest = hits[i]; }
             }
             return nearest;
+        }
+        public bool AimingAtDockedTool()
+        {
+            if (!View || !CenterMode) return false;
+            var hit = FindVisible(grabReach);
+            var tool = hit.collider ? hit.collider.GetComponentInParent<ReefBrushInteractable>() : null;
+            return tool && tool.Dock && (tool == brush || tool == scraper);
         }
         public void Grab()
         {

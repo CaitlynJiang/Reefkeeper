@@ -17,10 +17,7 @@ namespace Reefkeeper
         {
             base.Awake();
             SetTrigger(false);
-            // Solid colliders are discoverable by the existing near/far casters (which ignore triggers).
-            // Ignore only the player capsules so holding the wheel never pushes the player around.
-            foreach (var player in FindObjectsByType<CharacterController>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                foreach (var c in colliders) Physics.IgnoreCollision(player, c);
+            // The scooter owns contact filtering; solid idle shapes remain visible to XRI casters.
         }
 
         void SetTrigger(bool value) { foreach (var c in colliders) if (c) c.isTrigger = value; }

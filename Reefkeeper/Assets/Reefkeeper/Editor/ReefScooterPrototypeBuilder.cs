@@ -95,7 +95,35 @@ namespace Reefkeeper.Editor
             grip.colliders.Clear(); grip.colliders.Add(collider); return grip;
         }
 
-        static Mesh Wheel()
+        public static string UseCompactWheel()
+        {
+            if (Application.isPlaying) throw new InvalidOperationException("Stop Play mode before authoring the scooter.");
+            string path = Folder + "/ScooterPrototype.prefab";
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(Folder + "/Wheel slim.asset");
+                if (!mesh) { mesh = Wheel(.023f * .8f); AssetDatabase.CreateAsset(mesh, Folder + "/Wheel slim.asset"); }
+                root.transform.localScale = Vector3.one * .8f;
+                root.transform.Find("Wheel").GetComponent<MeshFilter>().sharedMesh = mesh;
+                root.transform.Find("Crossbar").localScale = new Vector3(.43f, .035f * .8f, .04f * .8f);
+                foreach (var grip in root.GetComponentsInChildren<ReefScooterGrip>())
+                {
+                    grip.transform.Find("Grip visual").localScale = new Vector3(.055f * .8f, .14f, .065f * .8f);
+                    // Keep the same world-space acquisition tolerance after reducing the visuals.
+                    grip.GetComponent<SphereCollider>().radius = .085f / .8f;
+                }
+                foreach (var dock in root.GetComponentsInChildren<ReefToolDock>())
+                    dock.transform.localScale = Vector3.one / .8f; // Tools retain their original size.
+                root.GetComponent<ReefScooterPrototype>().collisionRadius = .25f * .8f;
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+                AssetDatabase.SaveAssets();
+                return "Compact ring: 80% overall scale, 80% extra tube/grip thickness, unchanged mesh triangle count and world grab tolerance.";
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+
+        static Mesh Wheel(float tubeRadius = .023f)
         {
             const int around = 32, tube = 6;
             var vertices = new Vector3[around * tube]; var normals = new Vector3[vertices.Length];
@@ -107,7 +135,7 @@ namespace Reefkeeper.Editor
                 var radial = new Vector3(Mathf.Cos(theta), Mathf.Sin(theta), 0);
                 int i = a * tube + b;
                 normals[i] = radial * Mathf.Cos(phi) + Vector3.forward * Mathf.Sin(phi);
-                vertices[i] = radial * .23f + normals[i] * .023f;
+                vertices[i] = radial * .23f + normals[i] * tubeRadius;
                 int j = ((a + 1) % around) * tube + b, k = a * tube + (b + 1) % tube, l = ((a + 1) % around) * tube + (b + 1) % tube;
                 int t = i * 6; indices[t] = i; indices[t+1] = j; indices[t+2] = k; indices[t+3] = k; indices[t+4] = j; indices[t+5] = l;
             }

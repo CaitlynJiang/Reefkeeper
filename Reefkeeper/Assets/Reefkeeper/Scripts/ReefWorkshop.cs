@@ -80,6 +80,7 @@ namespace Reefkeeper
         public void ReturnTool(ReefBrush tool)
         {
             if (!tool) return;
+            tool.GetComponent<ReefBrushInteractable>()?.Undock();
             var home = tool == scraper ? scraperHome : brushHome;
             var grab = tool.GetComponent<XRGrabInteractable>();
             if (grab.isSelected) grab.interactionManager.CancelInteractableSelection((IXRSelectInteractable)grab);
