@@ -27,6 +27,7 @@ namespace Reefkeeper
             string folder = FolderFor(slot);
             if(Directory.Exists(folder)) Directory.Delete(folder, true);
             PlayerPrefs.DeleteKey(KeyFor(slot, "Reefkeeper.V4.Habitat.1"));
+            PlayerPrefs.DeleteKey(SwimTour.SaveKeyFor(slot));
             foreach(string color in new[]{"Yellow", "Orange", "Teal"})
                 PlayerPrefs.DeleteKey(KeyFor(slot, "Reefkeeper.Vinyl." + color));
             PlayerPrefs.Save();

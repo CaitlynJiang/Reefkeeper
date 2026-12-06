@@ -64,7 +64,7 @@ namespace Reefkeeper
         bool restarting;
         Image tutorialButtonImage;
         OpeningDiveSequence opening;
-        public bool TutorialEnabled => SwimLesson.Running || opening && opening.showSwimLesson;
+        public bool TutorialEnabled => SwimLesson.Running || SwimTour.Running || opening && opening.showSwimLesson;
         ReefScallopReward wallet;
         Text skeletonLabel;
         Hands.ReefHandOverlay skeleton;
@@ -236,7 +236,7 @@ namespace Reefkeeper
             restarting=true;
             try
             {
-                SetOpen(false);SwimLesson.Stop();
+                SetOpen(false);SwimLesson.Stop();SwimTour.StopTour();
                 ReefSaveSlots.Clear(ReefSaveSlots.Current);
                 UnityEngine.SceneManagement.SceneManager.LoadScene(scene.path);
             }
@@ -250,6 +250,7 @@ namespace Reefkeeper
             {
                 if (opening) opening.showSwimLesson = false;
                 SwimLesson.Stop();
+                SwimTour.StopTour();
                 return false;
             }
             bool started;
@@ -259,7 +260,8 @@ namespace Reefkeeper
                 started = true;
             }
             else started = SwimLesson.Begin(Camera.main);
-            if (started) SetOpen(false);
+            // The lesson then runs on into the reef tour, even when this save already finished it.
+            if (started) { SwimTour.QueueReplay(); SetOpen(false); }
             return started;
         }
         public bool OwnsHand(int index)

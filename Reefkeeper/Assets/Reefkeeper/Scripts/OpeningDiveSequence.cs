@@ -113,7 +113,6 @@ namespace Reefkeeper
             if(!earlyAccessOpening)CreateAudio();
             else
             {
-                showSwimLesson=false;
                 welcome=gameObject.AddComponent<ReefEAWelcome>();welcome.Initialize(this);
                 if(seatedBody)seatedBody.SetActive(false);
                 if(surfaceWater)surfaceWater.enabled=false;
@@ -253,8 +252,9 @@ namespace Reefkeeper
             else { Cursor.lockState = CursorLockMode.None; Cursor.visible = false; }
             State = Phase.Swimming;
             if(welcome)welcome.Finish();
-            // The journal debug toggle may explicitly request the lesson while still seated.
-            bool startLesson = showSwimLesson;
+            // A save that already finished the reef tour skips the lesson, unless the journal's
+            // tutorial toggle asked for it again while still seated.
+            bool startLesson = showSwimLesson && (SwimTour.ReplayQueued || !(SwimTour.Instance && SwimTour.Instance.Done));
             showSwimLesson = false;
             if (startLesson) SwimLesson.Begin(view);
             Debug.Log("[OpeningDive] Same scene and camera preserved; swimming restored.");
