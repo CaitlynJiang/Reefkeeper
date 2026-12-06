@@ -125,7 +125,8 @@ namespace Reefkeeper
             if (rightGrip) rightGrip.Release();
             heldLeft = heldRight = Powered = driving = coasting = false;
             DesktopHeld = false; desktopRoll = 0;
-            bothAge = 0; driveVelocity = driftVelocity = Vector3.zero;
+            bothAge = driftRemaining = 0; driveVelocity = driftVelocity = Vector3.zero;
+            Heading = transform.forward;
             if (Active == this) Active = null;
         }
 
@@ -221,11 +222,13 @@ namespace Reefkeeper
             heldLeft = left; heldRight = right;
             if (left || right)
             {
-                if (!driving)
+                if (!wasHeld || !driving)
                 {
-                    // Catch an already moving player gently, then approach the configured speed.
-                    driveVelocity = DriverVelocity;
-                    Heading = driveVelocity.sqrMagnitude > .01f ? driveVelocity.normalized : transform.forward;
+                    // A fresh catch starts from the wheel's heading, never an old backwards heading.
+                    // Retain only forward momentum, including when re-catching during coast-down.
+                    Heading = DesiredHeading(transform.rotation, wheelSteeringDegrees, fullWheelTurn, wheelDeadzone, maxPitch);
+                    driveVelocity = Heading * Mathf.Clamp(Vector3.Dot(DriverVelocity, Heading), 0, cruiseSpeed);
+                    bothAge = driftRemaining = 0;
                 }
                 driving = true; coasting = false; driftVelocity = Vector3.zero; Active = this;
                 FollowHands(left, l, right, r, dt);
@@ -247,6 +250,13 @@ namespace Reefkeeper
             if (DesktopMode) desktopSwimmer.MovePropelled(driveVelocity, dt);
             else swimmer.MovePropelled(driveVelocity, dt);
             driveVelocity = DriverVelocity; // retain collision response, not hidden speed into a wall
+            // Several contact normals can turn a projected slide back against propulsion.
+            // Never carry that response into another acceleration/re-grab cycle.
+            if (Vector3.Dot(driveVelocity, Heading) < 0)
+            {
+                driveVelocity = Vector3.zero;
+                ClearDriverVelocity();
+            }
             if (left || right) transform.position += Driver.position - before;
             if (!left && !right && driveVelocity.sqrMagnitude < .0001f)
             {
