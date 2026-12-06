@@ -1,0 +1,187 @@
+Lucky Dive Co. 免费资源与署名核对
+核对日期：2026-12-06
+
+范围与结论
+
+回看当前 Git 聊天 330 轮，以及相关的 Assets: sound & UI 15 轮、
+development 32 轮，共 377 轮；结合当前项目资源、来源说明、音频元数据和
+作者发布页交叉核对。没有遍历其他无关聊天，也没有导出私人聊天正文。
+长工具输出并未全部重放。本清单不是针对某个 APK 的最终依赖清单。
+
+根目录 CREDITS.txt 已整理 22 项已识别的资源／资源包：
+3 首音乐、7 项声音、6 项模型／图像资源、3 种字体、3 项水渲染代码。
+其中包括已导入但只用于原型或旧版本的资源；不能据此声称全部进入当前 APK。
+
+状态含义：
+确认：聊天选择记录与本地文件、来源说明或作者信息相符。
+高可信推定：多项特征相符，但没有原始下载文件的哈希比对。
+待核对：文件存在，但不能可靠确认外部来源／许可。
+候选：讨论或试听过，不作为当前已用资源列入 CREDITS。
+
+所有以下路径均相对于仓库根目录。
+
+一、音乐：明确需要署名
+
+1. Dream Culture — Kevin MacLeod，CC BY 4.0；确认。
+   Reefkeeper/Assets/Audio/Music/bgm_dream_culture.mp3
+   证据：早期音乐选择与导入聊天、场景音频引用、作者发布页。
+   https://www.incompetech.com/music/royalty-free/index.html?isrc=USUAN1300046
+
+2. Life Is — Scott Buckley，CC BY 4.0；确认。
+   Reefkeeper/Assets/Audio/Music/Vinyl/sb_lifeis.mp3
+   Teal 唱片。MP3 内嵌标题和作者一致，StandRack.prefab 引用存在。
+   https://www.scottbuckley.com.au/library/life-is/
+
+3. Elementary — Scott Buckley，CC BY 4.0；确认。
+   Reefkeeper/Assets/Audio/Music/Vinyl/sb_elementary.mp3
+   Yellow 唱片。MP3 内嵌标题和作者一致，StandRack.prefab 引用存在。
+   https://www.scottbuckley.com.au/library/elementary/
+
+三首可复用的英文署名及许可链接已写入 CREDITS.txt。
+Scott Buckley 的发布页还要求：在 YouTube 使用其音乐时，署名放在视频说明中。
+当前只整理了文件，没有添加游戏内 Credits UI，也没有验证发布包是否展示这些署名。
+
+二、音效与环境音：发布页／随附说明标注 CC0
+
+4. Underwater [Loop] AMB.wav — DCSFX；高可信推定。
+   Reefkeeper/Assets/Audio/Ambience/amb_underwater_loop.wav
+   https://freesound.org/people/DCSFX/sounds/366159/
+   聊天先推荐此音源，随后用户上传并接入环境音。
+   本地 240 秒、48 kHz、24 bit、立体声、约 65.9 MiB，均与发布页相符。
+   BWF 时间为 2016-10-29，与发布时期吻合；没有作者标签／原文件哈希。
+   已按此高可信来源列入 Credits，若原始下载记录不同需修正。
+
+5. R18-36-Scrub with Stiff Brush.wav — Craig Smith；确认。
+   Reefkeeper/Assets/Audio/SFX/brush_scrub.wav
+   https://freesound.org/people/craigsmith/sounds/481864/
+   本地 BWF/iXML 明确写有 Craig Smith、USC Optical Sound Effects Library
+   Preservation、Red Tape 18；描述与发布页一致。
+   50.839 秒、48 kHz、24 bit、单声道也相符。
+   已更新原 SFX README 中“来源未提供”的旧说明。
+
+6. Stone Scrape — Allan Legemaate (alegemaate)；确认。
+   Reefkeeper/Assets/Audio/SFX/stone_scrape.mp3
+   https://freesound.org/people/alegemaate/sounds/667284/
+
+7. cat purring and meow — skymary；确认。
+   Reefkeeper/Assets/Audio/SFX/lucky_cat_purr_meow.mp3
+   https://freesound.org/people/skymary/sounds/412016/
+
+8. Cat Meow — qubodup，原录音 Jofae；确认。
+   Reefkeeper/Assets/Audio/SFX/lucky_cat_meow.mp3
+   https://freesound.org/people/qubodup/sounds/813119/
+   6–8 的本地来源记录：Reefkeeper/Assets/Audio/SFX/README.md。
+
+9. bubbles 'pop' — farfadet46；确认。
+   Reefkeeper/Assets/Reefkeeper/Resources/ScallopReward/Collect.wav
+   https://opengameart.org/content/bubbles-pop
+   本地 Source.txt 记录转换为 44.1 kHz 单声道 16-bit WAV、峰值调整。
+   ReefScallopReward 通过 Resources.Load 加载，GUID 静态引用为零不代表未使用。
+
+10. Cute Computer Squeak — qubodup；确认，珊瑚触碰原型。
+    Reefkeeper/Assets/Reefkeeper/Resources/CoralAudio/TouchSqueak.mp3
+    https://freesound.org/people/qubodup/sounds/857748/
+    同目录 License.txt 有来源；CoralNurture 通过 Resources.Load 加载。
+    当前这组本地文件尚未跟踪，不据此认定已发布。
+
+三、模型／材质／图形
+
+11. Animated Fish Pack — Quaternius，CC0；确认。
+    Reefkeeper/Assets/ThirdParty/QuaterniusAnimatedFish/License.txt
+    https://quaternius.com/packs/animatedfish.html
+    鱼类模型／动画及其衍生照片图形。
+
+12. Moss Wood — Rob Tuytel / Poly Haven，CC0；确认。
+    Reefkeeper/Assets/ThirdParty/PolyHavenMossWood/README.md
+    https://polyhaven.com/a/moss_wood
+    藻类底部表面的纹理；不是作者提供的海藻模型。
+
+13. Skyboxes 1.0 — Kenney，CC0；确认。
+    Reefkeeper/Assets/ThirdParty/KenneySkyboxes/License.txt
+    https://kenney.nl/assets/skyboxes
+    Morning 及保留的 Day 资源。
+
+14. Input Prompts 1.5A — Kenney，CC0；确认。
+    Reefkeeper/Assets/UI/InputPrompts/KENNEY-LICENSE.txt
+    https://kenney.nl/assets/input-prompts
+
+15. Emotes — Kenney Vleugels，CC0；确认。
+    Reefkeeper/Assets/Reefkeeper/Resources/CoralEmotes/License.txt
+    https://kenney.nl/assets/emotes-pack
+
+16. 3D Hands Pack — Kat Deak / FUZE Technologies Ltd；确认，游泳教学手模型。
+    ArtSource/FUZEHands/
+    Reefkeeper/Assets/Reefkeeper/Resources/SwimLesson/FuzeLeftFist.obj
+    同目录另外三份 Fuze 手姿势模型。
+    https://teamfuze.itch.io/hands-3d-pack
+    使用作者自定义许可，不是 CC0。允许项目中使用与修改，署名可选。
+    作者限制项目范围之外的素材再分发；若公开提供原始素材下载，需另核对授权。
+    本轮没有改动这些源模型，也没有评估远端仓库可见性。
+
+四、字体与免费渲染代码
+
+17. Nunito — The Nunito Project Authors，SIL OFL 1.1。
+    Reefkeeper/Assets/UI/Fonts/Nunito/OFL.txt
+    https://github.com/google/fonts/tree/main/ofl/nunito
+    Bold / SemiBold 从可变字体生成，场景引用存在。
+
+18. Lilita One — Juan Montoreano，SIL OFL 1.1。
+    Reefkeeper/Assets/Reefkeeper/Resources/ScallopReward/LilitaOne-OFL.txt
+    https://github.com/google/fonts/tree/main/ofl/lilitaone
+    扇贝数字，代码按路径加载。
+
+19. Liberation Sans — Google / Red Hat，SIL OFL 1.1。
+    Reefkeeper/Assets/TextMesh Pro/Fonts/LiberationSans - OFL.txt
+    TMP 字体资源保留；没有声称所有当前文字都使用它。
+
+20. Uber Stylized Water — MatrixRex，MIT。
+    Reefkeeper/Assets/ThirdParty/UberStylizedWater/LICENSE.txt
+    https://github.com/MatrixRex/Uber-Stylized-Water
+
+21. URP ShaderGraph Custom Lighting — Cyanilux，MIT。
+    Reefkeeper/Assets/ThirdParty/UberStylizedWater/Third Party/URP_ShaderGraphCustomLighting-main/LICENSE
+    https://github.com/Cyanilux/URP_ShaderGraphCustomLighting
+
+22. URP-WaterShaders — aniruddhahar，MIT。
+    Reefkeeper/Assets/ThirdParty/URP-WaterShaders/LICENSE.txt
+    https://github.com/aniruddhahar/URP-WaterShaders
+    旧水体资源仍保留；本轮不删除、也不认定全部在最终场景运行。
+
+以上三个 MIT 与三个 OFL 的完整本地许可已汇集到
+docs/third-party-license-notices.txt。不是只写作者名字替代随附许可。
+
+五、待补齐的来源
+
+A. Reefkeeper/Assets/Audio/SFX/coral_bite_crunch_placeholder.wav
+   被 CoralBiteFx.prefab 引用。文件名和构建脚本仅说明是占位声，没找到作者／许可。
+   不能因为叫 placeholder 就假定是自制或免费。请制作／导入者补原链接或生成记录。
+
+B. 用户／队友导入的美术素材
+   ArtSource/MusicCorner/（含 MC_5_StandRack）、SeaTurtle、Currency/Scallop，
+   以及 Lucky、珊瑚、照片墙等原始模型，没有足够证据在此判定外部作者。
+   自制可列团队美术；来自素材站则需补每个资源包的作者、下载页和许可。
+   已知扇贝来自用户提供的 scallop.blend，但“用户提供”不等于已证明原创。
+
+C. TMP 附带 EmojiOne 样例与引擎示例／依赖
+   项目保留 EmojiOne Attribution.txt 等说明，不等于游戏实际显示了这些图像。
+   本轮未做完整 SDK、Package 与每份样例的最终构建依赖／许可证审计。
+
+六、正在选／没有作为已用资源计入
+
+- Kenney Impact Sounds：本轮选作碰撞反馈候选，用户正在裁剪；尚未接入。
+  https://kenney.nl/assets/impact-sounds
+  导入后补具体文件名、裁剪情况和随包许可，再加入正式 Credits。
+- Deep Sea Impact：本轮被放弃的试听候选。
+- Gem collect / Plingy Coin：旧的扇贝奖励试听候选；当前 Collect.wav 已换为 bubbles 'pop'。
+- Mermaid、Seal、Plesiomonster 等外部候选：没有确认导入证据。
+- Trails VFX URP、Magic Effects FREE、Kenney Particle Pack：讨论过，没确认导入。
+- nolanfa Diver：视觉参考；OpeningDiver/README.txt 说明模型为项目自建，并非复制该资源。
+- ArtSource/TutorialMermaid/README.txt 记录的自建模型，不冒认外部建模作者。
+- 其他字体、UI 包、海藻包：推荐列表不等于实际使用。
+  docs/FREE_UNDERWATER_ASSETS.zh-CN.md 等资料中的候选没有全数纳入。
+
+后续维护
+
+新资源入库时，旁边留 Source.txt：名称、作者、原始页面、许可、改动情况。
+发布前将已确认的署名与完整许可随实际发布内容提供；待核对项需补齐。
+本次没有改游戏 UI、打包、提交或推送。

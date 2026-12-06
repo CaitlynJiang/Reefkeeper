@@ -1,0 +1,118 @@
+Lucky Dive Co. — Third-party resource credits
+Updated: 2026-12-06
+
+Thank you to the creators whose work supports this project.
+This inventory covers identified resources retained in the project, including
+prototype resources. Outstanding provenance checks are tracked separately in
+docs/resource-credit-audit.txt. It is not a final-build dependency manifest.
+
+MUSIC
+
+"Dream Culture" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+https://creativecommons.org/licenses/by/4.0/
+Source: https://www.incompetech.com/music/royalty-free/index.html?isrc=USUAN1300046
+
+'Life Is' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+Source: https://www.scottbuckley.com.au/library/life-is/
+License: https://creativecommons.org/licenses/by/4.0/
+
+'Elementary' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+Source: https://www.scottbuckley.com.au/library/elementary/
+License: https://creativecommons.org/licenses/by/4.0/
+
+Music playback uses game-controlled volume and fades.
+
+SOUND EFFECTS AND AMBIENCE
+
+The following sounds are provided under CC0 1.0:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+- Underwater [Loop] AMB.wav — DCSFX
+  https://freesound.org/people/DCSFX/sounds/366159/
+
+- R18-36-Scrub with Stiff Brush.wav — Craig Smith (craigsmith)
+  USC Optical Sound Effects Library Preservation
+  https://freesound.org/people/craigsmith/sounds/481864/
+
+- Stone Scrape — Allan Legemaate (alegemaate)
+  https://freesound.org/people/alegemaate/sounds/667284/
+  Uses the public HQ preview with an in-game underwater low-pass filter.
+
+- cat purring and meow — skymary
+  https://freesound.org/people/skymary/sounds/412016/
+  Uses the public HQ preview.
+
+- Cat Meow — qubodup; based on a recording by Jofae
+  https://freesound.org/people/qubodup/sounds/813119/
+  Uses the public HQ preview.
+
+- bubbles 'pop' — farfadet46
+  https://opengameart.org/content/bubbles-pop
+  Converted to mono 44.1 kHz / 16-bit WAV and peak-adjusted.
+
+- Cute Computer Squeak — qubodup
+  https://freesound.org/people/qubodup/sounds/857748/
+  Uses the public HQ preview for the coral touch prototype.
+
+MODELS, TEXTURES AND GRAPHICS
+
+- Animated Fish Pack — Quaternius
+  https://quaternius.com/packs/animatedfish.html
+  CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+  Adapted for game prefabs and photo graphics.
+
+- Moss Wood — Rob Tuytel / Poly Haven
+  https://polyhaven.com/a/moss_wood
+  CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+  Surface textures adapted for the project's algae coating.
+
+- Skyboxes 1.0 — Kenney
+  https://kenney.nl/assets/skyboxes
+  CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+- Input Prompts 1.5A — Kenney
+  https://kenney.nl/assets/input-prompts
+  CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+- Emotes — Kenney Vleugels (Kenney.nl)
+  https://kenney.nl/assets/emotes-pack
+  CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+- 3D Hands Pack — Kat Deak for FUZE Technologies Ltd
+  3D Hand models created by FUZE Technologies Ltd
+  https://teamfuze.itch.io/hands-3d-pack
+  Used under the creator's custom license on that page, not CC0.
+  Hand poses adapted for the swimming lesson prototype.
+
+FONTS
+
+- Nunito — Copyright 2014 The Nunito Project Authors
+  https://github.com/google/fonts/tree/main/ofl/nunito
+  SIL Open Font License 1.1. Static weights generated from the variable font.
+
+- Lilita One — Copyright (c) 2011 Juan Montoreano
+  https://github.com/google/fonts/tree/main/ofl/lilitaone
+  SIL Open Font License 1.1.
+
+- Liberation Sans — Copyright 2010 Google Corporation;
+  Copyright 2012 Red Hat, Inc.
+  Retained with the TextMesh Pro font resources.
+  SIL Open Font License 1.1.
+
+OPEN-SOURCE WATER RENDERING
+
+- Uber Stylized Water — Copyright (c) 2025 MatrixRex
+  https://github.com/MatrixRex/Uber-Stylized-Water
+  MIT License. Adapted for this project's rendering setup.
+
+- URP ShaderGraph Custom Lighting — Copyright (c) 2020 Cyanilux
+  https://github.com/Cyanilux/URP_ShaderGraphCustomLighting
+  MIT License. Included with Uber Stylized Water.
+
+- URP-WaterShaders — Copyright (c) 2020 aniruddhahar
+  https://github.com/aniruddhahar/URP-WaterShaders
+  MIT License. Retained in the project, including earlier water setup resources.
+
+The complete retained MIT and font license notices are collected in
+docs/third-party-license-notices.txt and remain beside their source assets.
