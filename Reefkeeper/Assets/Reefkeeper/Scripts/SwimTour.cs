@@ -90,6 +90,28 @@ namespace Reefkeeper
             if (Instance) Instance.End(false);
         }
 
+        /// <summary>
+        /// Debug: forgets that this save finished the tour, brings every shell back and starts again from
+        /// the first stop: right away while swimming, otherwise after the swim lesson as on a fresh save.
+        /// Returns true when it started right away.
+        /// </summary>
+        public static bool ResetChallenge()
+        {
+            replayQueued = false;
+            PlayerPrefs.DeleteKey(ReefSaveSlots.Key(SaveKey));
+            PlayerPrefs.Save();
+            var tour = Instance;
+            if (!tour) return false;
+            tour.End(false);
+            tour.running = false; tour.finishing = false;
+            tour.DestroyUI();
+            foreach (var p in tour.points) p.ResetDormant();
+            bool swimming = !tour.opening || tour.opening.State == OpeningDiveSequence.Phase.Swimming;
+            if (!swimming || SwimLesson.Running) return false;
+            tour.Begin();
+            return true;
+        }
+
         void Awake()
         {
             Instance = this;
@@ -134,8 +156,10 @@ namespace Reefkeeper
         void End(bool completed)
         {
             if (!running) return;
-            running = false; finishing = false;
+            // Read before clearing running (Target is null once stopped). Collected shells stay gone;
+            // only the lit, unreached one goes back to resting.
             var target = Target;
+            running = false; finishing = false;
             if (target && !target.Collected) target.ResetDormant();
             index = -1;
             if (completed)

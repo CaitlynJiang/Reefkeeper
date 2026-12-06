@@ -58,7 +58,7 @@ namespace Reefkeeper
         public bool EditorHandPreview { get; set; }
         public bool FollowsHand => handLayout;
         RectTransform printRect, controlsButton, closeButton;
-        RectTransform skeletonButton, scallopButton, tutorialButton, restartButton, timeButton;
+        RectTransform skeletonButton, scallopButton, tutorialButton, restartButton, timeButton, tourResetButton;
         Text timeLabel;
         UnderWater.ReefClock clock;
         bool restarting;
@@ -213,6 +213,7 @@ namespace Reefkeeper
             if(Hit(restartButton,ray)){RestartCurrentSave();return true;}
             if(clock&&Hit(timeButton,ray)){clock.CycleDebug();timeLabel.text=TimeText();return true;}
             if (Hit(tutorialButton, ray)) { ToggleTutorial(); return true; }
+            if (Hit(tourResetButton, ray)) { if (SwimTour.ResetChallenge()) SetOpen(false); return true; }
             if (Hit(scallopButton, ray))
             {
                 wallet.Award(50, scallopButton.position);
@@ -417,6 +418,9 @@ namespace Reefkeeper
             tutorialButtonImage=Panel(canvas.transform,"Tutorial debug toggle",new Vector2(3,137),new Vector2(188,46),new Color(.98f,.83f,.43f));
             tutorialButton=tutorialButtonImage.rectTransform;
             Print(tutorialButton,"Tutorial",Vector2.zero,new Vector2(185,43),20,ink);
+            // Debug: replay the reef tour from the first stop, all shells back (right of Tutorial).
+            tourResetButton=Panel(canvas.transform,"Debug reset reef tour",new Vector2(190,137),new Vector2(166,46),new Color(.98f,.76f,.60f)).rectTransform;
+            Print(tourResetButton,"Reset tour",Vector2.zero,new Vector2(162,44),20,ink);
             controlsButton=Panel(canvas.transform,"Controls",new Vector2(177,185),new Vector2(140,42),new Color(.98f,.83f,.43f)).rectTransform;
             Print(controlsButton,"Controls",Vector2.zero,new Vector2(138,40),20,ink);
             skeletonButton=Panel(canvas.transform,"Hand skeleton",new Vector2(19,185),new Vector2(160,42),new Color(.70f,.91f,.84f)).rectTransform;
