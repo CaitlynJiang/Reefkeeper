@@ -174,6 +174,7 @@ namespace Reefkeeper
             UpdatePose();
             UpdateFlip();
             if(tutorialButtonImage)tutorialButtonImage.color=TutorialEnabled?new Color(.70f,.91f,.84f):new Color(.98f,.83f,.43f);
+            if(timeLabel){string label=TimeText();if(timeLabel.text!=label)timeLabel.text=label;}
             if(hintText&&Page==0){string hint=Hint();if(hintText.text!=hint)hintText.text=hint;}
             if(objectiveText)
             {
@@ -423,7 +424,7 @@ namespace Reefkeeper
             Print(closeButton,"X",Vector2.zero,new Vector2(52,40),22,ink);
             restartButton=Panel(canvas.transform,"Debug restart current save",new Vector2(-170,-184),new Vector2(244,46),new Color(.98f,.76f,.60f)).rectTransform;
             Print(restartButton,"Reset save",Vector2.zero,new Vector2(240,44),20,ink);
-            // Debug: force day / dusk / night instead of following the real clock (between Reset save and scallops).
+            // Debug: force day / dusk / night instead of running the day cycle (between Reset save and scallops).
             clock=FindFirstObjectByType<UnderWater.ReefClock>(FindObjectsInactive.Include);
             if(clock)
             {
