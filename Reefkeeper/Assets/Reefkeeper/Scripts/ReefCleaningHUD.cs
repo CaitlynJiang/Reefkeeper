@@ -59,6 +59,7 @@ namespace Reefkeeper
         {
             get
             {
+                if (SwimTour.Running && SwimTour.Instance.Objective.Length > 0) return SwimTour.Instance.Objective;
                 if (shop && shop.AwaitingJournal) return "Open your dive journal";
                 if (planting) return planting.Objective;
                 return pickup && pickup.workshop.Progress >= .995f ? "Nursery restored" : "Clean the nursery frame";
@@ -204,7 +205,8 @@ namespace Reefkeeper
                 : pickup.SpotInReach);
             if (!planting && complete && completionAge >= CompletionHold + CompletionFade && !collapsedOnComplete)
             { ObjectivesExpanded = false; collapsedOnComplete = true; }
-            objectiveBody.text = shop && shop.AwaitingJournal ? (hands ? "Open your dive journal (palm menu)" : $"Open your dive journal ({Corals.CoralShop.JournalKey})") : planting ? planting.Objective : complete ? "Nursery restored" : "Clean the nursery frame";
+            objectiveBody.text = SwimTour.Running && SwimTour.Instance.Objective.Length > 0 ? SwimTour.Instance.Objective
+                : shop && shop.AwaitingJournal ? (hands ? "Open your dive journal (palm menu)" : $"Open your dive journal ({Corals.CoralShop.JournalKey})") : planting ? planting.Objective : complete ? "Nursery restored" : "Clean the nursery frame";
             objectiveBody.gameObject.SetActive(ObjectivesExpanded);
             objectives.sizeDelta = new Vector2(308, ObjectivesExpanded ? 86 : 48);
             objectives.anchoredPosition = new Vector2(178, ObjectivesExpanded ? -64 : -45);

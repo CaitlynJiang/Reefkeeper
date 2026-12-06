@@ -32,12 +32,43 @@ namespace Reefkeeper.Mucus
         readonly List<ReefFishSchool> schools = new List<ReefFishSchool>();
         readonly List<(ReefFishSchool school, int index, float distance)> near = new List<(ReefFishSchool, int, float)>();
         MucusHalos halos;
-        float nextScan;
+        float nextScan, nextAdopt;
+        CoralPlanting planting;
         MucusBall carried;   // desktop only
         ReefPickupInteractor desktopHand;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Instance = null;
+
+        /// <summary>
+        /// Scene merges have dropped the scene's copy before, and then no coral ever bore mucus. Any scene with a
+        /// coral nursery gets one (and the manta its night behaviour) even if its own is missing.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Install()
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+            Ensure();
+        }
+
+        static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode) => Ensure();
+
+        static void Ensure()
+        {
+            if (!FindAnyObjectByType<CoralPlanting>(FindObjectsInactive.Include)) return;
+            if (!FindAnyObjectByType<MucusAttraction>(FindObjectsInactive.Include))
+            {
+                new GameObject("Mucus attraction 黏液吸引 (added at runtime)").AddComponent<MucusAttraction>();
+                Debug.LogWarning("[Mucus] The scene had no MucusAttraction; added one at runtime.");
+            }
+            foreach (var school in FindObjectsByType<ReefFishSchool>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (school.fish != null && school.fish.Length > 0 && school.fish[0] && school.fish[0].name.StartsWith("Manta") && !school.GetComponent<MantaVisitor>())
+                {
+                    school.gameObject.AddComponent<MantaVisitor>();
+                    Debug.LogWarning("[Mucus] The manta had no MantaVisitor; added one at runtime.");
+                }
+        }
 
         void OnEnable() { Instance = this; CoralPlanting.CoralPlanted += OnPlanted; }
         void OnDisable() { CoralPlanting.CoralPlanted -= OnPlanted; if (Instance == this) Instance = null; }
@@ -53,6 +84,13 @@ namespace Reefkeeper.Mucus
         void Update()
         {
             DesktopHand();
+            // Corals that reached the racks some other way (a restored save, a new planting path) bear mucus too.
+            if (Time.time > nextAdopt)
+            {
+                nextAdopt = Time.time + 2f;
+                if (!planting) planting = FindAnyObjectByType<CoralPlanting>();
+                if (planting) foreach (var coral in planting.Planted) if (coral) OnPlanted(coral);
+            }
             if (MucusBall.All.Count == 0) return;
             if (Time.time > nextScan)
             {
