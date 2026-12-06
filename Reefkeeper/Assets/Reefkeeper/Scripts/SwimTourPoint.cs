@@ -48,7 +48,7 @@ namespace Reefkeeper
         const int Motes = 12, BurstMotes = 16, BeaconHalos = 9;
         const float FadeIn = .7f, BurstSeconds = 1.3f;
 
-        const float HopSeconds = .9f;
+        const float HopSeconds = .9f, VanishSeconds = .3f;
 
         State state;
         float glow, burstAge = -1, hopAge = -1, sway;
@@ -104,31 +104,39 @@ namespace Reefkeeper
         {
             state = State.Dormant; glow = 0; burstAge = hopAge = -1; sway = 0;
             PoseModel(0, -1);
+            if (model) model.gameObject.SetActive(true);
         }
 
         /// <summary>Becomes the tour's current target: starts glowing.</summary>
         public void Light() { if (state != State.Collected) state = State.Lit; }
 
-        /// <summary>Reached: the glow bursts and fades, the shell hops and spins.</summary>
+        /// <summary>Reached: the glow bursts and fades, the shell hops, spins, then shrinks away.</summary>
         public void Collect()
         {
             if (state == State.Collected) return;
             state = State.Collected; burstAge = 0; hopAge = 0;
         }
 
-        /// <summary>Tour finished earlier in this save: resting shell, no glow.</summary>
+        /// <summary>Tour finished earlier in this save: shell gone, no glow.</summary>
         public void ShowCollected()
         {
             state = State.Collected; glow = 0; burstAge = hopAge = -1; sway = 0;
             PoseModel(0, -1);
+            if (model) model.gameObject.SetActive(false);
         }
 
         void AnimateModel(float dt)
         {
             if (!model) return;
-            // A slow sway while lit (eased in and out), and a springy hop with one full turn when reached.
+            if (!model.gameObject.activeSelf) return;
+            // A slow sway while lit (eased in and out); when reached, a springy hop with one full turn,
+            // then the shell shrinks away and is hidden.
             sway = Mathf.MoveTowards(sway, state == State.Lit ? 1 : 0, dt / FadeIn);
-            if (hopAge >= 0) { hopAge += dt; if (hopAge > HopSeconds) hopAge = -1; }
+            if (hopAge >= 0)
+            {
+                hopAge += dt;
+                if (hopAge > HopSeconds + VanishSeconds) { hopAge = -1; model.gameObject.SetActive(false); return; }
+            }
             PoseModel(sway, hopAge);
         }
 
@@ -138,18 +146,21 @@ namespace Reefkeeper
             float t = Time.time;
             float lift = swayWeight * .03f * Mathf.Sin(t * 1.3f);
             float yaw = swayWeight * 6f * Mathf.Sin(t * .9f);
-            float squash = 1, spin = 0;
+            float squash = 1, spin = 0, size = 1;
             if (hop >= 0)
             {
                 float u = hop / HopSeconds;
                 lift += .3f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(u / .7f));
                 spin = 360f * Mathf.SmoothStep(0, 1, Mathf.Clamp01(u / .8f));
                 squash = 1 + .22f * Mathf.Exp(-5f * u) * Mathf.Sin(u * 22f);
+                // After landing: a small swell, then shrink to nothing.
+                float v = Mathf.Clamp01((hop - HopSeconds) / VanishSeconds);
+                size = v <= 0 ? 1 : (1 + .25f * Mathf.Sin(Mathf.PI * Mathf.Min(v / .35f, 1))) * (1 - Mathf.SmoothStep(0, 1, v));
             }
             model.localPosition = modelPosition + Vector3.up * lift;
             model.localRotation = Quaternion.Euler(0, yaw + spin, 0) * modelRotation;
             float side = 1 / Mathf.Sqrt(squash);
-            model.localScale = Vector3.Scale(modelScale, new Vector3(side, squash, side));
+            model.localScale = Vector3.Scale(modelScale, new Vector3(side, squash, side)) * size;
         }
 
         internal override bool TryGetLight(float time, out Vector3 position, out float reach, out Color color)
