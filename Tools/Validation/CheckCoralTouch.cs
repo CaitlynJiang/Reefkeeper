@@ -45,6 +45,8 @@ public static class CheckCoralTouch
             rearm();sample(center,true,true,.016f);
             Need(care.TouchPaused&&Mathf.Abs(care.TouchPauseRemaining-3)<.001f,"Touch did not start three-second rest");
             Need(Get<Vector3>(coral,"velocity").y<0,"Touch did not use the existing recoil spring");
+            var squeak=Get<AudioSource>(care,"touchAudio");
+            Need(squeak&&squeak.clip==Resources.Load<AudioClip>("CoralAudio/TouchSqueak"),"Touch squeak was not wired");
             var emote=coral.GetComponent<CoralCareEmote>();Need(emote,"No existing emote renderer reused");
             var show=typeof(CoralCareEmote).GetMethod("LateUpdate",F);show.Invoke(emote,null);
             Need(Get<SpriteRenderer>(emote,"bubble").sprite==Resources.Load<Sprite>("CoralEmotes/Crying"),"Touch did not show existing crying sprite");
@@ -77,11 +79,16 @@ public static class CheckCoralTouch
             socket.moss=moss;moss.ResetDirt();care.ReactToTouch();progress=care.Progress;advance(4);
             Need(!care.TouchPaused&&care.Paused&&care.Progress==progress,"Touch recovery cleared the independent algae block");
             moss.ApplyStroke(100,CleaningToolKind.Brush);advance(.3f);Need(care.Progress>progress,"Cleared algae failed to resume growth");
-            // A coral waiting for fertilizer only recoils: the hand reaching in to fertilize must not block it.
-            Set(care,"<Progress>k__BackingField",1f);care.ReactToTouch();int stage=care.Stage;
-            Need(!care.TouchPaused&&care.Ready&&care.Fertilize()&&care.Stage==stage+1,"Touching a coral that waits for fertilizer blocked fertilizing");
+            Set(care,"<Progress>k__BackingField",1f);squeak.Stop();care.ReactToTouch();int stage=care.Stage;
+            Need(care.Ready&&!care.TouchPaused&&!squeak.isPlaying,"Ready coral reacted to touch");
+            rearm();sample(center,true,true,.02f);
+            Need(care.Ready&&!care.TouchPaused&&!squeak.isPlaying,"Ready coral reacted through hand contact");
+            Need(care.Fertilize()&&care.Stage==stage+1,"Touch prevented fertilizing");
+            care.ReactToTouch();Need(!care.TouchPaused&&!squeak.isPlaying,"Fertilizing hand immediately triggered distress");
+            Set(care,"touchAllowedAt",0f);
             coral.SetStage(CoralRules.StageCount-1,false);Set(care,"<Progress>k__BackingField",1f);care.ReactToTouch();
-            Need(care.FullyGrown&&care.TouchPaused,"Mature coral lost harvest state during its visual reaction");advance(3);
+            Need(care.FullyGrown&&!care.TouchPaused&&!squeak.isPlaying,"Mature coral reacted to touch");
+            Set(care,"<Progress>k__BackingField",0f);
 
             // Run the real Update path with tracked-joint samples, including menu ownership.
             value.SetValue(mode,XRInputModalityManager.InputMode.TrackedHand);
