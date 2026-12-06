@@ -1,0 +1,61 @@
+EA welcome prototype — Dec-6-EA
+
+OpeningDiveSequence.earlyAccessOpening selects the minimal edition. The old
+surface opening remains available when this explicit scene flag is off.
+EA_WelcomeSky.mat reuses the Surface Sky shader with a quiet blue-green palette.
+ReefEAWelcome places a stationary world-space panel 1.25m in front of the initial
+view. Head tracking remains live. Gaze (head ray fallback) highlights the button;
+a fresh pinch confirms after a release guard. Desktop uses the same button with
+a mouse click. The sky is not rotated with the user's head.
+
+Approved copy:
+Best played with bare hands.
+Progress is saved automatically.
+Pinch to begin
+
+Lucky Dive Co. uses the supplied Pacifico font, assigned through the opening's
+earlyAccessTitleFont field. Cream lettering has subtle translucent edge light
+and a slow 3px float; body/button text stays Nunito for legibility. No fullscreen
+bloom is needed. The font source and OFL license remain in Assets/Reefkeeper/Fonts.
+
+The user-supplied transparent white Lucky stamp sits at a -12 degree angle beside
+the button. The mint capsule is a native UI mesh without a border; the scallop
+uses Resources/EAWelcome/MintScallop.png, a mint recolor of the existing shop
+scallop, enlarged to 140x140 and overlapping the button's left end. Eye/head gaze changes the button to light
+mint; hit bounds follow the capsule.
+
+MintScallop provenance: built-in image_gen edit, source Shop/scallop_coin.png.
+Prompt: Preserve exact front-facing orientation, scalloped silhouette, bottom
+hinge, flat illustrated large rib shapes, fine dark warm outline, cream-white
+outer shell and existing simple shading. Only recolor pink/coral/salmon portions
+to gentle pastel mint greens, slightly deeper mint shadows and pale mint ribs.
+Single centered scallop, transparent background; no text, border, glow or added
+detail. Faithful recolor, not redesign. Original shop asset remains unchanged.
+
+Current variant: MintScallopSide.png, built-in image_gen edit of MintScallop.png.
+Prompt: three-quarter side view rotated about 40 degrees vertically, front face
+still visible, thin cream thickness on right edge; preserve mint ribs, ivory
+shell, flat illustration, brown contour and hinge. Upright centered transparent
+square, no text or external shadow. UI size 98x98 (70% of 140), Z rotation 15
+degrees, position (-166,4) overlapping the capsule. This is an illustrated
+side-view variant, not a screenshot of a 3D model.
+
+The debug journal footer has a current-slot restart button. It clears the known
+photo folder, habitat/inventory and vinyl purchase keys, then reloads the scene
+to reset live objects too. Other slots and settings are retained. A one-shot
+guard prevents repeat clicks. CheckDebugRestart.cs tests the real button route
+with an isolated slot and restores that slot's previous data in finally.
+EA bypasses the three-slot UI and selects the existing slot 1 automatically.
+No old save data is deleted or migrated. Photo-wall deposits already write PNGs;
+ShipwreckHabitat.Harvest already saves collected mature-coral inventory. The
+unfinished harvest UX and broader persistence remain separate follow-up work.
+
+Scene renderers, gameplay canvases and instanced groundcover are hidden during
+welcome and restored under the entry fade. Old seated body, water-entry splash,
+bubbles and automatic swim lesson are skipped. Swimming controls are restored
+when the fade completes. The old start-anywhere input cannot skip the EA button.
+
+SetupEAOpening.cs authors the scene flag/material explicitly. CheckEAOpening.cs
+checks panel hit bounds, pinch-release guard, single confirmation, scene/control
+restoration, absent old Lucky image, absent slot picker and preserved save paths.
+Headset typography, eye tracking and physical pinch still need device testing.

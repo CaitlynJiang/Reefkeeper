@@ -28,6 +28,10 @@ namespace Reefkeeper
         public Vector3 underwaterEye = new Vector3(-.456255f, 1.674831f, -17.225203f);
         public float underwaterHeading = 2.8949914f, desktopEntryPitch = 10.749868f;
         public bool showSwimLesson;
+        public bool earlyAccessOpening;
+        public Material earlyAccessSky;
+        public Font earlyAccessTitleFont;
+        ReefEAWelcome welcome;
         public float fadeOutSeconds = .5f, fadeInSeconds = 1.1f;
         public Phase State { get; private set; }
         public float FadeAlpha { get; private set; } = 1;
@@ -91,11 +95,11 @@ namespace Reefkeeper
                 reefSunRotation = openingSun.transform.rotation;
                 openingSun.transform.rotation = Quaternion.Euler(surfaceSunAngles);
             }
-            RenderSettings.skybox = surfaceSky; RenderSettings.fog = false;
+            RenderSettings.skybox = earlyAccessOpening && earlyAccessSky ? earlyAccessSky : surfaceSky; RenderSettings.fog = false;
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.67f, .75f, .78f);
             // Dusk or night above the water too, when the player's clock says so.
-            if (surfaceTime && underwaterEnvironment)
+            if (!earlyAccessOpening && surfaceTime && underwaterEnvironment)
                 surfaceTime.Begin(underwaterEnvironment.GetComponentInChildren<ReefClock>(true), openingSun, surfaceWater);
             ApplySurfaceCamera();
             surfaceApplied = true;
@@ -105,15 +109,25 @@ namespace Reefkeeper
                 ambienceWasMuted = soundscape.AmbienceSource.mute;
                 soundscape.AmbienceSource.mute = true;
             }
-            CreateFade(); CreateAudio();
+            CreateFade();
+            if(!earlyAccessOpening)CreateAudio();
+            else
+            {
+                showSwimLesson=false;
+                welcome=gameObject.AddComponent<ReefEAWelcome>();welcome.Initialize(this);
+                if(seatedBody)seatedBody.SetActive(false);
+                if(surfaceWater)surfaceWater.enabled=false;
+            }
             confirm = new InputAction("Start dive", InputActionType.Button, "<XRController>/triggerPressed");
             confirm.Enable();
             MoveEye(seatedEye);
+            if (earlyAccessOpening) pitch=0;
             if (desktop) view.transform.rotation = Quaternion.Euler(pitch, 0, 0);
             Cursor.lockState = CursorLockMode.None; Cursor.visible = !IsXR;
             // Preserve native tracking and align once after its first pose, never animate the head.
             yield return null;
             if (IsXR) MoveEye(seatedEye);
+            if(welcome)welcome.Show();
             yield return FadeTo(0, .6f);
             State = Phase.Seated;
         }
@@ -127,6 +141,7 @@ namespace Reefkeeper
         void Update()
         {
             if (State != Phase.Seated || !view || switchingPreview) return;
+            if(earlyAccessOpening)return; // Only the explicit welcome button starts this edition.
             if (!HasInputFocus()) { pointerCaptured = false; DisarmInput(); return; }
 #if UNITY_EDITOR
             if (!XRSettings.isDeviceActive && Keyboard.current?.f2Key.wasPressedThisFrame == true
@@ -203,10 +218,11 @@ namespace Reefkeeper
 
         void DisarmInput() { inputArmed = false; inputReleasedAt = -1; }
 
-        public bool TryBeginDive()
+        public bool TryBeginDive(bool fromWelcome=false)
         {
             // Clicking the existing journal, tool wheel or their closing animation is not a dive.
-            if (State != Phase.Seated || switchingPreview || ReefToolMenu.BlocksWorldInput) return false;
+            if(earlyAccessOpening && !fromWelcome)return false;
+            if (State != Phase.Seated || switchingPreview || ReefToolMenu.BlocksWorldInput && !(earlyAccessOpening && fromWelcome)) return false;
             State = Phase.FadingOut;
             DiveCount++;
             StartCoroutine(Dive());
@@ -217,18 +233,18 @@ namespace Reefkeeper
         {
             Cursor.lockState = CursorLockMode.None; Cursor.visible = false;
             yield return FadeTo(1, fadeOutSeconds);
-            entryAudio.PlayOneShot(splash, .45f);
-            yield return new WaitForSecondsRealtime(.2f);
+            if(!earlyAccessOpening){entryAudio.PlayOneShot(splash, .45f);yield return new WaitForSecondsRealtime(.2f);}
             if (desktop) desktop.ResetDive(); // Reset cached pitch/velocity while covered by the fade.
             if (desktop) desktop.SetViewAngles(underwaterHeading, desktopEntryPitch);
             else if (origin)
                 origin.MatchOriginUpCameraForward(Vector3.up, Quaternion.Euler(0, underwaterHeading, 0) * Vector3.forward);
             MoveEye(underwaterEye);
             if (seatedBody) seatedBody.SetActive(false);
+            if(welcome)welcome.RestoreScenery();
             RestoreEnvironment();
             if (surfaceWater) surfaceWater.enabled = false;
             Physics.SyncTransforms();
-            PositionFade(); SpawnBubbles();
+            PositionFade(); if(!earlyAccessOpening)SpawnBubbles();
             State = Phase.FadingIn;
             yield return FadeTo(0, fadeInSeconds);
             foreach (var behaviour in movement) if (behaviour) behaviour.enabled = true;
@@ -236,6 +252,7 @@ namespace Reefkeeper
             if (desktop) desktop.SetControl(true);
             else { Cursor.lockState = CursorLockMode.None; Cursor.visible = false; }
             State = Phase.Swimming;
+            if(welcome)welcome.Finish();
             // The journal debug toggle may explicitly request the lesson while still seated.
             bool startLesson = showSwimLesson;
             showSwimLesson = false;

@@ -563,7 +563,7 @@ namespace Reefkeeper.Photos
             if (Application.isPlaying) ReefPhotoAlbum.ResetAll();
             else
             {
-                var folder = System.IO.Path.Combine(Application.persistentDataPath, "ReefPhotos");
+                var folder = ReefSaveSlots.PhotoFolder;
                 if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
                 Debug.Log("[Photos] Album cleared: " + folder);
             }

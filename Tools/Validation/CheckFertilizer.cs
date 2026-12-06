@@ -27,7 +27,7 @@ public static class CheckFertilizer
         ReefSaveSlots.Choose(ReefSaveSlots.Current); // Runtime selection only; no save/reset/delete operations.
         var opening = UnityEngine.Object.FindFirstObjectByType<OpeningDiveSequence>();
         for (int i = 0; i < 100 && opening.State == OpeningDiveSequence.Phase.Preparing; i++) await Task.Delay(100);
-        if (opening.State == OpeningDiveSequence.Phase.Seated) Need(opening.TryBeginDive(), "Cannot start dive");
+        if (opening.State == OpeningDiveSequence.Phase.Seated) Need(opening.earlyAccessOpening ? ReefEAWelcome.Active.Confirm() : opening.TryBeginDive(), "Cannot start dive");
         for (int i = 0; i < 100 && opening.State != OpeningDiveSequence.Phase.Swimming; i++) await Task.Delay(100);
         Need(opening.State == OpeningDiveSequence.Phase.Swimming, "Dive did not finish");
         var giftStation = UnityEngine.Object.FindFirstObjectByType<ReefFeedRefill>(); Need(giftStation, "Missing feed station");
