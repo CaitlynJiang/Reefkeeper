@@ -113,7 +113,7 @@ namespace Reefkeeper
                     bool pointerPressed = false;
                     for (int h = 0; h < 2; h++)
                     {
-                        var pointer = ReefInput.RayOrigin(h);
+                        var pointer = ReefInput.PointerRay(h);
                         if (!pointer) continue;
                         int hit = Hit(new Ray(pointer.position, pointer.forward));
                         bool clicked = ReefInput.UseDown(h);

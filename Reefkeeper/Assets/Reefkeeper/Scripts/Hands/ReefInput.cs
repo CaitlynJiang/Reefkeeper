@@ -61,8 +61,22 @@ namespace Reefkeeper.Hands
                 {
                     nearFar.selectInput.inputSourceMode = XRInputButtonReader.InputSourceMode.ObjectReference;
                     nearFar.selectInput.SetObjectReference(new ReefHands.Button(i, ReefHands.Button.Kind.Grab));
+                    NoFarRay(nearFar);
                 }
             }
+        }
+
+        /// <summary>
+        /// Bare hands touch and pinch things up close only. The far ray jittered with hand tracking
+        /// and the game has nothing that needs it, so far casting and its line are switched off.
+        /// The interactor itself stays: near grab and the transform that held things ride on.
+        /// </summary>
+        static void NoFarRay(NearFarInteractor nearFar)
+        {
+            nearFar.enableFarCasting = false;
+            foreach (var behaviour in nearFar.GetComponentsInChildren<MonoBehaviour>(true))
+                if (behaviour && behaviour.GetType().Name == "CurveVisualController") behaviour.enabled = false;
+            foreach (var line in nearFar.GetComponentsInChildren<LineRenderer>(true)) line.enabled = false;
         }
 
         static Transform RayOf(Transform device) =>
@@ -77,6 +91,12 @@ namespace Reefkeeper.Hands
             if (HandsMode) return Live(handRays[hand]) && ReefHands.Get(hand).Tracked ? handRays[hand] : null;
             return Live(controllerRays[hand]) ? controllerRays[hand] : null;
         }
+
+        /// <summary>
+        /// Where this hand points for far aiming (menus, the cat, planting). Bare hands do not point:
+        /// menus use eye gaze or head aim instead, and the world is reached by touch.
+        /// </summary>
+        public static Transform PointerRay(int hand) => HandsMode ? null : RayOrigin(hand);
 
         /// <summary>World position of the controller or palm, if that hand is live.</summary>
         public static bool TryGetPosition(int hand, out Vector3 position)
