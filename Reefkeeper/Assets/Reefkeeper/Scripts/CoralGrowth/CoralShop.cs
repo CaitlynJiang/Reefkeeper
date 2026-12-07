@@ -171,7 +171,7 @@ namespace Reefkeeper.Corals
                 // Both rays may be on the cat; the hand that presses is the one that talks.
                 for (int i = 0; i < 2; i++)
                 {
-                    var origin = Hands.ReefInput.RayOrigin(i);
+                    var origin = Hands.ReefInput.PointerRay(i);
                     if (!origin) continue;
                     if (!RayHitsCat(new Ray(origin.position, origin.forward), rayReach)) continue;
                     if (!AimingCat) { AimingCat = true; aimingHand = i; }

@@ -62,6 +62,11 @@ MODELS, TEXTURES AND GRAPHICS
   CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
   Adapted for game prefabs and photo graphics.
 
+- Flashlight (Ultimate Gun Pack, July 2019) — Quaternius
+  https://quaternius.itch.io/50-lowpoly-guns
+  CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+  Re-coloured at runtime as the dive torch.
+
 - Moss Wood — Rob Tuytel / Poly Haven
   https://polyhaven.com/a/moss_wood
   CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

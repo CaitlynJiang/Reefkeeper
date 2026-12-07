@@ -21,6 +21,15 @@ namespace Reefkeeper
         public bool persist = true;
         public string saveKey = "Reefkeeper.V4.Habitat.1";
         [Min(.02f)] public float harvestGrabReach = .10f;
+        // Floor for the reach above (scenes still serialize the old .10): the pinch point or palm only
+        // has to be this close to the coral's bounds, so no precise finger placement is needed.
+        const float MinHarvestReach = .18f;
+        // A pinch made just before the hand arrives still counts once it is in reach.
+        const float PinchGraceSeconds = .45f;
+        float HarvestReach => Mathf.Max(harvestGrabReach, MinHarvestReach);
+        readonly float[] pinchStarted = { float.NegativeInfinity, float.NegativeInfinity };
+        CoralNurture highlightWanted;
+        readonly HarvestHighlight highlight = new HarvestHighlight();
         [Min(0)] public float harvestTransformDelay = 1f;
 
         [Serializable]
@@ -326,6 +335,7 @@ namespace Reefkeeper
         {
             if (Time.unscaledTime > noticeUntil) Notice = "";
             Prompt = "";
+            highlightWanted = null;
             if (Data == null || !pickup || ReefToolMenu.BlocksWorldInput) return;
             if (pickup.CenterAimMode && Camera.main)
             {
@@ -345,15 +355,34 @@ namespace Reefkeeper
                     if (bareHands && ReefInput.HandBusy(hand)) continue;
                     if (Mucus.MucusBall.OwnsHand(hand)) continue;   // that press is for the mucus ball
                     bool use = ReefInput.UseDown(hand);
-                    bool grip = bareHands ? ReefHands.Get(hand).FistDown : ReefInput.TalkDown(hand);
-                    if (grip && ReefInput.TryGetPosition(hand, out var palm) &&
-                        !Photos.ReefPhotoMode.OwnsHands &&
-                        !(ReefScooterPrototype.Active && ReefScooterPrototype.Active.OwnsHand(hand)))
+                    // Bare hands harvest a grown coral with a pinch anywhere near it, like every other pickup.
+                    // The coral is outlined while a free hand is in reach, so the player knows a pinch will take it.
+                    bool grip;
+                    if (bareHands)
                     {
-                        var near = NearbyMatureCoral(palm);
+                        var state = ReefHands.Get(hand);
+                        if (state.PinchDown) pinchStarted[hand] = Time.unscaledTime;
+                        grip = state.Pinch && Time.unscaledTime - pinchStarted[hand] <= PinchGraceSeconds;
+                    }
+                    else grip = ReefInput.TalkDown(hand);
+                    if (!Photos.ReefPhotoMode.OwnsHands &&
+                        !(ReefScooterPrototype.Active && ReefScooterPrototype.Active.OwnsHand(hand)) &&
+                        NearestHarvestable(hand, bareHands) is { } near)
+                    {
+                        if (!highlightWanted)
+                        {
+                            highlightWanted = near;
+                            // Shown in the game's usual context prompt, like "Pinch to pick up coral".
+                            Prompt = bareHands ? "Pinch to harvest" : "Press grip to harvest";
+                        }
                         var root = ReefInput.DeviceRoot(hand);
                         var interactor = root ? root.GetComponentInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>() : null;
-                        if (near && interactor && GrabMatureCoral(near, interactor)) return;
+                        if (grip && interactor && GrabMatureCoral(near, interactor))
+                        {
+                            pinchStarted[hand] = float.NegativeInfinity;   // one pinch, one coral
+                            highlightWanted = null;
+                            return;
+                        }
                     }
                     var origin = ReefInput.RayOrigin(hand);
                     if (origin && Aim(new Ray(origin.position, origin.forward), use, false)) return;
@@ -361,17 +390,37 @@ namespace Reefkeeper
             }
         }
 
-        internal CoralNurture NearbyMatureCoral(Vector3 pinchPoint)
+        void LateUpdate() => highlight.Show(highlightWanted, pickup);
+
+        /// <summary>The grown coral this hand would take with a pinch now: either the pinch point
+        /// or the palm in reach, and nothing (photo, mucus, dependent corals) blocking the harvest.</summary>
+        CoralNurture NearestHarvestable(int hand, bool bareHands)
+        {
+            CoralNurture near = null;
+            if (bareHands && ReefHands.Get(hand).Tracked && ReefInput.HandTrackingSpace is { } space)
+                near = NearbyMatureCoral(space.TransformPoint(ReefHands.Get(hand).PinchPoint), true);
+            if (!near && ReefInput.TryGetPosition(hand, out var palm)) near = NearbyMatureCoral(palm, true);
+            return near;
+        }
+
+        bool CanHarvestNow(CoralNurture plant) =>
+            Photos.ReefPhotoAlbum.WasPhotographed(plant.species) &&
+            !Mucus.MucusProducer.BlocksHarvest(plant) &&
+            !plant.GetComponentsInChildren<RackSocket>().Any(s => s.occupant) &&
+            ReefCoralCapsule.CanIssue(this) && Id(plant.species) >= 0;
+
+        internal CoralNurture NearbyMatureCoral(Vector3 pinchPoint, bool harvestableOnly = false)
         {
             if (!nursery || Data == null) return null;
             CoralNurture nearest = null;
-            float distance = harvestGrabReach;
+            float distance = HarvestReach;
             foreach (var plant in nursery.Planted)
             {
                 if (!plant || !plant.FullyGrown || plant.Paused ||
                     !plant.TryGetComponent<CoralTouchReaction>(out var touch)) continue;
                 float d = touch.DistanceToCoral(pinchPoint);
                 if (d > distance || (d == distance && nearest && !plant.transform.IsChildOf(nearest.transform))) continue;
+                if (harvestableOnly && !CanHarvestNow(plant)) continue;
                 distance = d;
                 nearest = plant;
             }
@@ -485,8 +534,61 @@ namespace Reefkeeper
             for (int i = 0; i < Data.unlocked.Length; i++) if (Data.unlocked[i]) SpawnVisitor(i);
         }
 
+        void OnDisable() => highlight.Show(null, null);
+
+        /// <summary>Pickup-style outline shells on the grown coral a free hand can pinch.</summary>
+        sealed class HarvestHighlight
+        {
+            CoralNurture target;
+            Transform stage;
+            readonly List<GameObject> shells = new List<GameObject>();
+            static Material material;
+
+            public void Show(CoralNurture coral, ReefCoralPickup pickup)
+            {
+                var current = coral && coral.coral ? coral.coral.Current : null;
+                if (coral == target && current == stage) return;
+                Clear();
+                target = coral;
+                stage = current;
+                if (!coral || !current) return;
+                if (!material)
+                {
+                    var shop = UnityEngine.Object.FindFirstObjectByType<CoralShop>();
+                    if (!shop || !shop.outline) return;
+                    material = new Material(shop.outline) { name = "Harvest outline" };
+                    if (material.HasProperty("_OutlineWidth")) material.SetFloat("_OutlineWidth", .007f);
+                    if (material.HasProperty("_OutlineColor")) material.SetColor("_OutlineColor", new Color(1.6f, 1.4f, .8f, 1f));
+                }
+                foreach (var filter in current.GetComponentsInChildren<MeshFilter>())
+                {
+                    var r = filter.GetComponent<MeshRenderer>();
+                    if (!r || !r.enabled || !filter.sharedMesh || filter.GetComponentInParent<CoralGrowth>() != coral.coral) continue;
+                    var shell = new GameObject("Harvest outline");
+                    shell.transform.SetParent(filter.transform, false);
+                    shell.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+                    var renderer = shell.AddComponent<MeshRenderer>();
+                    var mats = new Material[filter.sharedMesh.subMeshCount];
+                    for (int i = 0; i < mats.Length; i++) mats[i] = material;
+                    renderer.sharedMaterials = mats;
+                    renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    renderer.receiveShadows = false;
+                    shells.Add(shell);
+                }
+            }
+
+            void Clear()
+            {
+                foreach (var shell in shells) if (shell) UnityEngine.Object.Destroy(shell);
+                shells.Clear();
+                target = null;
+                stage = null;
+            }
+        }
+
         void OnDestroy()
         {
+            highlight.Show(null, null);
             if (Instance == this) Instance = null;
             foreach (var display in displays.Values) if (display) RemoveObject(display.gameObject);
         }
