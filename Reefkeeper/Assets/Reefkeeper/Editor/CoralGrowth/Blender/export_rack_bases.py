@@ -1,6 +1,6 @@
-"""Export the three rack bases (built by bases.py) for Unity.
+"""Export the rack bases (built by bases.py, rack_arch.py and rack_ribs.py) for Unity.
 
-    blender.exe -b --factory-startup --python export_rack_bases.py -- [BLEND_DIR]
+    blender.exe -b --factory-startup --python export_rack_bases.py -- [BLEND_DIR] [ONLY_NAME]
 
 Per base: merge every part into one mesh, decimate to a PICO-friendly budget, UV unwrap,
 bake the procedural moss/wear material into one diffuse texture, and export an FBX with
@@ -21,12 +21,15 @@ MESH_DIR = os.path.join(REEF_ROOT, "Meshes", "CoralGrowth", "RackBases")
 TEX_DIR = os.path.join(REEF_ROOT, "Textures", "CoralGrowth", "RackBases")
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 BLEND_DIR = argv[0] if argv else r"D:\blender-5.2.3\projects\coral_growth\bases"
+ONLY = argv[1] if len(argv) > 1 else ""  # e.g. RackBase_Arch: export just that one
 
 # blend name, export name, triangle budget
 BASES = [
     ("base_B_tree", "RackBase_Tree", 24000),
     ("base_D_cairn", "RackBase_Cairn", 18000),
     ("base_E_hanging", "RackBase_Hanging", 24000),
+    ("base_F_arch", "RackBase_Arch", 24000),   # built by rack_arch.py
+    ("base_G_ribs", "RackBase_Ribs", 24000),   # built by rack_ribs.py
 ]
 TEX_SIZE = 2048
 
@@ -184,5 +187,7 @@ def export(blend, name, budget):
 
 if __name__ == "__main__":
     for blend, name, budget in BASES:
+        if ONLY and ONLY != name:
+            continue
         export(blend, name, budget)
     print("[rackbase] done")

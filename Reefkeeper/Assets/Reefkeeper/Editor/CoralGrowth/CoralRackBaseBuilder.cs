@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Reefkeeper.CoralGrowthTools
 {
     /// <summary>
-    /// Prefabs for the mossy rack bases exported by Blender/export_rack_bases.py,
+    /// Prefabs for the mossy rack bases exported by Blender/export_rack_bases.py (bases.py, rack_arch.py, rack_ribs.py),
     /// with a RackSocket on every exported Socket_* point, laid out in TestScene_UnderWater.
     /// </summary>
     public static class CoralRackBaseBuilder
@@ -21,7 +21,7 @@ namespace Reefkeeper.CoralGrowthTools
         const string ScenePath = "Assets/Reefkeeper/Scenes/UnderWater/TestScene_UnderWater.unity";
         const string GroupName = "Rack Bases 架子底座";
 
-        static readonly string[] Bases = { "RackBase_Tree", "RackBase_Cairn", "RackBase_Hanging" };
+        static readonly string[] Bases = { "RackBase_Tree", "RackBase_Cairn", "RackBase_Hanging", "RackBase_Arch", "RackBase_Ribs" };
 
         [MenuItem("Reefkeeper/CoralGrowth/3. Build rack bases - 生成架子底座")]
         public static void BuildAll() => PlaceInTestScene(BuildPrefabs());
@@ -37,32 +37,52 @@ namespace Reefkeeper.CoralGrowthTools
             var result = new Dictionary<string, GameObject>();
             foreach (string name in Bases)
             {
-                string fbx = MeshDir + name + ".fbx";
-                var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
-                var mesh = AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<Mesh>().FirstOrDefault();
-                if (!model || !mesh) { Debug.LogWarning($"[RackBase] Missing {fbx}; run export_rack_bases.py first."); continue; }
-
-                var root = new GameObject(name);
-                root.AddComponent<MeshFilter>().sharedMesh = mesh;
-                root.AddComponent<MeshRenderer>().sharedMaterial = Material(shader, name);
-                root.AddComponent<MeshCollider>().sharedMesh = mesh;   // for planting / brushing later
-
-                var sockets = new GameObject("Sockets").transform;
-                sockets.SetParent(root.transform, false);
-                foreach (var t in model.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("Socket_")))
-                {
-                    var s = new GameObject(t.name);
-                    s.transform.SetParent(sockets, false);
-                    s.transform.localPosition = model.transform.InverseTransformPoint(t.position);
-                    s.AddComponent<RackSocket>().kind = t.name.Contains("_Hang_") ? RackSocket.Kind.Hang : RackSocket.Kind.Table;
-                }
-
-                result[name] = PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabDir}/{name}.prefab");
-                Object.DestroyImmediate(root);
+                var prefab = BuildPrefab(shader, name);
+                if (prefab) result[name] = prefab;
             }
             AssetDatabase.SaveAssets();
             Debug.Log($"[RackBase] Built {result.Count} prefabs in {PrefabDir}.");
             return result;
+        }
+
+        /// <summary>Builds (or rebuilds) one base prefab. Rebuilding replaces the socket objects,
+        /// so scene instances lose overrides on them; prefer building only the base that changed.</summary>
+        public static GameObject BuildPrefab(string name)
+        {
+            Directory.CreateDirectory(MaterialDir);
+            Directory.CreateDirectory(PrefabDir);
+            var shader = Shader.Find("Reefkeeper/UnderWater/Lit");
+            if (!shader) throw new System.Exception("Shader 'Reefkeeper/UnderWater/Lit' not found.");
+            var prefab = BuildPrefab(shader, name);
+            AssetDatabase.SaveAssets();
+            return prefab;
+        }
+
+        static GameObject BuildPrefab(Shader shader, string name)
+        {
+            string fbx = MeshDir + name + ".fbx";
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+            var mesh = AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<Mesh>().FirstOrDefault();
+            if (!model || !mesh) { Debug.LogWarning($"[RackBase] Missing {fbx}; run export_rack_bases.py first."); return null; }
+
+            var root = new GameObject(name);
+            root.AddComponent<MeshFilter>().sharedMesh = mesh;
+            root.AddComponent<MeshRenderer>().sharedMaterial = Material(shader, name);
+            root.AddComponent<MeshCollider>().sharedMesh = mesh;   // for planting / brushing later
+
+            var sockets = new GameObject("Sockets").transform;
+            sockets.SetParent(root.transform, false);
+            foreach (var t in model.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("Socket_")))
+            {
+                var s = new GameObject(t.name);
+                s.transform.SetParent(sockets, false);
+                s.transform.localPosition = model.transform.InverseTransformPoint(t.position);
+                s.AddComponent<RackSocket>().kind = t.name.Contains("_Hang_") ? RackSocket.Kind.Hang : RackSocket.Kind.Table;
+            }
+
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabDir}/{name}.prefab");
+            Object.DestroyImmediate(root);
+            return prefab;
         }
 
         static Material Material(Shader shader, string name)
@@ -96,7 +116,7 @@ namespace Reefkeeper.CoralGrowthTools
 
             var group = new GameObject(GroupName).transform;
             group.position = new Vector3(0f, 0f, 1.9f);
-            float[] xs = { -2.3f, 0f, 2.3f };
+            float[] xs = { -4.6f, -2.3f, 0f, 2.3f, 4.6f };
             for (int i = 0; i < Bases.Length; i++)
             {
                 if (!prefabs.TryGetValue(Bases[i], out var prefab) || !prefab) continue;
