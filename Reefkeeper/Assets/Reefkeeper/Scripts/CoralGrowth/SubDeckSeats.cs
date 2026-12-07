@@ -37,17 +37,21 @@ namespace Reefkeeper.Corals
         {
             var manager = FindFirstObjectByType<XRInteractionManager>();
             int n = 0;
-            foreach (var b in SubDeckParts.Find(gameObject, "seat", .12f))
+            // read the seats with the sub at the origin, so their boxes are the sub's own (a turned sub would give
+            // world boxes swollen by the turn)
+            var pose = (transform.position, transform.rotation);
+            transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            var found = SubDeckParts.Find(gameObject, "seat", .12f);
+            transform.SetPositionAndRotation(pose.position, pose.rotation);
+            foreach (var b in found)
             {
                 if (b.size.x * b.size.z < .08f) continue;          // a trim strip, not a seat
                 var go = new GameObject("Seat " + ++n);
                 go.transform.SetParent(transform, false);
-                go.transform.position = b.center;
+                go.transform.localPosition = b.center;
                 var box = go.AddComponent<BoxCollider>();
                 box.isTrigger = true;
-                box.size = transform.InverseTransformVector(b.size + Vector3.one * .06f);
-                box.size = new Vector3(Mathf.Abs(box.size.x), Mathf.Abs(box.size.y), Mathf.Abs(box.size.z));
-                go.transform.rotation = transform.rotation;
+                box.size = b.size + Vector3.one * .06f;
                 var seat = go.AddComponent<XRSimpleInteractable>();
                 if (manager) seat.interactionManager = manager;
                 seat.colliders.Add(box);
@@ -120,11 +124,16 @@ namespace Reefkeeper.Corals
             if (body) body.enabled = false;
 
             var b = seat.colliders[0].bounds;
-            var eye = new Vector3(b.center.x, b.min.y + .12f + eyeHeight, b.center.z);
-            var outward = BestView(eye, b);
+            var lb = new Bounds(seat.transform.localPosition, ((BoxCollider)seat.colliders[0]).size - Vector3.one * .06f);   // in the sub's space
+            var eye = transform.TransformPoint(new Vector3(lb.center.x, lb.min.y + .12f + eyeHeight, lb.center.z));
+            var outward = BestView(eye, lb.size);
             // sit on the half of the seat that faces that way (a long sofa has its backrest down the middle)
-            var reach = transform.InverseTransformVector(b.extents); var dirLocal = transform.InverseTransformDirection(outward);
-            eye += outward * (.5f * Mathf.Abs(Vector3.Dot(new Vector3(Mathf.Abs(reach.x), 0, Mathf.Abs(reach.z)), new Vector3(Mathf.Abs(dirLocal.x), 0, Mathf.Abs(dirLocal.z)))) - .1f);
+            var dirLocal = transform.InverseTransformDirection(outward);
+            // a long bench faces straight across, square to its length
+            if (lb.size.z > lb.size.x * 1.5f) { dirLocal = new Vector3(Mathf.Sign(dirLocal.x), 0, 0); outward = transform.TransformDirection(dirLocal); }
+            else if (lb.size.x > lb.size.z * 1.5f) { dirLocal = new Vector3(0, 0, Mathf.Sign(dirLocal.z)); outward = transform.TransformDirection(dirLocal); }
+            float depth = Mathf.Abs(dirLocal.x) * lb.extents.x + Mathf.Abs(dirLocal.z) * lb.extents.z;
+            eye += outward * (.8f * depth - .05f);   // over the front of the cushion, clear of the backrest
 
             // first time in the grand sub: the eyes close slowly, the credits roll, and they open on the view
             bool credits = firstSitCredits && !SubDeckCredits.Seen;
@@ -158,10 +167,9 @@ namespace Reefkeeper.Corals
 
         /// <summary>The way to look from a seat: the direction with the most window in front of it (big panes near
         /// the middle of the view count most).</summary>
-        Vector3 BestView(Vector3 eye, Bounds seat)
+        Vector3 BestView(Vector3 eye, Vector3 size)
         {
             // a long bench faces across its length, never along it
-            var size = transform.InverseTransformVector(seat.size);
             float sx = Mathf.Abs(size.x), sz = Mathf.Abs(size.z);
             bool acrossX = sz > sx * 1.5f, acrossZ = sx > sz * 1.5f;
             if (glass == null)
