@@ -26,6 +26,7 @@ namespace Reefkeeper.CoralGrowthTools
         const string Fbx = MeshDir + "/Crab_Huajuan.fbx";
         const string MaterialTable = MeshDir + "/Crab_Huajuan.materials.json";
         const string TexDir = "Assets/Reefkeeper/Textures/Huajuan";
+        public const float Size = 0.2f;
         const string MatDir = "Assets/Reefkeeper/Materials/Huajuan";
         const string AnimDir = "Assets/Reefkeeper/Animations/Huajuan";
         const string PrefabPath = "Assets/Reefkeeper/Prefabs/Creatures/HuajuanCrab.prefab";
@@ -98,7 +99,12 @@ namespace Reefkeeper.CoralGrowthTools
             var materials = Materials();
 
             var root = new GameObject("HuajuanCrab");
-            var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Fbx), root.transform);
+            // The source crab is about 85 cm across; in the reef it is a small thing (art direction: 20%). The clips key
+            // the model's own root, scale included, so the size goes on a parent in between.
+            var sizer = new GameObject("Size");
+            sizer.transform.SetParent(root.transform, false);
+            sizer.transform.localScale = Vector3.one * Size;
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Fbx), sizer.transform);
             PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             model.name = "Model";
             foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
@@ -227,6 +233,7 @@ namespace Reefkeeper.CoralGrowthTools
                 state.motion = Clip(clip);
                 state.writeDefaultValues = true;
                 if (clip == "Hide") sm.defaultState = state;
+                if (clip == "Scurry") state.speed = 1.5f;   // quicker little steps for the small crab
             }
             EditorUtility.SetDirty(ctrl);
             AssetDatabase.SaveAssets();

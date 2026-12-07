@@ -54,7 +54,7 @@ namespace Reefkeeper.Creatures
         public float calmDown = 6f;
 
         [Header("Running 逃跑")]
-        [Tooltip("Scurry speed (m/s).\n横着跑的速度")] public float scurrySpeed = 2.4f;
+        [Tooltip("Scurry speed (m/s).\n横着跑的速度")] public float scurrySpeed = 1.2f;
         [Tooltip("Furthest hop to another rock (m).")] public float maxHop = 14f;
         [Tooltip("Turn speed while running (degrees/s).")] public float runTurnSpeed = 360f;
         [Tooltip("It runs round anything higher than this above the seabed it starts from (m).\n跑动时能爬过的最大高度")]
