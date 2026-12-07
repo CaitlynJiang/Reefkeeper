@@ -28,8 +28,8 @@ namespace Reefkeeper.Corals
         [Tooltip("Scallops for each new photo delivered to the photo wall.")] public int photoReward = 5;
         [Tooltip("How far head gaze reaches the counter items (m).")] public float gazeReach = 4f;
         [Header("Fertilizer gift")]
-        public string fertilizerGiftLine = "One more gift: free coral food! Bring the empty box back for a refill.";
-        public string fertilizerRefillLine = "Refills are 5 scallops. Put the empty box in the frame!";
+        public string fertilizerGiftLine = "A little gift: coral food! Your first box is on the house. Come back for more anytime!";
+        public string fertilizerRefillLine = "Coral food is 5 scallops a box. Happy corals start with a good meal!";
         [Header("Camera and photo wall")]
         public string cameraTakenLine = "It's yours! Make a frame with your thumbs and index fingers. Try a photo of me!";
         public string pinPhotoLine = "Lovely shot! Grab the print and pin it on the photo wall. Every new species photo earns you scallops.";
