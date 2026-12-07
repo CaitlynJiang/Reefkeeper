@@ -24,7 +24,7 @@ namespace Reefkeeper
         public bool IsTransforming { get; private set; }
         public bool IsReturning { get; private set; }
         ReefScooterBasketLid intake;
-        bool gripOnly;
+        bool pinchOnly;   // a harvested capsule stays held only while the pinch is closed
         float nextIntakeCheck;
 
         static readonly Dictionary<ShipwreckHabitat, ReefCoralCapsule> issued = new Dictionary<ShipwreckHabitat, ReefCoralCapsule>();
@@ -110,7 +110,7 @@ namespace Reefkeeper
             if (!mature || (hand != null && hand.hasSelection)) return null;
             var capsule = CreateInternal(habitat, species, null, true);
             if (!capsule) return null;
-            capsule.gripOnly = true;
+            capsule.pinchOnly = true;
             capsule.IsTransforming = true;
             capsule.useDynamicAttach = true;
             capsule.matchAttachPosition = capsule.matchAttachRotation = true;
@@ -152,7 +152,7 @@ namespace Reefkeeper
         public override bool IsSelectableBy(IXRSelectInteractor interactor) =>
             !IsSpent && !IsReturning && !DesktopHeld && (!ReefToolMenu.BlocksWorldInput || isSelected) &&
             (!ReefInput.TryGetBareHand(interactor, out int hand) ||
-                (gripOnly ? ReefHands.Get(hand).Fist : ReefHands.Get(hand).Pinch || ReefHands.Get(hand).Fist)) &&
+                (pinchOnly ? ReefHands.Get(hand).Pinch : ReefHands.Get(hand).Pinch || ReefHands.Get(hand).Fist)) &&
             base.IsSelectableBy(interactor);
 
         protected override void OnSelectEntering(SelectEnterEventArgs args)
