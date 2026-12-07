@@ -17,7 +17,6 @@ namespace Reefkeeper
         [Tooltip("Letting go leaves it where it is (unless planted), like the brush, instead of keeping it in hand.")]
         public bool leaveWhereReleased;
         public ReefCargoDock CargoDock { get; internal set; }
-        public ReefScooterCargo BasketOwner { get; internal set; }
         /// <summary>For corals on sale: false while the player can't afford it (it can't be picked up).</summary>
         public System.Func<bool> purchaseAllowed;
         /// <summary>For corals on sale: called when the player tries to take one they can't afford.</summary>
@@ -83,7 +82,7 @@ namespace Reefkeeper
         {
             base.OnSelectExited(args);
             if(!args.isCanceled && !isSelected && owner && !owner.ReleasingForOtherAction &&
-                (BasketOwner && BasketOwner.TryReturnReleased(this) || ReefCargoDock.TryStoreReleased(this)))
+                ReefCargoDock.TryStoreReleased(this))
             {owner.ForgetStored(this);return;}
             // A released simulator grip transfers to the persistent single-item slot.
             if (owner) owner.KeepInHand(this, args.interactorObject.transform);

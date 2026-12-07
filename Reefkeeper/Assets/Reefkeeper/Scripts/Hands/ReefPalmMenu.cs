@@ -64,7 +64,7 @@ namespace Reefkeeper.Hands
                 return;
             }
             releaseTime=0;
-            if(!armed||!card.Available)return;
+            if(!armed||!card.CanToggleJournal)return;
             holdTime+=Time.unscaledDeltaTime;
             if(holdTime>=.5f)
             {

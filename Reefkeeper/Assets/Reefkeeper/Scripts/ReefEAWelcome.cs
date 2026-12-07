@@ -45,8 +45,9 @@ namespace Reefkeeper
             rect.SetPositionAndRotation(view.position+rotation*new Vector3(0,0,1.25f),rotation);
             overlay=new Material(Resources.Load<Shader>("DiveCards/JournalOverlay")){name="EA welcome overlay",renderQueue=4100};
             var hud=FindFirstObjectByType<ReefCleaningHUD>();var font=hud && hud.boldFont?hud.boldFont:Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            Label("Best played with bare hands.",new Vector2(0,35),new Vector2(780,64),32,font,cream);
-            Label("Progress is saved automatically.",new Vector2(0,-28),new Vector2(780,64),32,font,cream);
+            Label("This game is best played with hand tracking.",new Vector2(0,58),new Vector2(960,48),30,font,cream);
+            Label("For the best experience, set down your controllers and play with your hands.",new Vector2(0,8),new Vector2(1080,44),26,font,cream);
+            Label("Progress is saved automatically.",new Vector2(0,-42),new Vector2(860,44),26,font,cream);
             CreateTitle(opening.earlyAccessTitleFont ? opening.earlyAccessTitleFont : font);
             var button=new GameObject("Begin",typeof(RectTransform),typeof(ReefWelcomeShape));button.transform.SetParent(rect,false);
             Button=button.GetComponent<RectTransform>();Button.sizeDelta=new Vector2(340,78);Button.anchoredPosition=new Vector2(0,-125);
@@ -58,7 +59,7 @@ namespace Reefkeeper
             var stamp=new GameObject("Lucky white stamp",typeof(RectTransform),typeof(RawImage)).GetComponent<RawImage>();
             stamp.transform.SetParent(rect,false);stamp.texture=Resources.Load<Texture2D>("EAWelcome/LuckyStampWhite");
             stamp.material=overlay;stamp.raycastTarget=false;stamp.color=new Color(1,1,1,.9f);
-            stamp.rectTransform.sizeDelta=new Vector2(260,347);stamp.rectTransform.anchoredPosition=new Vector2(410,-145);stamp.rectTransform.localRotation=Quaternion.Euler(0,0,-12);
+            stamp.rectTransform.sizeDelta=new Vector2(260,347);stamp.rectTransform.anchoredPosition=new Vector2(425,-218);stamp.rectTransform.localRotation=Quaternion.Euler(0,0,-12);
             readyAt=Time.unscaledTime+.6f;
         }
         Text Label(string text,Vector2 at,Vector2 size,int pixels,Font font,Color color)
@@ -73,17 +74,9 @@ namespace Reefkeeper
         {
             title=new GameObject("Floating title",typeof(RectTransform)).GetComponent<RectTransform>();
             title.SetParent(Panel.transform,false);title.sizeDelta=new Vector2(1000,180);title.anchoredPosition=new Vector2(0,170);
-            // Small translucent silhouettes give a soft edge without full-screen bloom in VR.
-            for(int i=0;i<17;i++)
-            {
-                bool face=i==16;float angle=(i%8)*Mathf.PI/4;
-                float radius=i<8?8f:3f;
-                var text=Label("Lucky Dive Co.",Vector2.zero,new Vector2(1000,220),108,font,
-                    face?new Color(1f,.96f,.79f):new Color(.80f,.95f,1f,i<8?.065f:.15f));
-                text.name=face?"Pacifico title":"Title glow";text.transform.SetParent(title,false);
-                text.rectTransform.anchoredPosition=face?Vector2.zero:new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*radius;
-                text.horizontalOverflow=HorizontalWrapMode.Overflow;text.verticalOverflow=VerticalWrapMode.Overflow;
-            }
+            var text=Label("Lucky Dive Co.",Vector2.zero,new Vector2(1000,220),108,font,new Color(1f,.96f,.79f));
+            text.name="Pacifico title";text.transform.SetParent(title,false);
+            text.horizontalOverflow=HorizontalWrapMode.Overflow;text.verticalOverflow=VerticalWrapMode.Overflow;
         }
         void CaptureScenery()
         {

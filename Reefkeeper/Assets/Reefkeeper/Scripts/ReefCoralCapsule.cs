@@ -87,6 +87,8 @@ namespace Reefkeeper
             capsule.IgnoreSwimmer();
             issued[habitat] = capsule;
             habitat.SaveReloading += capsule.Discard;
+            // Only one capsule exists per habitat, so a hand-issued one also empties the scooter.
+            habitat.SetScooterCapsule(displayDock ? species : -1);
             return capsule;
         }
 

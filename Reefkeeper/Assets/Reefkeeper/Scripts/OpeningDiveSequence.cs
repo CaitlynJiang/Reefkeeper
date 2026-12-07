@@ -27,7 +27,7 @@ namespace Reefkeeper
         public Vector3 seatedEye = new Vector3(0, 16.57f, -14.47f);
         public Vector3 underwaterEye = new Vector3(-.456255f, 1.674831f, -17.225203f);
         public float underwaterHeading = 2.8949914f, desktopEntryPitch = 10.749868f;
-        public bool showSwimLesson;
+        public bool showSwimLesson = true;
         public bool earlyAccessOpening;
         public Material earlyAccessSky;
         public Font earlyAccessTitleFont;

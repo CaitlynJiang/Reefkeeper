@@ -83,6 +83,8 @@ namespace Reefkeeper
                 if (c.isTrigger || c.attachedRigidbody) continue;
                 candidate = c;
             }
+            // A pinch on a mature coral beside a solid nursery rack belongs to the harvest.
+            if (candidate && ShipwreckHabitat.Instance && ShipwreckHabitat.Instance.NearbyMatureCoral(point)) return null;
             return candidate;
         }
 

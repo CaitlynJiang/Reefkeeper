@@ -109,7 +109,7 @@ namespace Reefkeeper.Photos
         {
             // The opening moves/replaces the active view before swimming begins. Never show a
             // nearby-species hint or retain a viewfinder/flash while seated or during entry.
-            if (!Unlocked || opening && opening.State != OpeningDiveSequence.Phase.Swimming)
+            if (SwimLesson.UsingHandAuthoring || !Unlocked || opening && opening.State != OpeningDiveSequence.Phase.Swimming)
             {
                 HideImmediately();
                 return;

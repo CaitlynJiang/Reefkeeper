@@ -24,13 +24,13 @@ namespace Reefkeeper.Corals
         [Tooltip("The cabin to build; found by name when empty.")] public GameObject cabin;
         public string cabinName = "V4 Observation Cabin";
         [Header("Site")]
-        [Tooltip("Where both buildings stand, moved from the cabin's scene spot: x to the right and z away, as seen from the cat's stall (m).")]
-        public Vector3 siteShift = new Vector3(6.3f, 0f, 1.6f);
-        [Tooltip("Lift the floor so it clears the seabed and rocks under the whole deck.")] public bool fitToSeabed = true;
-        [Tooltip("Radius of the deck that must clear the rocks (m).")] public float deckRadius = 3.1f;
-        [Tooltip("The pier's length under the floor (m).")] public float pierLength = 2.2f;
-        [Header("Whale observatory")]
-        [Tooltip("Built in the cabin's place; loaded from Resources/Shop/WhaleObservatory when empty.")] public GameObject luxuryPrefab;
+        [Tooltip("Where both subs stand, moved from the old cabin's scene spot: x to the right and z away, as seen from the cat's stall (m).")]
+        public Vector3 siteShift = new Vector3(13.2f, 0f, -4.4f);
+        [Tooltip("Which way the subs lie (world yaw, degrees); their door side faces the stall at about 20.")] public float siteYaw = 20f;
+        [Tooltip("Tilt the subs to follow the slope of the sand, up to this many degrees.")] [Range(0, 20)] public float maxTilt = 10f;
+        [Header("Subs")]
+        [Tooltip("The observation sub for the first price; loaded from Resources/Shop/SubDeck_Basic when empty.")] public GameObject basicPrefab;
+        [Tooltip("The grand sub that replaces it; loaded from Resources/Shop/SubDeck_Lux when empty.")] public GameObject luxuryPrefab;
         [Tooltip("The poster picture once the cabin stands.")] public Material luxuryPicture;
         [Tooltip("Turn of the observatory about the cabin's spot (degrees).")] public float luxuryYaw = 0f;
         [Tooltip("Offset of the observatory's deck from the cabin's floor, in the cabin's space (m).")] public Vector3 luxuryOffset = Vector3.zero;
@@ -42,7 +42,11 @@ namespace Reefkeeper.Corals
         [Tooltip("How dull it sounds while facing away (Hz; lower is duller).")] [Min(300)] public float behindCutoff = 1500f;
         [Tooltip("How far above its place a piece starts (m).")] public float dropHeight = 1.6f;
         [Range(0, 1)] public float volume = .8f;
-        [Tooltip("Whale observatory: from the first post to the last lamp (s).")] [Min(6f)] public float deluxeSeconds = 24f;
+        [Tooltip("Grand sub: from the first leg to the last lamp (s).")] [Min(6f)] public float deluxeSeconds = 24f;
+        [Tooltip("Observation sub: from the first leg to the last lamp (s).")] [Min(6f)] public float basicSeconds = 17f;
+        [Header("Poster")]
+        [Tooltip("See-through material (URP Unlit, transparent) used while the player is inside the poster.")] public Material ghostTemplate;
+        [Tooltip("The poster goes see-through when the player's head comes this close (m).")] public float ghostDistance = .5f;
 
         public bool Built { get; private set; }
         public bool LuxuryBuilt { get; private set; }
@@ -52,14 +56,14 @@ namespace Reefkeeper.Corals
         sealed class Piece
         {
             public Transform t, holder; public Vector3 home, from, size; public Quaternion turn; public float start; public bool landed;
-            public string material;
+            public string material, source;
         }
 
         CoralShop shop;
         LuckyCatProgress progress;
         ReefScallopReward wallet;
         ShopPriceTag tag;
-        GameObject luxury, nextPoster, site;
+        GameObject luxury, nextPoster, site, oldCabin;
         Pose posterPose;
         float nextRefusal;
         readonly List<Mesh> madeMeshes = new List<Mesh>();
@@ -67,7 +71,7 @@ namespace Reefkeeper.Corals
         Mesh bubbleMesh;
         AudioSource sound, bed;
         AudioLowPassFilter soundFilter, bedFilter;
-        AudioClip knock, rumble, fanfare, call, clank, tick, whaleCall;
+        AudioClip knock, rumble, fanfare, call, clank, tick, ping, horn;
 
         /// <summary>Where the poster stands relative to the stall when a scene has none (the spot chosen in the editor).</summary>
         static readonly Vector3 SpotFromStall = new Vector3(-1.02f, -.45f, .76f);
@@ -113,21 +117,29 @@ namespace Reefkeeper.Corals
             if (!wallet) wallet = FindFirstObjectByType<ReefScallopReward>();
             if (!cabin) cabin = GameObject.Find(cabinName);
             if (!cabin || !poster) { gameObject.SetActive(false); return null; }
-            cabin.SetActive(false);
-            MoveSite();
-            site = cabin;
-            if (!luxuryPrefab) luxuryPrefab = Resources.Load<GameObject>("Shop/WhaleObservatory");
+            // The old scene cabin only marks the spot; the subs replace it.
+            oldCabin = cabin;
+            oldCabin.SetActive(false);
+            if (!basicPrefab) basicPrefab = Resources.Load<GameObject>("Shop/SubDeck_Basic");
+            if (!luxuryPrefab || luxuryPrefab.name != "SubDeck_Lux") luxuryPrefab = Resources.Load<GameObject>("Shop/SubDeck_Lux");
+            var spot = SitePose(oldCabin.transform.position);
+            if (basicPrefab)
+            {
+                cabin = Instantiate(basicPrefab, spot.position, spot.rotation, oldCabin.transform.parent);
+                cabin.name = "Observation sub (basic)";
+                cabin.SetActive(false);
+            }
             if (luxuryPrefab)
             {
-                var t = cabin.transform;
-                luxury = Instantiate(luxuryPrefab, t.TransformPoint(luxuryOffset), Quaternion.Euler(0, t.eulerAngles.y + luxuryYaw, 0), t.parent);
-                luxury.name = "Whale observatory (luxury)";
+                luxury = Instantiate(luxuryPrefab, spot.position, spot.rotation, oldCabin.transform.parent);
+                luxury.name = "Grand sub lounge (luxury)";
                 luxury.SetActive(false);
             }
+            site = cabin;
             // The second poster waits, hidden, where the first one stands.
             posterPose = new Pose(poster.transform.localPosition, poster.transform.localRotation);
             nextPoster = Instantiate(poster, poster.transform.parent);
-            nextPoster.name = "Poster (whale observatory)";
+            nextPoster.name = "Poster (grand sub lounge)";
             nextPoster.transform.SetLocalPositionAndRotation(posterPose.position, posterPose.rotation);
             if (luxuryPicture) foreach (var r in nextPoster.GetComponentsInChildren<MeshRenderer>(true)) if (r.name == "Picture") r.sharedMaterial = luxuryPicture;
             nextPoster.SetActive(false);
@@ -144,7 +156,7 @@ namespace Reefkeeper.Corals
             var body = go.AddComponent<Rigidbody>(); body.isKinematic = true; body.useGravity = false;
             var item = go.AddComponent<ShopCounterItem>();
             item.kind = kind; item.price = price; item.placeable = placeable; item.progress = progress;
-            item.label = luxury && Built ? "Whale observatory" : "Observation cabin";
+            item.label = luxury && Built ? "Grand sub lounge" : "Observation sub";
             item.selectEntered.AddListener(_ => Taken(item));
             item.outlineMaterial = shop.outline;
             item.interactionManager = shop.corals.GetComponent<UnityEngine.XR.Interaction.Toolkit.XRInteractionManager>();
@@ -159,34 +171,42 @@ namespace Reefkeeper.Corals
         }
 
         /// <summary>Picked up: pay and start building, or say how many scallops are missing and put it back.</summary>
-        /// <summary>Moves the cabin's spot by <see cref="siteShift"/> (off the shipwreck) and onto the seabed or rock below.</summary>
-        void MoveSite()
+        /// <summary>
+        /// Where the subs stand: the old cabin's spot moved by <see cref="siteShift"/> (off the shipwreck), turned to
+        /// <see cref="siteYaw"/>, on the sand and tilted to follow its slope (up to <see cref="maxTilt"/>), so neither end floats.
+        /// </summary>
+        Pose SitePose(Vector3 from)
         {
             var stall = GameObject.Find("CatStall");
-            var t = cabin.transform;
-            var p = t.position;
+            var p = from;
             if (stall && siteShift != Vector3.zero)
             {
                 var away = Vector3.ProjectOnPlane(p - stall.transform.position, Vector3.up).normalized;
                 var right = Vector3.Cross(Vector3.up, away);
-                p += right * siteShift.x + away * siteShift.z + Vector3.up * siteShift.y;
+                p += right * siteShift.x + away * siteShift.z;
             }
-            if (fitToSeabed)
-            {
-                float centre = Ground(p), rim = centre;
-                for (int a = 0; a < 16; a++)
-                    for (float r = 1f; r <= deckRadius; r += 1f)
-                        rim = Mathf.Max(rim, Ground(p + Quaternion.Euler(0, a * 22.5f, 0) * Vector3.forward * r));
-                if (centre > float.NegativeInfinity) p.y = Mathf.Max(centre + pierLength, rim + .4f);
-            }
-            t.position = p;
+            var yaw = Quaternion.Euler(0, siteYaw, 0);
+            Vector3 length = yaw * Vector3.forward, width = yaw * Vector3.right;
+            const float halfLength = 4.2f, halfWidth = 1.8f;
+            float front = Ground(p + length * halfLength), back = Ground(p - length * halfLength);
+            float left = Ground(p - width * halfWidth), rightSide = Ground(p + width * halfWidth), centre = Ground(p);
+            float pitch = Mathf.Clamp(Mathf.Atan2(front - back, halfLength * 2) * Mathf.Rad2Deg, -maxTilt, maxTilt);
+            float roll = Mathf.Clamp(Mathf.Atan2(rightSide - left, halfWidth * 2) * Mathf.Rad2Deg, -maxTilt, maxTilt);
+            var rotation = yaw * Quaternion.Euler(-pitch, 0, roll);
+            // rest on the highest ground under it, measured along the tilted floor
+            float lift = float.NegativeInfinity;
+            foreach (var (point, g) in new[] { (length * halfLength, front), (-length * halfLength, back), (-width * halfWidth, left), (width * halfWidth, rightSide), (Vector3.zero, centre) })
+                lift = Mathf.Max(lift, g - (rotation * Quaternion.Inverse(yaw) * point).y);
+            if (lift > float.NegativeInfinity) p.y = lift;
+            return new Pose(p, rotation);
         }
 
         float Ground(Vector3 p)
         {
             float best = float.NegativeInfinity;
             foreach (var h in Physics.RaycastAll(new Vector3(p.x, p.y + 30, p.z), Vector3.down, 60, ~0, QueryTriggerInteraction.Ignore))
-                if (!h.collider.transform.IsChildOf(cabin.transform) && !h.collider.GetComponentInParent<CharacterController>() && h.point.y > best) best = h.point.y;
+                if (!h.collider.transform.IsChildOf(oldCabin ? oldCabin.transform : cabin.transform) && !h.collider.GetComponentInParent<CharacterController>()
+                    && !h.collider.GetComponentInParent<ObservationCabinOffer>() && h.point.y > best) best = h.point.y;
             return best;
         }
 
@@ -259,11 +279,71 @@ namespace Reefkeeper.Corals
                 yield return null;
             }
             poster.transform.localScale = size;
-            shop.Speak($"Psst! There's a deluxe one now: a whale observatory, {luxuryPrice} scallops. See the new poster!", LuckyCat.Mood.Beckon, 6f);
+            shop.Speak($"Psst! There's a deluxe one now: the grand sub lounge, {luxuryPrice} scallops. See the new poster!", LuckyCat.Mood.Beckon, 6f);
+        }
+
+        readonly List<Collider> playerColliders = new List<Collider>();
+        float nextPlayerScan, ghost;
+        readonly Dictionary<Renderer, Material[]> solid = new Dictionary<Renderer, Material[]>();
+        readonly List<Material> ghostMaterials = new List<Material>();
+
+        /// <summary>The poster and its stand never push the player: no collisions with any of the player's colliders.</summary>
+        void KeepOutOfTheWay()
+        {
+            if (Time.time < nextPlayerScan) return;
+            nextPlayerScan = Time.time + 1f;
+            playerColliders.Clear();
+            foreach (var rig in FindObjectsByType<Unity.XR.CoreUtils.XROrigin>(FindObjectsSortMode.None)) playerColliders.AddRange(rig.GetComponentsInChildren<Collider>(true));
+            foreach (var motor in FindObjectsByType<DiveMotor>(FindObjectsSortMode.None)) playerColliders.AddRange(motor.GetComponentsInChildren<Collider>(true));
+            foreach (var mine in GetComponentsInChildren<Collider>(true))
+                foreach (var other in playerColliders) if (other && mine) Physics.IgnoreCollision(mine, other, true);
+        }
+
+        /// <summary>Swimming through the poster: it fades to a ghost instead of filling the view.</summary>
+        void Ghost()
+        {
+            var view = Camera.main;
+            if (!view || !poster || !ghostTemplate) return;
+            var box = poster.GetComponent<Collider>();
+            bool inside = false;
+            if (box)
+            {
+                var head = view.transform.position;
+                inside = Vector3.Distance(box.ClosestPoint(head), head) < ghostDistance;
+            }
+            float target = inside ? 1 : 0;
+            if (Mathf.Approximately(ghost, target)) return;
+            ghost = Mathf.MoveTowards(ghost, target, Time.deltaTime * 4);
+            if (ghost > 0 && solid.Count == 0)
+                foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (r.name == "Shop outline") continue;
+                    solid[r] = r.sharedMaterials;
+                    var mats = new Material[r.sharedMaterials.Length];
+                    for (int i = 0; i < mats.Length; i++)
+                    {
+                        var src = r.sharedMaterials[i];
+                        var m = new Material(ghostTemplate);
+                        if (src && src.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", src.GetTexture("_BaseMap"));
+                        m.SetColor("_BaseColor", src && src.HasProperty("_BaseColor") ? src.GetColor("_BaseColor") : Color.white);
+                        mats[i] = m; ghostMaterials.Add(m);
+                    }
+                    r.sharedMaterials = mats;
+                }
+            foreach (var m in ghostMaterials) { var c = m.GetColor("_BaseColor"); c.a = Mathf.Lerp(1, .18f, ghost); m.SetColor("_BaseColor", c); }
+            if (ghost <= 0)
+            {
+                foreach (var kv in solid) if (kv.Key) kv.Key.sharedMaterials = kv.Value;
+                solid.Clear();
+                foreach (var m in ghostMaterials) Destroy(m);
+                ghostMaterials.Clear();
+            }
         }
 
         void LateUpdate()
         {
+            KeepOutOfTheWay();
+            Ghost();
             if (!Item || tag == null) { tag?.Hide(); return; }
             var view = Camera.main;
             bool show = view && !Item.Owned && !Item.isSelected && (Item.Highlighted || Item.isHovered);
@@ -278,8 +358,8 @@ namespace Reefkeeper.Corals
         IEnumerator Build(GameObject target, bool deluxe)
         {
             StartCoroutine(PutAwayStand());
-            shop.Speak(deluxe ? "A whale observatory! Listen, they're starting over by the shipwreck!"
-                              : "Sold! Building starts now. Listen, it's over by the shipwreck!", LuckyCat.Mood.Happy, 6f);
+            shop.Speak(deluxe ? "The grand sub lounge! Listen, they're starting past the shipwreck!"
+                              : "Sold! Your sub is on its way. Listen, it's past the shipwreck!", LuckyCat.Mood.Happy, 6f);
             yield return new WaitForSeconds(.9f);
             site = target;
             foreach (var a in new[] { sound, bed }) if (a) a.transform.position = target.transform.position + Vector3.up;
@@ -299,7 +379,8 @@ namespace Reefkeeper.Corals
                     yield return null;
                 }
             }
-            if (deluxe) yield return DeluxeAssembly(target, pieces);
+            if (target.GetComponent<SubDeckDoor>()) yield return SubAssembly(target, pieces, deluxe);
+            else if (deluxe) yield return DeluxeAssembly(target, pieces);
             else
             {
             float elapsed = 0, lastKnock = -1, total = constructionSeconds + pieceSeconds + .3f, fall = pieceSeconds;
@@ -340,7 +421,8 @@ namespace Reefkeeper.Corals
             foreach (var p in pieces) if (p.t) Destroy(p.t.parent.gameObject);
             foreach (var m in madeMeshes) if (m) Destroy(m);
             madeMeshes.Clear();
-            if (deluxe) sound.PlayOneShot(whaleCall, volume);
+            sound.PlayOneShot(ping, volume);
+            if (deluxe) sound.PlayOneShot(horn, volume * .9f);
             sound.PlayOneShot(fanfare, volume);
             for (int i = 0; i < 60; i++) Puff(centre + Vector3.Scale(Random.onUnitSphere, new Vector3(2.4f, 1.7f, 2.4f)), 1, .1f);
             var scale = target.transform.localScale;
@@ -352,9 +434,11 @@ namespace Reefkeeper.Corals
             target.transform.localScale = scale;
             Physics.SyncTransforms();
             if (deluxe) LuxuryBuilt = true; else Built = true;
+            var door = target.GetComponent<SubDeckDoor>();
+            if (door) StartCoroutine(Welcome(door));
             yield return new WaitForSeconds(.6f);
-            shop.Speak(deluxe ? "Your whale observatory is ready. The best view on the reef!"
-                              : "Your observation cabin is ready. Swim over and take a seat!", LuckyCat.Mood.Happy, 6f);
+            shop.Speak(deluxe ? "Your grand sub lounge is ready. The best view on the reef!"
+                              : "Your observation sub is ready. Swim in through the side door!", LuckyCat.Mood.Happy, 6f);
             yield return new WaitForSeconds(3f);
             Building = false;
             if (bubbles) { Destroy(bubbles.gameObject); bubbles = null; }
@@ -363,7 +447,7 @@ namespace Reefkeeper.Corals
 
         // ---------------- the whale observatory's own assembly
 
-        enum Move { Rise, Spiral, Hinge, Drop, Draw, Bloom, Pop }
+        enum Move { Rise, Spiral, Hinge, Drop, Draw, Bloom, Pop, Slide, Inflate }
 
         sealed class Step
         {
@@ -480,6 +564,101 @@ namespace Reefkeeper.Corals
             sound.pitch = 1;
         }
 
+        /// <summary>
+        /// A sub goes together in its own order: the legs (or the copper tentacles) come up out of the sand, the floor and
+        /// seats settle, the hull panels slide in along the sub from both ends, the brass window frames open out from the
+        /// middle, the glass swells into place like a bubble, the tower and mast come down turning, the door shuts, and the
+        /// lamps blink on. Then a sonar ping (and, for the grand one, a horn) and the door opens to welcome the player.
+        /// </summary>
+        IEnumerator SubAssembly(GameObject target, List<Piece> pieces, bool deluxe)
+        {
+            var root = target.transform;
+            float k = (deluxe ? deluxeSeconds : basicSeconds) / 24f;
+            float top = 0;
+            foreach (var p in pieces) top = Mathf.Max(top, root.InverseTransformPoint(p.holder.position).y + p.size.y * .5f);
+            var groups = new Dictionary<string, List<Piece>>();
+            void Put(string g, Piece p) { if (!groups.TryGetValue(g, out var l)) groups[g] = l = new List<Piece>(); l.Add(p); }
+            foreach (var p in pieces)
+            {
+                var l = root.InverseTransformPoint(p.holder.position);
+                string m = p.material;
+                if (p.source.Contains("Door")) Put("door", p);
+                else if (m.Contains("Lamp")) Put("lamps", p);
+                else if (m.Contains("Glass")) Put("glass", p);
+                else if (l.y < top * .2f) Put("legs", p);
+                else if (l.y > top * .74f) Put("top", p);
+                else if (m.Contains("seat") || m.Contains("floor")) Put("inside", p);
+                else if (m.Contains("brass")) Put("frames", p);
+                else Put("hull", p);
+            }
+            List<Piece> G(string g) => groups.TryGetValue(g, out var l) ? l : new List<Piece>();
+            var steps = new List<Step>();
+            Step Add(Piece p, Move mv, float start, float length, AudioClip landing)
+            {
+                var st = new Step { p = p, move = mv, start = start * k, length = length * k, landing = landing, homePos = p.holder.position, homeRot = p.holder.rotation };
+                steps.Add(st);
+                return st;
+            }
+            void Spread(List<Piece> list, System.Comparison<Piece> order, Move mv, float from, float to, float each, AudioClip landing)
+            {
+                list.Sort(order);
+                for (int i = 0; i < list.Count; i++) Add(list[i], mv, Mathf.Lerp(from, to, list.Count > 1 ? i / (list.Count - 1f) : 0), each, landing);
+            }
+            float Z(Piece p) => root.InverseTransformPoint(p.holder.position).z;
+            float Y(Piece p) => root.InverseTransformPoint(p.holder.position).y;
+            var centre = root.TransformPoint(new Vector3(0, top * .45f, 0));
+
+            Spread(G("legs"), (a, b) => Mathf.Abs(Z(a)).CompareTo(Mathf.Abs(Z(b))), Move.Rise, 0, 2.8f, 1.3f, knock);
+            Spread(G("inside"), (a, b) => Y(a).CompareTo(Y(b)), Move.Rise, 2.6f, 5f, 1f, knock);
+            Spread(G("hull"), (a, b) => Mathf.Abs(Z(b)).CompareTo(Mathf.Abs(Z(a))), Move.Slide, 5f, 10.5f, 1.6f, clank);
+            foreach (var st in steps) if (st.move == Move.Slide) st.axis = root.forward * Mathf.Sign(Z(st.p) == 0 ? 1 : Z(st.p));
+            Spread(G("frames"), (a, b) => Mathf.Abs(Z(a)).CompareTo(Mathf.Abs(Z(b))), Move.Bloom, 10f, 13f, 1.1f, tick);
+            foreach (var st in steps) if (st.move == Move.Bloom) st.pivot = root.TransformPoint(new Vector3(0, top * .45f, Z(st.p)));
+            Spread(G("glass"), (a, b) => Y(a).CompareTo(Y(b)), Move.Inflate, 12.5f, 15f, 1.2f, null);
+            Spread(G("top"), (a, b) => Y(a).CompareTo(Y(b)), Move.Drop, 14.5f, 17.5f, 1.8f, clank);
+            foreach (var st in steps) if (st.move == Move.Drop) st.pivot = st.homePos;
+            Spread(G("door"), (a, b) => Y(a).CompareTo(Y(b)), Move.Pop, 18f, 19.2f, .9f, clank);
+            Spread(G("lamps"), (a, b) => Z(a).CompareTo(Z(b)), Move.Pop, 19.5f, 23f, .4f, tick);
+
+            float elapsed = 0, total = 24f * k + .6f, lastSound = -1;
+            foreach (var st in steps) { st.p.landed = true; st.p.t.gameObject.SetActive(false); }
+            while (elapsed < total)
+            {
+                elapsed += Time.deltaTime;
+                if (elapsed > total - 1.5f) bed.volume = Mathf.MoveTowards(bed.volume, 0, Time.deltaTime * volume * .4f);
+                foreach (var st in steps)
+                {
+                    if (st.landed) continue;
+                    float t = (elapsed - st.start) / st.length;
+                    if (t <= 0) continue;
+                    var go = st.p.t;
+                    if (!go.gameObject.activeSelf) go.gameObject.SetActive(true);
+                    Place(st, Mathf.Clamp01(t));
+                    if (t < 1) continue;
+                    st.landed = true;
+                    go.localPosition = Vector3.zero; go.localRotation = Quaternion.identity; go.localScale = Vector3.one;
+                    if (st.move != Move.Pop) Puff(st.homePos, 2, .3f);
+                    if (st.landing && elapsed - lastSound > (st.landing == tick ? .06f : .18f))
+                    {
+                        lastSound = elapsed;
+                        sound.transform.position = st.homePos;
+                        sound.pitch = st.landing == tick ? Random.Range(.9f, 1.35f) : Random.Range(.85f, 1.15f);
+                        sound.PlayOneShot(st.landing, volume * (st.landing == tick ? .55f : Random.Range(.6f, 1f)));
+                    }
+                }
+                yield return null;
+            }
+            sound.pitch = 1;
+            sound.transform.position = centre;
+        }
+
+        /// <summary>Done: the door folds down for a while to invite the player in, then follows the player's distance.</summary>
+        IEnumerator Welcome(SubDeckDoor door)
+        {
+            yield return new WaitForSeconds(.8f);
+            door.Show(true);
+        }
+
         /// <summary>Puts a piece where its move has it at <paramref name="c"/> (0 = start, 1 = home).</summary>
         void Place(Step st, float c)
         {
@@ -514,6 +693,10 @@ namespace Reefkeeper.Corals
                     pos = Vector3.LerpUnclamped(st.pivot, st.homePos, bounce); scale = Mathf.Lerp(.05f, 1, o); break;
                 case Move.Pop:
                     scale = Mathf.Max(0, bounce); break;
+                case Move.Slide:
+                    pos = st.homePos + st.axis * 5f * (1 - o) + Vector3.up * .4f * (1 - o); scale = Mathf.Lerp(.5f, 1, o); break;
+                case Move.Inflate:
+                    scale = Mathf.Max(.02f, bounce); pos = st.homePos + Vector3.up * .25f * (1 - o); break;
             }
             // the piece sits at its holder's origin: move it in the holder's space
             var h = st.p.holder;
@@ -628,7 +811,7 @@ namespace Reefkeeper.Corals
                     var away = Vector3.up * dropHeight + Vector3.ClampMagnitude(outward, 1.4f) * .7f;
                     pieces.Add(new Piece
                     {
-                        t = go.transform, holder = holder, material = material.name, size = Vector3.Scale(bounds.size, filter.transform.lossyScale),
+                        t = go.transform, holder = holder, material = material.name, source = filter.name, size = Vector3.Scale(bounds.size, filter.transform.lossyScale),
                         home = Vector3.zero, from = holder.InverseTransformVector(away),
                         turn = Quaternion.Euler(Random.Range(-50f, 50f), Random.Range(-70f, 70f), Random.Range(-50f, 50f)),
                     });
@@ -651,7 +834,7 @@ namespace Reefkeeper.Corals
         {
             knock = ReefPhotoSounds.BuildKnock(); rumble = ReefPhotoSounds.BuildRumble(4f);
             fanfare = ReefPhotoSounds.BuildDone(); call = ReefPhotoSounds.BuildCall();
-            clank = ReefPhotoSounds.BuildClank(); tick = ReefPhotoSounds.BuildTick(); whaleCall = ReefPhotoSounds.WhaleCall();
+            clank = ReefPhotoSounds.BuildClank(); tick = ReefPhotoSounds.BuildTick(); ping = ReefPhotoSounds.SonarPing(); horn = ReefPhotoSounds.SubHorn();
             sound = Source("Cabin building knocks", out soundFilter);
             bed = Source("Cabin building water", out bedFilter);
             bed.clip = rumble; bed.loop = true; bed.volume = 0;
@@ -757,7 +940,7 @@ namespace Reefkeeper.Corals
             if (bed) Destroy(bed.gameObject);
             foreach (var m in madeMeshes) if (m) Destroy(m);
             if (bubbleMesh) Destroy(bubbleMesh);
-            foreach (var c in new[] { knock, rumble, fanfare, call, clank, tick, whaleCall }) if (c) Destroy(c);
+            foreach (var c in new[] { knock, rumble, fanfare, call, clank, tick, ping, horn }) if (c) Destroy(c);
         }
     }
 }

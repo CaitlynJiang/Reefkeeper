@@ -94,6 +94,27 @@ namespace Reefkeeper.Corals
             if (Application.isPlaying) Object.Destroy(o); else Object.DestroyImmediate(o);
         }
 
+        internal static Bounds LocalBounds(Transform parent, Transform stage)
+        {
+            var bounds = new Bounds();
+            bool hasCorner = false;
+            if (!stage) return bounds;
+            foreach (var r in stage.GetComponentsInChildren<MeshRenderer>())
+            {
+                if (!r.enabled) continue;
+                var toParent = parent.worldToLocalMatrix * r.localToWorldMatrix;
+                var b = r.localBounds;
+                for (int corner = 0; corner < 8; corner++)
+                {
+                    var p = toParent.MultiplyPoint3x4(new Vector3((corner & 1) == 0 ? b.min.x : b.max.x,
+                        (corner & 2) == 0 ? b.min.y : b.max.y, (corner & 4) == 0 ? b.min.z : b.max.z));
+                    if (hasCorner) bounds.Encapsulate(p);
+                    else { bounds = new Bounds(p, Vector3.zero); hasCorner = true; }
+                }
+            }
+            return bounds;
+        }
+
         static Vector3 Divide(Vector3 a, Vector3 b) => new Vector3(a.x / b.x, a.y / b.y, a.z / b.z);
     }
 }

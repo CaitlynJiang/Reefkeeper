@@ -25,6 +25,9 @@ namespace Reefkeeper
         public Mesh pelletMesh;
         public int capacity = 60, pelletsPerDose = 12;
         public float pelletsPerSecond = 10f, pourAngle = 65f;
+        [Min(.01f)] public float hookSnapRadius = .22f;
+        const float HookHoldSeconds = .16f;
+        const float HookExitMargin = .05f;
         public float Remaining { get; private set; } = 1f;
         public bool Empty => remaining <= 0;
         public bool Pouring { get; private set; }
@@ -52,6 +55,9 @@ namespace Reefkeeper
         int remaining, nextPellet;
         float emission, shakeLeft, emptyRetryAt;
         bool wasAttempting, focused = true, selectionActive;
+        ReefCargoDock takenFromHook, nearbyHook;
+        IXRSelectInteractor waitForRelease;
+        float nearHookSince;
 
         protected override void Awake()
         {
@@ -78,7 +84,7 @@ namespace Reefkeeper
         }
 
         public override bool IsSelectableBy(IXRSelectInteractor interactor) =>
-            (!refill || refill.GiftAvailable) &&
+            !ReferenceEquals(interactor, waitForRelease) && (!refill || refill.GiftAvailable) &&
             (!ReefToolMenu.BlocksWorldInput || isSelected) &&
             (!ReefInput.TryGetBareHand(interactor, out int hand) || ReefHands.Get(hand).Pinch) &&
             (isSelected || !coralPickup || !coralPickup.CenterAimMode || ReferenceEquals(interactor, desktopHand)) && base.IsSelectableBy(interactor);
@@ -87,7 +93,12 @@ namespace Reefkeeper
             !ReefToolMenu.BlocksWorldInput && base.IsHoverableBy(interactor);
 
         protected override void OnSelectEntering(SelectEnterEventArgs args)
-        {if(CargoDock)CargoDock.Release();base.OnSelectEntering(args);}
+        {
+            takenFromHook = CargoDock;
+            nearbyHook = null;
+            if (CargoDock) CargoDock.Release();
+            base.OnSelectEntering(args);
+        }
         protected override void OnSelectEntered(SelectEnterEventArgs args)
         {
             base.OnSelectEntered(args);
@@ -107,11 +118,21 @@ namespace Reefkeeper
             foreach (var c in colliders) c.isTrigger = false;
             Pouring = false; emission = 0; wasAttempting = false;
             AnyHeld = false;
-            if (placed && !isSelected && !ReefCargoDock.TryStoreReleased(this)) refill.TryPlace(this);
+            nearbyHook = takenFromHook = null;
+            if (!placed || isSelected) return;
+            if (refill && refill.InRefillPosition(this)) refill.TryPlace(this);
+            else ReefCargoDock.TryStoreReleased(this);
         }
 
         void Update()
         {
+            if (waitForRelease != null)
+            {
+                if (waitForRelease is Object source && !source ||
+                    (ReefInput.TryGetBareHand(waitForRelease, out int handIndex)
+                        ? !ReefHands.Get(handIndex).Pinch : !waitForRelease.isSelectActive))
+                    waitForRelease = null;
+            }
             float dt = Time.deltaTime;
             bool usable = focused && !ReefToolMenu.BlocksWorldInput;
             var view = coralPickup.View;
@@ -160,6 +181,7 @@ namespace Reefkeeper
 
         void LateUpdate()
         {
+            UpdateHookSnap();
             shakeLeft = Mathf.Max(0, shakeLeft - Time.unscaledDeltaTime);
             float shake = shakeLeft > 0 ? Mathf.Sin(shakeLeft * 95) * .009f * Mathf.Clamp01(shakeLeft / .15f) : 0;
             var view = coralPickup.View;
@@ -173,7 +195,42 @@ namespace Reefkeeper
             meter.rotation = Quaternion.LookRotation(meter.position - view.transform.position, view.transform.up);
         }
 
-        bool Aimed(Camera view)
+        void UpdateHookSnap()
+        {
+            if (!Held || !focused || ReefToolMenu.BlocksWorldInput || Pouring ||
+                refill && refill.InRefillPosition(this) || interactorsSelecting.Count != 1)
+            {
+                nearbyHook = null;
+                return;
+            }
+
+            var interactor = interactorsSelecting[0];
+            if (ReefInput.TryGetBareHand(interactor, out int hand) && !ReefHands.Get(hand).Tracked)
+            {
+                nearbyHook = null;
+                return;
+            }
+
+            // Give the player room to lift the handle off this hook before its magnet re-arms.
+            var grip = attachTransform ? attachTransform.position : transform.position;
+            if (takenFromHook && Vector3.Distance(grip, takenFromHook.Hook.position) > hookSnapRadius + HookExitMargin)
+                takenFromHook = null;
+
+            var nearest = ReefCargoDock.NearestFree(this, takenFromHook);
+            if (nearest != nearbyHook)
+            {
+                nearbyHook = nearest;
+                nearHookSince = Time.unscaledTime;
+            }
+            if (!nearest || Time.unscaledTime - nearHookSince < HookHoldSeconds) return;
+
+            // Holding the same pinch through the snap must not immediately pick the box up again.
+            waitForRelease = interactor;
+            ReleaseForOtherActivity();
+            nearest.Store(this);
+        }
+
+        internal bool Aimed(Camera view)
         {
             int count = Physics.RaycastNonAlloc(new Ray(view.transform.position, view.transform.forward), hits, 3f, ~0, QueryTriggerInteraction.Ignore);
             Collider best = null; float distance = float.PositiveInfinity;
@@ -353,6 +410,8 @@ namespace Reefkeeper
         protected override void OnDisable()
         {
             ReleaseDesktop(); AnyHeld = false; Pouring = false;
+            waitForRelease = null;
+            nearbyHook = takenFromHook = null;
             if (meterCanvas) meterCanvas.enabled = false;
             base.OnDisable();
         }

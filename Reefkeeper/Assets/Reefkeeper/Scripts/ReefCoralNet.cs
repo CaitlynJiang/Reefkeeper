@@ -21,7 +21,7 @@ namespace Reefkeeper
 
         void LateUpdate()
         {
-            var item = dock ? dock.Occupant : null;
+            var item = dock ? dock.Occupant as ReefCoralFragment : null;
             if (!item)
             {
                 if (IsVisible) visual.SetActive(false);

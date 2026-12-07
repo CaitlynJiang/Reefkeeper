@@ -35,7 +35,7 @@ public static class CaptureTwoCoralNets
     var species=stock[i==0?0:Math.Min(3,stock.Length-1)];
     var coral=Object.Instantiate(species);coral.SetStage(mature ? coral.StageCount-1 : 0,false);
     item=CoralSeating.MakePickable(coral,pickup,shop.outline,pickup.GetComponent<XRInteractionManager>());item.leaveWhereReleased=true;CoralCart.IgnoreBodies(item);
-    if(!cargo.Display(item))throw new Exception("Dock unavailable");
+    if(!cargo.coralDock.Store(item))throw new Exception("Dock unavailable");
     await Task.Delay(1400);
     var bounds = new Bounds(cargo.coralDock.snapTarget.position,Vector3.zero);
     foreach(var renderer in item.GetComponentsInChildren<MeshRenderer>())
@@ -57,6 +57,6 @@ public static class CaptureTwoCoralNets
    }
    return result;
   }
-  finally{if(item){cargo.coralDock.Release();Object.Destroy(item.gameObject);}Object.Destroy(go);}
+  finally{if(item){if(cargo.coralDock.Occupant==item)cargo.coralDock.Release();Object.Destroy(item.gameObject);}Object.Destroy(go);}
  }
 }

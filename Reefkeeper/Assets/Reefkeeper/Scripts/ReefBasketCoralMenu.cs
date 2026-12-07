@@ -2,13 +2,11 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using Reefkeeper.Corals;
 using Reefkeeper.Hands;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using UnityEngine.XR;
-using UnityEngine.XR.Interaction.Toolkit;
 
 namespace Reefkeeper
 {
@@ -17,18 +15,16 @@ namespace Reefkeeper
     {
         public ReefScooterBasketLid lid;
         public ReefScooterCargo cargo;
-        ReefCoralFragment pending;
         public float distance = .85f, height = -.08f, metresPerUnit = .00125f;
         public static ReefBasketCoralMenu Active { get; private set; }
         static int closedFrame = -10;
         public static bool BlocksInput => Active || Time.frameCount <= closedFrame+1;
         public bool IsOpen => Active == this;
         public Canvas Canvas => canvas;
-        public int SpeciesCount => stock.Length;
-        public ReefCoralFragment LastTaken { get; private set; }
+        public int SpeciesCount => speciesIds.Length;
         readonly List<(RectTransform rect,Action action,Color color)> buttons = new List<(RectTransform,Action,Color)>();
-        CoralGrowth[] stock = Array.Empty<CoralGrowth>();
-        CoralShop shop;
+        int[] speciesIds = Array.Empty<int>();
+        ShipwreckHabitat habitat;
         ReefCoralPickup pickup;
         Canvas canvas;
         RectTransform page;
@@ -36,7 +32,7 @@ namespace Reefkeeper
         Font font;
         InputAction trigger,back;
         Camera view;
-        int pageIndex, hovered = -1;
+        int pageIndex, inventoryRevision, hovered = -1;
         bool released, taking, oldVisible, cursorSaved;
         float readyAt;
         CursorLockMode oldCursor;
@@ -52,11 +48,12 @@ namespace Reefkeeper
         public bool Open()
         {
             if(!isActiveAndEnabled || taking || ReefToolMenu.BlocksWorldInput || !Camera.main) return false;
-            shop=FindFirstObjectByType<CoralShop>();pickup=shop?shop.corals:null;
-            if(!pickup || pickup.Held)return false; // Never silently replace/destroy a carried coral.
-            var habitat=ShipwreckHabitat.Instance;
-            stock=(habitat?habitat.species:shop.stock).Where(c=>c).ToArray();
-            if(stock.Length==0)return false;
+            habitat = ShipwreckHabitat.Instance;
+            if (!habitat || habitat.Data == null || habitat.species == null) return false;
+            pickup = FindFirstObjectByType<ReefCoralPickup>();
+            if (!pickup || pickup.Held) return false;
+            speciesIds = Enumerable.Range(0, habitat.species.Length).Where(id => habitat.species[id]).ToArray();
+            if (SpeciesCount == 0) return false;
             if(Active && Active!=this)Active.Close();
             Active=this;pageIndex=0;hovered=-1;released=false;readyAt=Time.unscaledTime+.25f;
             if(lid && lid.scooter)lid.scooter.StopImmediately();
@@ -93,11 +90,13 @@ namespace Reefkeeper
             buttons.Clear();hovered=-1;
             if(page){page.gameObject.SetActive(false);Destroy(page.gameObject);}
             page=ReefCoralGrid.Button(canvas.transform,overlay,Vector2.zero,new Vector2(610,294),ReefCoralGrid.Paper);
-            ReefCoralGrid.Populate(page,overlay,font,stock.Length,pageIndex,
-                id=>Resources.Load<Texture2D>("DiveCards/CoralStickers/"+stock[id].name+"_S3"),
-                id=>CoralRules.DisplayName(stock[id].name),id=>true,id=>Take(id),Register);
+            inventoryRevision = habitat.Revision;
+            ReefCoralGrid.Populate(page, overlay, font, SpeciesCount, pageIndex,
+                i => habitat.Count(speciesIds[i]) > 0 ? habitat.Icon(speciesIds[i]) : null,
+                i => habitat.Name(speciesIds[i]) + " x" + habitat.Count(speciesIds[i]),
+                i => habitat.Count(speciesIds[i]) > 0, i => Take(i), Register);
             AddButton("Previous",new Vector2(-235,-121),new Vector2(90,29),()=>{pageIndex=Mathf.Max(0,pageIndex-1);Rebuild();});
-            AddButton("Next",new Vector2(-130,-121),new Vector2(90,29),()=>{pageIndex=(pageIndex+1)%Mathf.CeilToInt(stock.Length/6f);Rebuild();});
+            AddButton("Next",new Vector2(-130,-121),new Vector2(90,29),()=>{pageIndex=(pageIndex+1)%Mathf.CeilToInt(SpeciesCount/6f);Rebuild();});
             AddButton("×",new Vector2(275,121),new Vector2(38,34),Close);
         }
         void Register(RectTransform rect,Action action)=>buttons.Add((rect,action,rect.GetComponent<Image>().color));
@@ -127,47 +126,29 @@ namespace Reefkeeper
         }
         public bool Take(int id)
         {
-            if(!IsOpen || taking || !pickup || pickup.Held || !cargo || !cargo.CanDisplay || id<0 || id>=stock.Length)return false;
-            var habitat = ShipwreckHabitat.Instance;
-            int species = habitat && habitat.Data != null ? habitat.Id(stock[id].name) : -1;
-            if (species >= 0 && habitat.Count(species) > 0)
-            {
-                if (!ReefCoralCapsule.CanIssue(habitat)) return false;
-                taking = true;
-                LastTaken = null;
-                Close();
-                StartCoroutine(DisplayAfterClose(null, habitat, species));
-                return true;
-            }
-            taking=true;
-            // Seedlings in the prototype basket are separate from the harvested inventory.
-            var coral=Instantiate(stock[id],view.transform.TransformPoint(new Vector3(.2f,-.15f,.5f)),Quaternion.identity);
-            coral.name=stock[id].name;coral.SetStage(0,false);
-            var fragment=CoralSeating.MakePickable(coral,pickup,shop.outline,pickup.GetComponent<XRInteractionManager>());
-            fragment.pinchToHold=true;fragment.leaveWhereReleased=true;CoralCart.IgnoreBodies(fragment);
-            fragment.gameObject.SetActive(false);
-            pending=fragment;LastTaken=fragment;Close();StartCoroutine(DisplayAfterClose(fragment));return true;
+            if (!IsOpen || taking || !pickup || pickup.Held || !cargo || !cargo.CanDisplay ||
+                id < 0 || id >= SpeciesCount || !habitat) return false;
+            int species = speciesIds[id];
+            if (habitat.Count(species) < 1 || !ReefCoralCapsule.CanIssue(habitat)) return false;
+
+            taking = true;
+            Close();
+            StartCoroutine(DisplayAfterClose(species, habitat.Data));
+            return true;
         }
-        IEnumerator DisplayAfterClose(ReefCoralFragment fragment, ShipwreckHabitat habitat = null, int species = -1)
+        IEnumerator DisplayAfterClose(int species, ShipwreckHabitat.State selectedSave)
         {
-            // Keep the new object hidden until the physical lid finishes closing.
-            var selectedSave = habitat ? habitat.Data : null;
-            yield return null;yield return null;
-            while(lid && lid.isActiveAndEnabled && !lid.IsClosed)yield return null;
-            if (habitat && habitat.Data == selectedSave && lid && lid.IsClosed && cargo) cargo.DisplayMature(habitat, species);
-            else if(fragment && lid && lid.IsClosed && cargo && cargo.CanDisplay)
-            {
-                fragment.gameObject.SetActive(true);
-                if(!cargo.Display(fragment))Destroy(fragment.gameObject);
-            }
-            else if(fragment)Destroy(fragment.gameObject);
-            pending=null;
-            taking=false;
+            yield return null;
+            while (lid && lid.isActiveAndEnabled && !lid.IsClosed) yield return null;
+            if (habitat && habitat.Data == selectedSave && lid && lid.isActiveAndEnabled && lid.IsClosed && cargo)
+                cargo.DisplayMature(habitat, species);
+            taking = false;
         }
         void Update()
         {
             if(!IsOpen)return;
-            if(ReefSaveSlotMenu.BlocksInput || !Camera.main){Close();return;}
+            if(ReefSaveSlotMenu.BlocksInput || !Camera.main || !habitat || habitat.Data == null){Close();return;}
+            if (inventoryRevision != habitat.Revision) Rebuild();
             if(Keyboard.current?.escapeKey.wasPressedThisFrame==true || back.WasPressedThisFrame()){Close();return;}
             bool held,pressed;int hit=-1;
             if(XRSettings.isDeviceActive)
@@ -207,7 +188,7 @@ namespace Reefkeeper
         }
         void OnApplicationFocus(bool focused){if(!focused && IsOpen)Close();}
         void LateUpdate(){if(IsOpen){view=Camera.main;PositionPanel(false);}}
-        void OnDisable(){Close();StopAllCoroutines();if(pending)Destroy(pending.gameObject);pending=null;taking=false;trigger.Disable();back.Disable();}
+        void OnDisable(){Close();StopAllCoroutines();taking=false;trigger.Disable();back.Disable();}
         void OnDestroy(){Close();trigger.Dispose();back.Dispose();if(canvas)Destroy(canvas.gameObject);if(overlay)Destroy(overlay);}
     }
 }

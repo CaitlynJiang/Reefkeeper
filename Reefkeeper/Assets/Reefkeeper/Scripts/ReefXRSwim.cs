@@ -34,6 +34,17 @@ namespace Reefkeeper
         public float glideHoldSeconds = 0.35f;
         [Tooltip("Glide speed as a fraction of cruise speed.\n滑行速度")]
         public float glideSpeed = 0.55f;
+
+        // Debug A/B, toggled from the dive card ("Glide: OLD/NEW"). OLD: the 0.4 m drop test above.
+        // NEW: open hand, in front of the head and above an angle below the head's level horizon.
+        public static bool AngleGlide;
+        [Tooltip("NEW glide: lowest palm angle below the head's level horizon (degrees).\n新滑行：手掌低于头部水平线的最大角度")]
+        public float glideMinElevation = -40f;
+        [Tooltip("NEW glide: palm at least this far in front of the head, along the level view (m).\n新滑行：手掌至少在头前方多远")]
+        public float glideMinFront = 0.25f;
+        public struct GlideProbe { public bool tracked, busy, open, armOut; public float distance, drop, elevation, front, speed, held; }
+        /// <summary>Per-hand numbers behind the glide test (0 = left, 1 = right), for the debug readout.</summary>
+        public static readonly GlideProbe[] Probes = new GlideProbe[2];
         public Vector3 Velocity { get; private set; }
         /// <summary>True while an outstretched hand is gliding.</summary>
         public bool Gliding { get; private set; }
@@ -68,7 +79,7 @@ namespace Reefkeeper
 
         void Update()
         {
-            if(ReefBasketCoralMenu.BlocksInput)
+            if(ReefBasketCoralMenu.BlocksInput || SwimLesson.UsingHandAuthoring)
             {
                 Velocity=Vector3.zero;Gliding=GlidingTogether=Braking=false;
                 surfaceHold.ReleaseAll();surfaceHold.RequireNewStroke();
@@ -126,6 +137,7 @@ namespace Reefkeeper
             for (int i = 0; i < 2; i++)
             {
                 var hand = Hands.ReefHands.Get(i);
+                Probes[i] = new GlideProbe { tracked = hand.Tracked, busy = hand.Tracked };
                 // A hand that pinches, grips or holds something is working, not swimming.
                 if (!hand.Tracked || hand.Grab || i == 0 && hand.MiddlePinch || Photos.ReefPhotoMode.OwnsHands || Hands.ReefInput.HandBusy(i) || DiveCardMock.Instance && DiveCardMock.Instance.OwnsHand(i)) { hadPalm[i] = false; glideHeld[i] = 0; continue; }
                 // A hand reaching for something it can grab is not swimming: an open palm pushed
@@ -142,9 +154,18 @@ namespace Reefkeeper
                 Vector3 palmFacing = space.TransformDirection(hand.Palm.rotation * Vector3.down);
                 thrust += StrokeThrust(space.TransformVector(palmVelocity[i]), palmFacing, strokeMinSpeed) * strokeGain;
 
-                bool armOut = relative.magnitude > glideReach && relative.y > -restingHandDrop && palmVelocity[i].magnitude < 0.25f;
+                float palmSpeed = palmVelocity[i].magnitude;
+                // Head frame without pitch/roll: looking down at the lap must not put the lap "in front".
+                Vector3 level = Vector3.ProjectOnPlane(view.transform.localRotation * Vector3.forward, Vector3.up);
+                float front = level.sqrMagnitude > 1e-4f ? Vector3.Dot(relative, level.normalized) : relative.z;
+                float elevation = relative.sqrMagnitude > 1e-6f ? Mathf.Asin(Mathf.Clamp(relative.normalized.y, -1f, 1f)) * Mathf.Rad2Deg : 0f;
+                bool armOut = AngleGlide
+                    ? relative.magnitude > glideReach && hand.Open && front > glideMinFront && elevation > glideMinElevation && palmSpeed < 0.25f
+                    : relative.magnitude > glideReach && relative.y > -restingHandDrop && palmSpeed < 0.25f;
                 glideHeld[i] = armOut ? glideHeld[i] + dt : 0;
                 if (glideHeld[i] >= glideHoldSeconds) glide += space.TransformDirection(hand.Palm.rotation * Vector3.forward);
+                Probes[i] = new GlideProbe { tracked = true, open = hand.Open, armOut = armOut, distance = relative.magnitude,
+                    drop = relative.y, elevation = elevation, front = front, speed = palmSpeed, held = glideHeld[i] };
             }
             if (thrust.sqrMagnitude > 0) Velocity = Vector3.ClampMagnitude(Velocity + thrust * Mathf.Min(dt, 0.05f), strokeMaxSpeed);
             Gliding = glide.sqrMagnitude > 0.01f;
@@ -228,7 +249,7 @@ namespace Reefkeeper
 
         public void MovePropelled(Vector3 velocity, float dt)
         {
-            if(ReefBasketCoralMenu.BlocksInput){ClearPropulsionVelocity();return;}
+            if(ReefBasketCoralMenu.BlocksInput || SwimLesson.UsingHandAuthoring){ClearPropulsionVelocity();return;}
             Braking = false;
             Velocity = velocity;
             body.center = transform.InverseTransformPoint(view.transform.position);
