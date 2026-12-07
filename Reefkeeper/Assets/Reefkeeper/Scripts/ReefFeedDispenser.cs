@@ -23,7 +23,9 @@ namespace Reefkeeper
         public Transform visual, nozzle, flap;
         public Material pelletMaterial, meterMaterial;
         public Mesh pelletMesh;
-        public int capacity = 60, pelletsPerDose = 12;
+        public int capacity = 60, pelletsPerDose = 6;
+        [Min(0f), Tooltip("Extra feeding tolerance around each planted coral, in metres. Does not enlarge physical colliders.")]
+        public float feedingPadding = .08f;
         public float pelletsPerSecond = 10f, pourAngle = 65f;
         [Min(.01f)] public float hookSnapRadius = .22f;
         const float HookHoldSeconds = .16f;
@@ -347,11 +349,36 @@ namespace Reefkeeper
                     if (hits[h].distance < best) { best = hits[h].distance; closest = c; }
                 }
                 p.life -= dt;
-                if (closest) { AcceptPellet(CoralAt(closest)); p.life = 0; }
+                var nearbyCoral = NearbyFeedingTarget(p.visual.position, move, best);
+                if (nearbyCoral) { AcceptPellet(nearbyCoral); p.life = 0; }
+                else if (closest) { AcceptPellet(CoralAt(closest)); p.life = 0; }
                 p.visual.position += move;
                 if (p.life <= 0) p.visual.gameObject.SetActive(false);
                 pellets[i] = p;
             }
+        }
+
+        // Extend only the feeding target. Keep grab/touch and player collision unchanged,
+        // and never accept a target behind the first solid hit along the pellet's path.
+        CoralNurture NearbyFeedingTarget(Vector3 start, Vector3 move, float obstructionDistance)
+        {
+            if (!planting || feedingPadding <= 0f || move.sqrMagnitude <= 0f) return null;
+            var ray = new Ray(start, move.normalized);
+            float nearest = Mathf.Min(move.magnitude + .006f, obstructionDistance);
+            CoralNurture result = null;
+            foreach (var target in planting.Planted)
+            {
+                if (!target || !target.isActiveAndEnabled || !target.Ready || target.Paused ||
+                    !target.TryGetComponent<Collider>(out var collider) || !collider.enabled) continue;
+                var bounds = collider.bounds;
+                bounds.Expand(Mathf.Max(0f, feedingPadding) * 2f);
+                float distance = 0f;
+                if (!bounds.Contains(start) && !bounds.IntersectRay(ray, out distance)) continue;
+                if (distance > nearest) continue;
+                nearest = distance;
+                result = target;
+            }
+            return result;
         }
 
         static CoralNurture CoralAt(Collider c)
