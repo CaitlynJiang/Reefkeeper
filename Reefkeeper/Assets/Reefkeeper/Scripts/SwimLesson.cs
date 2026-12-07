@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
@@ -60,12 +61,14 @@ namespace Reefkeeper
         DiveMotor desktop;
         Camera view;
         Text headingLabel, actionLabel;
+        CanvasGroup textGroup;   // fades the card's text between steps
+        bool modelsOpen, modelsClosed, modelsArticulated, modelsPending, finished;
         static readonly Color HintYellow = new Color(.953f, .808f, .388f);
         static readonly Color Cream = new Color(.97f, .93f, .81f);
         static readonly Color Success = new Color(.55f, 1f, .84f);
         Vector3 previousPosition;
         int step, shownMode = -1, shownStep = -1;
-        float progress, phase, pause;
+        float progress, phase, pause, reveal;
 
         /// <summary>Raised when the last step is done.</summary>
         public static event System.Action Completed;
@@ -135,6 +138,12 @@ namespace Reefkeeper
                 lesson.replayRigs = new[] { models.Create(0, root.transform), models.Create(1, root.transform) };
             lesson.ShowModels(false, false);
             lesson.BuildInstructionCard();
+            if (mode == LessonMode.Practice)
+            {
+                // Fade the first instruction in rather than popping it up.
+                lesson.textGroup.alpha = 0;
+                lesson.reveal = ReefUITiming.Get.stepFadeInSeconds;
+            }
             if (mode == LessonMode.Record) lesson.StartTake();
             if (mode == LessonMode.Compare)
             {
@@ -155,6 +164,8 @@ namespace Reefkeeper
             if (!active) return;
             var lesson = active;
             active = null;
+            // Stopped during the closing card: the lesson was still completed.
+            if (lesson.finished) { lesson.finished = false; Completed?.Invoke(); }
             // Hide immediately, even if the next toggle happens before deferred destruction.
             lesson.gameObject.SetActive(false);
             Destroy(lesson.gameObject);
@@ -190,8 +201,14 @@ namespace Reefkeeper
             }
             var font = hud && hud.font ? hud.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             var bold = hud && hud.boldFont ? hud.boldFont : font;
-            headingLabel = CardLabel(rect, "Direction", 30, 54, 40, bold, HintYellow);
-            actionLabel = CardLabel(rect, "Action", -26, 58, 32, font, Cream);
+            var text = new GameObject("Text", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
+            text.SetParent(rect, false);
+            text.anchorMin = Vector2.zero; text.anchorMax = Vector2.one;
+            text.offsetMin = text.offsetMax = Vector2.zero;
+            textGroup = text.GetComponent<CanvasGroup>();
+            textGroup.interactable = false; textGroup.blocksRaycasts = false;
+            headingLabel = CardLabel(text, "Direction", 30, 54, 40, bold, HintYellow);
+            actionLabel = CardLabel(text, "Action", -26, 58, 32, font, Cream);
         }
 
         internal static Text CardLabel(RectTransform card, string name, float y, float height, int size, Font font, Color color)
@@ -242,25 +259,18 @@ namespace Reefkeeper
             var heading = Quaternion.Euler(0, view.transform.eulerAngles.y, 0);
             var local = Quaternion.Inverse(heading) * delta;
             var velocity = Quaternion.Inverse(heading) * (desktop ? desktop.Velocity : xr.Velocity);
+            var timing = ReefUITiming.Get;
             if (pause > 0)
             {
+                // "Well done!" stays, then fades out. The next step waits on an empty card (see reveal).
                 pause -= dt;
+                textGroup.alpha = Mathf.Clamp01(pause / timing.stepFadeOutSeconds);
                 if (pause > 0) return;
                 step++;
-                if (step == Steps.Length)
-                {
-                    headingLabel.text = "Enjoy Diving";
-                    headingLabel.color = Success;
-                    headingLabel.alignment = TextAnchor.MiddleCenter;
-                    headingLabel.rectTransform.anchoredPosition = Vector2.zero;
-                    actionLabel.enabled = false;
-                    ShowModels(false, false);
-                    Destroy(gameObject, 1.5f);
-                    enabled = false;
-                    Completed?.Invoke();
-                    return;
-                }
+                if (step == Steps.Length) { Finish(); return; }
                 progress = phase = 0;
+                ShowModels(false, false);
+                reveal = timing.stepGapSeconds + timing.stepFadeInSeconds;
             }
 
             bool simulator = xr && xr.simulator && xr.simulator.manipulatingFPS;
@@ -285,7 +295,24 @@ namespace Reefkeeper
                 actionLabel.text = hint;
                 actionLabel.color = Cream;
                 shownStep = step; shownMode = mode;
-                ShowModels(!stop || playingTake != null, stop && playingTake == null, playingTake != null);
+                modelsOpen = !stop || playingTake != null;
+                modelsClosed = stop && playingTake == null;
+                modelsArticulated = playingTake != null;
+                modelsPending = reveal > timing.stepFadeInSeconds;
+                if (!modelsPending) ShowModels(modelsOpen, modelsClosed, modelsArticulated);
+            }
+            if (reveal > 0)
+            {
+                // A short empty pause to get ready, then the next instruction fades in.
+                reveal -= dt;
+                textGroup.alpha = 1 - Mathf.Clamp01(reveal / timing.stepFadeInSeconds);
+                if (reveal > timing.stepFadeInSeconds) return;
+                if (modelsPending)
+                {
+                    modelsPending = false;
+                    replayStart = Time.unscaledTime;
+                    ShowModels(modelsOpen, modelsClosed, modelsArticulated);
+                }
             }
 
             phase = Mathf.Repeat(phase + dt / 1.65f, 1f);
@@ -295,6 +322,7 @@ namespace Reefkeeper
             else if (current.direction == Vector3.back) ShowBackStroke();
             else ShowDirectionalStroke(-current.direction);
 
+            if (reveal > 0) return;   // still fading in: swimming does not count yet
             if (DiveCardMock.Instance && DiveCardMock.Instance.IsOpen && step >= 3) return;
             if (stop)
             {
@@ -314,7 +342,38 @@ namespace Reefkeeper
         {
             actionLabel.text = "Well done!";
             actionLabel.color = Success;
-            pause = .65f;
+            textGroup.alpha = 1;
+            reveal = 0;
+            var timing = ReefUITiming.Get;
+            pause = timing.wellDoneSeconds + timing.stepFadeOutSeconds;
+        }
+
+        void Finish()
+        {
+            headingLabel.text = "Enjoy Diving";
+            headingLabel.color = Success;
+            headingLabel.alignment = TextAnchor.MiddleCenter;
+            headingLabel.rectTransform.anchoredPosition = Vector2.zero;
+            actionLabel.enabled = false;
+            ShowModels(false, false);
+            enabled = false;
+            finished = true;
+            StartCoroutine(Farewell());
+        }
+
+        IEnumerator Farewell()
+        {
+            var timing = ReefUITiming.Get;
+            yield return new WaitForSeconds(timing.stepGapSeconds * .5f);
+            for (float a = 0; a < 1; a += Time.deltaTime / timing.stepFadeInSeconds) { textGroup.alpha = a; yield return null; }
+            textGroup.alpha = 1;
+            yield return new WaitForSeconds(timing.finishSeconds);
+            for (float a = 1; a > 0; a -= Time.deltaTime / timing.fadeOutSeconds) { textGroup.alpha = a; yield return null; }
+            textGroup.alpha = 0;
+            // The tour waits for this, so its first card never covers "Enjoy Diving".
+            finished = false;
+            Completed?.Invoke();
+            Destroy(gameObject);
         }
 
         void ShowModels(bool open, bool closed, bool articulated = false)

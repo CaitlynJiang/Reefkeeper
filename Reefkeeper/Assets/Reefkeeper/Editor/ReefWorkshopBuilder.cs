@@ -71,8 +71,8 @@ namespace Reefkeeper.Editor
             rack.transform.position = new Vector3(0, hit.point.y, -13);
             var steel = Material("RackSteel", new Color(0.32f, 0.37f, 0.36f), 0.5f, 0.3f);
             var algae = Material("RackAlgae", new Color(0.2f, 0.25f, 0.075f));
-            var wood = Material("BrushHandle", new Color(0.46f, 0.29f, 0.12f));
-            var bristles = Material("BrushBristles", new Color(0.75f, 0.74f, 0.57f));
+            var wood = Material("BrushHandle", new Color(.87f, .70f, .48f));
+            var bristles = Material("BrushBristles", new Color(.96f, .86f, .66f));
             foreach (float x in new[] { -1.1f, 1.1f }) foreach (float z in new[] { -0.55f, 0.55f })
                 Cube("Rack leg", rack.transform, new Vector3(x, 0.6f, z), new Vector3(0.055f, 1.2f, 0.055f), steel);
             foreach (float x in new[] { -1.1f, 1.1f })
@@ -100,11 +100,17 @@ namespace Reefkeeper.Editor
             var brush = new GameObject("Restoration brush");
             brush.transform.SetParent(workshop.transform, false);
             brush.transform.position = rack.transform.position + new Vector3(0.6f, 1.43f, -0.76f);
-            Cube("Wooden handle", brush.transform, new Vector3(0, 0, 0.02f), new Vector3(0.04f, 0.045f, 0.3f), wood);
-            Cube("Brush head", brush.transform, new Vector3(0, 0, 0.27f), new Vector3(0.18f, 0.04f, 0.14f), wood);
-            Cube("Bristles", brush.transform, new Vector3(0, -0.05f, 0.27f), new Vector3(0.17f, 0.07f, 0.13f), bristles);
+            void BrushPart(string label, string mesh, Vector3 position, Vector3 size, Material material)
+            {
+                var part = Cube(label, brush.transform, position, size, material);
+                part.GetComponent<MeshFilter>().sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(
+                    "Assets/Reefkeeper/Generated/" + mesh + ".asset");
+            }
+            BrushPart("Wooden handle", "BrushWoodGrip", new Vector3(0, 0, .015f), new Vector3(.057f, .034f, .26f), wood);
+            BrushPart("Brush head", "BrushWoodBack", new Vector3(0, 0, .295f), new Vector3(.108f, .034f, .30f), wood);
+            BrushPart("Bristles", "BrushFibreTufts", new Vector3(0, -.051f, .294f), new Vector3(.114f, .068f, .309f), bristles);
             var tip = new GameObject("Bristle contact point").transform;
-            tip.SetParent(brush.transform, false); tip.localPosition = new Vector3(0, -0.086f, 0.27f);
+            tip.SetParent(brush.transform, false); tip.localPosition = new Vector3(0, -.085f, .294f);
             var body = brush.AddComponent<Rigidbody>(); body.useGravity = false; body.mass = 0.16f;
             body.linearDamping = 8; body.angularDamping = 8; body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             var grip = new GameObject("Grip pose").transform; grip.SetParent(brush.transform, false);

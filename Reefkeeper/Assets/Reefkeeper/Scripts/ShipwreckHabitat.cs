@@ -181,7 +181,7 @@ namespace Reefkeeper
         public void Say(string text)
         {
             Notice = text;
-            noticeUntil = Time.unscaledTime + 5;
+            noticeUntil = Time.unscaledTime + ReefUITiming.Get.Hold(5, text);
         }
 
         public bool Harvest(CoralNurture nurture)

@@ -51,6 +51,8 @@ namespace Reefkeeper.Corals
         GameObject tailObject;
         Material dialogueOverlay;
         bool spatialBubble, positionedBubble;
+        string shownLine = "";
+        float swapGapLeft = -1;
 
         void Awake()
         {
@@ -180,7 +182,7 @@ namespace Reefkeeper.Corals
 
         void UpdateBubble()
         {
-            string line = shop ? shop.Line : "";
+            string line = BubbleLine(shop ? shop.Line : "");
             var view = planting && planting.corals ? planting.corals.View : null;
             bool spatial = UnityEngine.XR.XRSettings.isDeviceActive;
 #if UNITY_EDITOR
@@ -190,7 +192,7 @@ namespace Reefkeeper.Corals
             if (spatial)
             {
                 bool show = line.Length > 0 && view;
-                bubbleGroup.alpha = Mathf.MoveTowards(bubbleGroup.alpha, show ? 1 : 0, Time.unscaledDeltaTime * 6);
+                bubbleGroup.alpha = ReefUITiming.Get.Fade(bubbleGroup.alpha, show, Time.unscaledDeltaTime);
                 if (!view) return;
                 if (show)
                 {
@@ -216,7 +218,7 @@ namespace Reefkeeper.Corals
                 var uiCamera = worldHud && worldHud.InWorld ? view : null;
                 visible = screen.z > 0 && RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screen, uiCamera, out local);
             }
-            bubbleGroup.alpha = Mathf.MoveTowards(bubbleGroup.alpha, visible ? 1 : 0, Time.unscaledDeltaTime * 6);
+            bubbleGroup.alpha = ReefUITiming.Get.Fade(bubbleGroup.alpha, visible, Time.unscaledDeltaTime);
             if (!visible) return;
             bubbleLine.text = line;
             float height = Mathf.Ceil(bubbleLine.preferredHeight);
@@ -227,6 +229,31 @@ namespace Reefkeeper.Corals
             local.x = Mathf.Clamp(local.x, -half.x + 50, half.x - 290);
             local.y = Mathf.Clamp(local.y, -half.y + 10, half.y - bubble.sizeDelta.y - 10);
             bubble.anchoredPosition = local + half;
+        }
+
+        /// <summary>
+        /// The line the bubble should show now. A new line never replaces the old one in place:
+        /// the old text fades out, the bubble stays empty for a moment, then the new line fades in.
+        /// Returns "" while the bubble should be fading out (it keeps the old text until then).
+        /// </summary>
+        string BubbleLine(string line)
+        {
+            if (line == shownLine) { swapGapLeft = -1; return line; }
+            if (line.Length == 0)
+            {
+                if (bubbleGroup.alpha <= 0) shownLine = "";
+                return "";
+            }
+            if (shownLine.Length > 0 && bubbleGroup.alpha > 0) return "";
+            if (shownLine.Length > 0)
+            {
+                if (swapGapLeft < 0) swapGapLeft = ReefUITiming.Get.gapSeconds;
+                swapGapLeft -= Time.unscaledDeltaTime;
+                if (swapGapLeft > 0) return "";
+            }
+            swapGapLeft = -1;
+            shownLine = line;
+            return line;
         }
 
         void SetSpatialBubble(bool spatial)
