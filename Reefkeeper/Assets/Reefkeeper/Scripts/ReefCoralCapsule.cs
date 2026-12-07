@@ -40,10 +40,12 @@ namespace Reefkeeper
             (!issued.TryGetValue(habitat, out var previous) || !previous || !previous.isActiveAndEnabled ||
              previous.IsSpent || (!previous.IsHeld && !previous.IsFlying && previous.releaseFrame != Time.frameCount));
 
-        public static ReefCoralCapsule Create(ShipwreckHabitat habitat, int species, ReefCargoDock displayDock)
+        internal ShipwreckHabitat Owner => habitat;
+
+        public static ReefCoralCapsule Create(ShipwreckHabitat habitat, int species, ReefCargoDock displayDock, Pose? spawn = null)
         {
             if (!CanIssue(habitat) || habitat.Count(species) < 1 || habitat.species == null || species < 0 || species >= habitat.species.Length ||
-                !habitat.species[species] || (!displayDock && !Camera.main)) return null;
+                !habitat.species[species] || (!displayDock && spawn == null && !Camera.main)) return null;
             if (issued.TryGetValue(habitat, out var previous) && previous && previous.isActiveAndEnabled && !previous.IsSpent)
             {
                 if (displayDock && previous.dock == displayDock && previous.Species == species) return previous;
@@ -78,6 +80,8 @@ namespace Reefkeeper
                 capsule.mountedContacts.Capture(item.transform);
                 capsule.FollowHook();
             }
+            else if (spawn is Pose pose)
+                item.transform.SetPositionAndRotation(pose.position, pose.rotation);
             else
             {
                 var view = Camera.main.transform;
@@ -119,6 +123,8 @@ namespace Reefkeeper
             if (!args.isCanceled) releaseFrame = Time.frameCount;
             base.OnSelectExited(args);
             if (!isSelected) hitVolume.isTrigger = false;
+            // Let go over the scooter basket: back into storage (inventory was never spent).
+            if (!args.isCanceled && !isSelected) ReefScooterCargo.TryDeposit(this);
         }
 
         void IgnoreSwimmer()
@@ -204,6 +210,7 @@ namespace Reefkeeper
         {
             if (!DesktopHeld || direction.sqrMagnitude < .0001f) return;
             DesktopHeld = false;
+            if (ReefScooterCargo.TryDeposit(this)) return;
             flight.Launch(direction.normalized * flight.maximumSpeed);
         }
 
@@ -235,7 +242,7 @@ namespace Reefkeeper
             Destroy(gameObject);
         }
 
-        void Discard()
+        internal void Discard()
         {
             gameObject.SetActive(false);
             Destroy(gameObject);

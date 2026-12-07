@@ -39,6 +39,7 @@ namespace Reefkeeper.Corals
             "FingerCoral" => "Finger Coral",
             "PolypPillar_Coral" => "Coral Polyp Pillar",
             "PolypPillar_Pink" => "Pink Polyp Pillar",
+            "RedCoral" => "Red Coral",
             "TendrilCoral" => "Tendril Coral",
             "TubeSponge_Blossom" => "Blossom Tube Sponge",
             "TubeSponge_Lemon" => "Lemon Tube Sponge",

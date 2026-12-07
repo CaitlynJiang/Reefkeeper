@@ -86,15 +86,15 @@ public static class CheckCoralCapsule
         var habitat = ShipwreckHabitat.Instance;
         if (delivered == null)
         {
-            Require(habitat.Count(index) == 0 && !menu.Take(index) && lid.IsOpen, "Empty basket species could be dispensed");
+            Require(habitat.Count(index) == 0 && !menu.TakeGrown(index) && lid.IsOpen, "Empty basket species could be dispensed");
             menu.Close();
             await Wait(() => lid.IsClosed && !ReefToolMenu.BlocksWorldInput, "Lid did not close after rejecting empty stock");
             return;
         }
-        if (index < 6)
+        if (menu.StockedCount <= 6)
             Require(menu.Canvas.GetComponentsInChildren<UnityEngine.UI.RawImage>().Any(i => i.texture == habitat.Icon(index)),
                 "Harvested species did not show its mature sticker");
-        Require(menu.Take(index), "Grid refused selection " + index);
+        Require(menu.TakeGrown(index), "Grid refused selection " + index);
         Require(!menu.IsOpen && !lid.IsOpen, "Grid or lid stayed open");
         await Wait(() => lid.IsClosed && delivered(), "Selection did not appear when the lid closed");
     }
@@ -204,10 +204,11 @@ public static class CheckCoralCapsule
             Require(habitat.Count(species) == 1, "Second pinch duplicated harvest");
             habitat.ReloadSave();
             Require(habitat.Count(species) == 1, "Harvest did not survive reloading isolated save");
-            await Choose(lid, species, () => right.HasMountedCapsule);
+            await Choose(lid, species, () => cargo.Capsule);
             var ball = cargo.Capsule;
-            Require(ball && ball.MountedDock == right && left.Occupant == feed && habitat.Count(species) == 1,
-                "Issuing adult displaced the fertilizer or debited stock early");
+            Require(ball && !ball.IsMounted && left.Occupant == feed && !right.Occupant && habitat.Count(species) == 1,
+                "Adult capsule was hooked, displaced the fertilizer or debited stock early");
+            RequireBesideBasket(ball, cargo);
             var hit = FindDeckHits(habitat)[0];
             Throw(ball, hit.point + Vector3.up * .30f, Vector3.down);
             await Wait(() => habitat.Data.plants.Count == 1, "Thrown harvested specimen did not plant");
@@ -269,6 +270,14 @@ public static class CheckCoralCapsule
         }
         finally { card.SetOpen(false); }
         await Wait(() => !DiveCardMock.BlocksControls, "Closing journal left controls blocked");
+    }
+
+    static void RequireBesideBasket(ReefCoralCapsule capsule, ReefScooterCargo cargo)
+    {
+        var mouth = cargo.Mouth;
+        Require(mouth, "Basket mouth not found");
+        float distance = Vector3.Distance(capsule.transform.position, mouth.position);
+        Require(distance > cargo.depositRadius && distance < .5f, "Capsule not beside the basket (" + distance.ToString("F2") + " m from its mouth)");
     }
 
     static void Throw(ReefCoralCapsule capsule, Vector3 origin, Vector3 direction)
@@ -381,9 +390,9 @@ public static class CheckCoralCapsule
             Require(!cargo.Capsule && !cargo.coralDock.Occupant && habitat.Count(young) == 0, "Zero-stock specimen was dispensed");
             await Choose(lid, adult, () => cargo.Capsule);
             var ball = cargo.Capsule;
-            Require(!cargo.coralDock.Occupant && ball.IsMounted && ball.Species == adult && habitat.Count(adult) == 2, "Adult was not correctly issued on the hook");
-            foreach (var c in ball.GetComponentsInChildren<Collider>(true))
-                Require(c.excludeLayers.value == -1 && c.includeLayers.value == 0, "Mounted capsule has push contacts");
+            Require(!cargo.coralDock.Occupant && !ball.IsMounted && ball.Species == adult && habitat.Count(adult) == 2,
+                "Adult was not spawned free beside the basket");
+            RequireBesideBasket(ball, cargo);
             var sticker = ball.GetComponentsInChildren<MeshRenderer>().FirstOrDefault(r => r.name == "Species sticker");
             var props = new MaterialPropertyBlock();
             Require(sticker && sticker.enabled, "Missing sticker renderer");
@@ -391,8 +400,17 @@ public static class CheckCoralCapsule
             Require(props.GetTexture("_MainTex") == habitat.Icon(adult), "Wrong coral sticker");
             await Task.Delay(1500);
             var focus = Vector3.Lerp(ball.transform.position, cargo.transform.position, .38f);
-            Capture(cam, focus, cargo.transform.TransformDirection(new Vector3(.42f, .28f, -.91f)), "mounted");
+            Capture(cam, focus, cargo.transform.TransformDirection(new Vector3(.42f, .28f, -.91f)), "beside-basket");
             Capture(cam, ball.transform.position, ball.transform.TransformDirection(new Vector3(.12f, .12f, -.40f)), "sticker");
+            // Let go over the basket mouth: the capsule goes back into storage, stock unchanged.
+            ball.GrabDesktop();
+            Require(ball.DesktopHeld, "Spawned capsule could not be picked up");
+            SetBallPosition(ball, cargo.Mouth.position);
+            ball.ThrowDesktop(Vector3.down);
+            await Wait(() => !ball, "Capsule released over the basket was not stored");
+            Require(habitat.Count(adult) == 2 && habitat.ScooterCapsule < 0 && !cargo.Capsule, "Storing a capsule changed stock");
+            await Choose(lid, adult, () => cargo.Capsule);
+            ball = cargo.Capsule;
             var table = fakeTable.AddComponent<BoxCollider>();
             fakeTable.transform.position = new Vector3(100, 30, 100);
             table.size = new Vector3(2, .2f, 2);
@@ -442,7 +460,7 @@ public static class CheckCoralCapsule
             Require(habitat.Retrieve(1) && habitat.Count(adult) == 1, "Could not return planted adult to collection");
             habitat.ReloadSave();
             Require(habitat.Count(adult) == 1 && habitat.Data.plants.Count == 2, "Retrieval did not persist");
-            return "PASS: zero-stock rejection, purchased shop seed and fertilizer side by side, growing all nursery stages, mature hand pinch on the canopy, saved harvest, right adult capsule, harvest-to-deck throw, debug grants, migration, mounted contacts, missed and occupied throws, retrieval and reload. Deck hits " + targets[0].point + " and " + targets[1].point;
+            return "PASS: zero-stock rejection, purchased shop seed and fertilizer side by side, growing all nursery stages, mature hand pinch on the canopy, saved harvest, adult capsule spawned free beside the basket and stored back over its mouth, harvest-to-deck throw, debug grants, migration, missed and occupied throws, retrieval and reload. Deck hits " + targets[0].point + " and " + targets[1].point;
         }
         finally
         {
