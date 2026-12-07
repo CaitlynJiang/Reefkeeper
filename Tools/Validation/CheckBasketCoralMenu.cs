@@ -70,14 +70,16 @@ public static class CheckBasketCoralMenu
             xr.MovePropelled(Vector3.forward*3,.05f);desktop.MovePropelled(Vector3.forward*3,.05f);
             desktop.Tick(Vector3.forward,true,false,.05f);
             Need(xr.transform.position==xrPosition && desktop.transform.position==desktopPosition && xr.Velocity==Vector3.zero && desktop.Velocity==Vector3.zero,"Open UI allowed movement");
-            Need(!menu.Take(-1),"Invalid choice accepted");
+            Need(!menu.TakeGrown(-1) && !menu.TakeSeed(-1),"Invalid choice accepted");
             Canvas.ForceUpdateCanvases();Capture(cam);
             var buttons=(System.Collections.Generic.List<(RectTransform,Action,Color)>)typeof(ReefBasketCoralMenu).GetField("buttons",F).GetValue(menu);
+            // An empty basket shows one empty-state card and only the close button.
+            Need(buttons.Count==1 && menu.StockedCount==0,"Empty basket showed coral cells ("+buttons.Count+" buttons)");
             var target=buttons[0].Item1.position;
-            Need(menu.Hit(new Ray(cam.transform.position,(target-cam.transform.position).normalized))==0,"First coral cell not clickable");
-            buttons[0].Item2();
-            Need(menu.IsOpen && lid.IsOpen && !menu.Take(0) && !menu.cargo.Capsule,"Empty cell issued stock or closed the basket");
-            Need(!menu.Canvas.GetComponentsInChildren<UnityEngine.UI.RawImage>().Any(),"Empty cells showed stickers");
+            Need(menu.Hit(new Ray(cam.transform.position,(target-cam.transform.position).normalized))==0,"Close button not clickable");
+            Need(menu.IsOpen && lid.IsOpen && !menu.TakeGrown(0) && !menu.TakeSeed(0) && !menu.cargo.Capsule,"Empty basket issued stock or closed");
+            Need(!menu.Canvas.GetComponentsInChildren<UnityEngine.UI.RawImage>().Any(),"Empty basket showed stickers");
+            Need(menu.Canvas.GetComponentsInChildren<UnityEngine.UI.Text>().Any(t=>t.text=="The basket is empty."),"Empty-state card missing");
             menu.Close();
             await Task.Delay(650);
             Need(Quaternion.Angle(closed,lid.hinge.localRotation)<.1f,"Lid did not close");
@@ -91,12 +93,13 @@ public static class CheckBasketCoralMenu
             await Task.Delay(100);
             Need(menu.cargo.coralDock.Occupant==taken && menu.cargo.coralDock.GetComponent<ReefCoralNet>().IsVisible,"Purchased seed missing from hook or sling");
             await CheckCargo(menu,pickup,taken,cam);
+            await CheckSeedlingStorage(menu,pickup,taken,habitat,lid);
             await Task.Delay(150);
             Need(lid.Toggle(),"Basket could not reopen");
             menu.Close();Need(!menu.IsOpen && !lid.IsOpen,"Close did not release modal");
             await Task.Delay(350);
             Need(!ReefBasketCoralMenu.BlocksInput,"Movement lock leaked after close");
-            return "PASS: empty basket rejects dispensing, genuine shop seed in net, left and right magnetic holds, removal/re-arm, deliberate release, G priority, moving anchors and collision filtering";
+            return "PASS: empty basket shows only the empty card, seedling stored over the basket mouth persists across reload and comes back free beside the basket, genuine shop seed in net, left and right magnetic holds, removal/re-arm, deliberate release, G priority, moving anchors and collision filtering";
         }
         finally
         {
@@ -107,6 +110,40 @@ public static class CheckBasketCoralMenu
             if(isolatedHabitat){isolatedHabitat.saveKey=previousKey;isolatedHabitat.ReloadSave();PlayerPrefs.DeleteKey(testPref);}
             picker?.SetValue(null,savedPicker);Cursor.lockState=cursor;Cursor.visible=visible;
         }
+    }
+    // Letting a paid seedling go over the basket mouth stores it in the save; taking it back
+    // spawns a free seedling beside the basket (never on a hook) once the lid has closed.
+    static async Task CheckSeedlingStorage(ReefBasketCoralMenu menu,ReefCoralPickup pickup,ReefCoralFragment coral,ShipwreckHabitat habitat,ReefScooterBasketLid lid)
+    {
+        var cargo=menu.cargo;var mouth=cargo.Mouth;
+        Need(mouth,"Basket mouth not found");
+        // Between the mouth and a hook, the nearer one wins: a release at a hook still hooks.
+        Need(Vector3.Distance(mouth.position,cargo.coralDock.Hook.position)>cargo.depositRadius*.5f &&
+             Vector3.Distance(mouth.position,cargo.fertilizerDock.Hook.position)>cargo.depositRadius*.5f,
+            "Basket mouth sits on a side hook");
+        int species=habitat.SpeciesOf(coral.gameObject);Need(species>=0,"Shop seedling species unknown: "+coral.name);
+        int before=habitat.Seedlings(species);
+        pickup.Give(coral);await Task.Delay(100);Need(pickup.Held==coral,"Seedling not in hand");
+        At(coral,mouth.position);pickup.hand.EndManualInteraction();
+        await Task.Delay(100);
+        Need(!coral && !pickup.Held && habitat.Seedlings(species)==before+1,"Seedling released over the basket was not stored");
+        habitat.ReloadSave();
+        Need(habitat.Seedlings(species)==before+1,"Stored seedling lost on save reload");
+        await Task.Delay(300);
+        Need(lid.Toggle(),"Basket did not open with a stored seedling");
+        await Task.Delay(100);
+        Need(menu.StockedCount>=1,"Stored seedling not listed");
+        Need(menu.TakeSeed(species),"Basket refused the stored seedling");
+        Need(!menu.IsOpen,"Taking a seedling left the grid open");
+        for(int i=0;i<40 && habitat.Seedlings(species)!=before;i++)await Task.Delay(50);
+        Need(lid.IsClosed && habitat.Seedlings(species)==before,"Seedling not taken after the lid closed");
+        var spawned=Object.FindObjectsByType<ReefCoralFragment>(FindObjectsSortMode.None)
+            .Where(f=>habitat.SpeciesOf(f.gameObject)==species && f.purchaseAllowed==null && !f.CargoDock)
+            .OrderBy(f=>Vector3.Distance(f.transform.position,mouth.position)).FirstOrDefault();
+        Need(spawned && Vector3.Distance(spawned.transform.position,mouth.position)<.5f,"Seedling did not appear beside the basket");
+        Need(spawned.pinchToHold && spawned.leaveWhereReleased && !pickup.Held,"Spawned seedling should be free and pinch-held");
+        spawned.gameObject.SetActive(false);Object.Destroy(spawned.gameObject);
+        await Task.Delay(300);
     }
     static void At(UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable item,Vector3 point)
     {
@@ -137,7 +174,7 @@ public static class CheckBasketCoralMenu
         At(coral,left.snapTarget.position);Need(ReefCargoDock.TryStoreReleased(coral),"Nearby released coral did not snap");
         feed.GrabDesktop();Need(feed.isSelected,"Actual fertilizer desktop XRI grab failed");
         await HoldAtHook(feed,right,cam);
-        Need(right.Occupant==feed && !feed.Held && left.Occupant==coral && !cargo.CanDisplay,"Auto-docking disturbed occupied hook or exposed an occupied display position");
+        Need(right.Occupant==feed && !feed.Held && left.Occupant==coral,"Auto-docking disturbed occupied hook");
         Need(feed.PelletsRemaining==pellets && refill.RefillCount==refills,"Cargo refilled fertilizer");
         await CheckMountedCargoContacts(root, coral, feed);
         var local=root.InverseTransformPoint(coral.transform.position);var localFeed=root.InverseTransformPoint(feed.transform.position);

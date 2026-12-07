@@ -38,6 +38,7 @@ namespace Reefkeeper
         public void DropHeld()
         {
             var fragment=TakeHeld();if(!fragment)return;
+            if(ReefScooterCargo.TryDeposit(fragment))return;
             if(ReefCargoDock.TryStoreReleased(fragment))return;
             foreach(var c in fragment.colliders)if(c)c.isTrigger=false;
         }

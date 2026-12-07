@@ -81,6 +81,10 @@ namespace Reefkeeper
         protected override void OnSelectExited(SelectExitEventArgs args)
         {
             base.OnSelectExited(args);
+            // The basket stores corals before a side hook gets a chance at them.
+            if(!args.isCanceled && !isSelected && owner && !owner.ReleasingForOtherAction &&
+                ReefScooterCargo.TryDeposit(this))
+                return;
             if(!args.isCanceled && !isSelected && owner && !owner.ReleasingForOtherAction &&
                 ReefCargoDock.TryStoreReleased(this))
             {owner.ForgetStored(this);return;}
