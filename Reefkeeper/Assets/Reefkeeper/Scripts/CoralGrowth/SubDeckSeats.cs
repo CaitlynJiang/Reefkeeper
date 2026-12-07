@@ -11,22 +11,22 @@ namespace Reefkeeper.Corals
 {
     /// <summary>
     /// The sub's seats. Point at one (or reach it) and it lights up with "Pinch to sit"; pinch (desktop: G) and the
-    /// view dips to dark, the player is seated looking out of the windows, and the view slowly drifts along the glass
-    /// for a while (gentle: a few degrees a second). Then it dips again and the player stands beside the seat with
-    /// control back. Pinching or moving a stick ends the view early.
+    /// view dips to dark and the player is seated facing the windows. The seat never moves or turns the view (that made
+    /// people sick); the player looks around with their own head. "Pinch again to leave" (desktop: G) dips again and
+    /// they stand beside the seat with control back.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class SubDeckSeats : MonoBehaviour
     {
-        [Tooltip("Seconds of the slow viewing shot.")] [Min(3)] public float viewSeconds = 14f;
-        [Tooltip("How far the view turns either side while seated (degrees).")] [Range(0, 60)] public float sweep = 28f;
-        [Tooltip("How far the view glides along the sub (m).")] [Range(0, 2)] public float glide = .7f;
         [Tooltip("Eye height above the seat (m).")] public float eyeHeight = .75f;
         [Tooltip("Seconds for each dip to dark.")] public float fadeSeconds = .35f;
         [Tooltip("The first time the player sits here (per save), close the eyes and roll the credits before the view.")]
         public bool firstSitCredits;
 
         public static bool Seated { get; private set; }
+        bool leaveAsked;
+        /// <summary>Stand up from the seat (same as pinching again).</summary>
+        public void Leave() { leaveAsked = true; }
 
         readonly List<XRSimpleInteractable> seats = new List<XRSimpleInteractable>();
         TextMesh hint;
@@ -122,33 +122,27 @@ namespace Reefkeeper.Corals
             var b = seat.colliders[0].bounds;
             var eye = new Vector3(b.center.x, b.min.y + .12f + eyeHeight, b.center.z);
             var outward = BestView(eye, b);
-            var along = Vector3.Cross(Vector3.up, outward).normalized;   // the glide runs along the glass in front
             // sit on the half of the seat that faces that way (a long sofa has its backrest down the middle)
             var reach = transform.InverseTransformVector(b.extents); var dirLocal = transform.InverseTransformDirection(outward);
             eye += outward * (.5f * Mathf.Abs(Vector3.Dot(new Vector3(Mathf.Abs(reach.x), 0, Mathf.Abs(reach.z)), new Vector3(Mathf.Abs(dirLocal.x), 0, Mathf.Abs(dirLocal.z)))) - .1f);
 
-            Vector3 Look(float u)
-            {
-                var l = Quaternion.AngleAxis(Mathf.Lerp(-sweep, sweep, u), Vector3.up) * outward;
-                return Quaternion.AngleAxis(-6f * Mathf.Sin(u * Mathf.PI), Vector3.Cross(Vector3.up, l)) * l;   // a little upward look in the middle
-            }
-            Vector3 Eye(float u) => eye + along * Mathf.Lerp(-glide * .5f, glide * .5f, u);
-
             // first time in the grand sub: the eyes close slowly, the credits roll, and they open on the view
             bool credits = firstSitCredits && !SubDeckCredits.Seen;
             yield return Fade(view, 0, 1, credits ? 1.2f : fadeSeconds);
-            Place(view, rig, motor, Eye(0), Look(0));
-            if (credits) yield return SubDeckCredits.Roll(view, Eye(0), Look(0));
+            Place(view, rig, motor, eye, outward);
+            if (credits) yield return SubDeckCredits.Roll(view, eye, outward);
             yield return Fade(view, 1, 0, credits ? 1.8f : fadeSeconds);
 
-            // the slow look out of the windows: a gentle turn from one side to the other and a short glide along the glass
-            for (float t = 0; t < viewSeconds; t += Time.deltaTime)
+            // seated: a fixed view out of the window until the player asks to leave
+            var leave = LeaveHint(eye, outward);
+            leaveAsked = false;
+            for (float t = 0; ; t += Time.deltaTime)
             {
-                if (t > 1f && Interrupted()) break;
-                float u = Mathf.SmoothStep(0, 1, t / viewSeconds);
-                Place(view, rig, motor, Eye(u), Look(u), rig != null);
+                if (leave) leave.color = new Color(1f, .95f, .8f, Mathf.Clamp01(t / .6f) * Mathf.Lerp(.95f, .55f, Mathf.Clamp01((t - 5f) / 2f)));
+                if (leaveAsked || (t > .6f && Interrupted())) break;
                 yield return null;
             }
+            if (leave) Destroy(leave.gameObject);
 
             yield return Fade(view, 0, 1);
             Place(view, rig, motor, new Vector3(b.center.x, b.max.y + 1.1f, b.center.z) - outward * .55f, outward);
@@ -197,9 +191,24 @@ namespace Reefkeeper.Corals
             return best;
         }
 
+        /// <summary>"Pinch again to leave", low in front of the seated eye, under the window view.</summary>
+        TextMesh LeaveHint(Vector3 eye, Vector3 forward)
+        {
+            if (!hint) return null;
+            var t = Instantiate(hint.gameObject, transform).GetComponent<TextMesh>();
+            t.name = "Leave hint";
+            t.text = ReefInput.HandsMode ? "Pinch again to leave" : UnityEngine.XR.XRSettings.isDeviceActive ? "Pull the trigger to leave" : "G: leave";
+            t.characterSize = .007f;
+            t.transform.position = eye + forward * 1.1f + Vector3.down * .42f;
+            t.transform.rotation = Quaternion.LookRotation(t.transform.position - eye, Vector3.up);
+            t.color = new Color(1, 1, 1, 0);
+            t.gameObject.SetActive(true);
+            return t;
+        }
+
         static bool Interrupted()
         {
-            if (ReefInput.HandsMode) return ReefHands.Get(0).PinchDown || ReefHands.Get(1).PinchDown;
+            if (UnityEngine.XR.XRSettings.isDeviceActive) return ReefInput.UseDown(0) || ReefInput.UseDown(1);
             var k = Keyboard.current;
             if (k != null && (k.gKey.wasPressedThisFrame || k.escapeKey.wasPressedThisFrame || k.wKey.isPressed || k.sKey.isPressed)) return true;
             var pad = Gamepad.current;
