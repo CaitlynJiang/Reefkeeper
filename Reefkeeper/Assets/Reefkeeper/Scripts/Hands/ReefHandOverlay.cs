@@ -160,7 +160,7 @@ namespace Reefkeeper.Hands
             if (Time.unscaledTime >= nextReadout)
             {
                 float cm = Vector3.Distance(joints[thumb], joints[index])*100f;
-                label.text = $"{cm:F1} cm  {(state.Pinch ? "PINCH" : state.MiddlePinch ? "MIDDLE" : state.Fist ? "FIST" : "—")}";
+                label.text = $"{cm:F1} cm  {(state.Stroking ? "STROKE" : state.Pinch ? "PINCH" : state.MiddlePinch ? "MIDDLE" : state.Fist ? "FIST" : "—")}";
                 label.color = state.Pinch ? Pinched : tint;
             }
         }
