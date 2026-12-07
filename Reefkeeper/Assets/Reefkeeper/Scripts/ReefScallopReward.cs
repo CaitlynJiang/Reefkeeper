@@ -28,6 +28,7 @@ namespace Reefkeeper
         public event Action<int> Spent;
 
         const int PoolSize = 18;
+        static readonly Color32 BalanceCream = new Color32(255, 243, 218, 255);
         const int MaxPaidShells = 30; // a dear purchase pays several scallops per shell, so it doesn't count down for ages
         sealed class Batch { public int remaining, step = 1; public Vector3 origin; public bool spend; }
         sealed class Flight
@@ -155,7 +156,7 @@ namespace Reefkeeper
                 Mathf.Clamp(target.y,.6f,.9f)-.5f));
             shortfall=Mathf.MoveTowards(shortfall,0,dt*1.6f);
             counter.anchoredPosition=destination+new Vector2(Mathf.Sin(Time.unscaledTime*45)*7*shortfall,0);
-            number.color=Color.Lerp(new Color32(255,194,172,255),new Color32(240,96,84,255),Mathf.Clamp01(shortfall*1.5f));
+            number.color=Color.Lerp(BalanceCream,new Color32(240,96,84,255),Mathf.Clamp01(shortfall*1.5f));
             counter.localScale=Vector3.one*(vr?vrCounterScale:1)*(1+.14f*Mathf.Sin(pulse*Mathf.PI*.5f));
             Vector3 end=FlightDestination(camera);
             spawnWait=Mathf.Max(0,spawnWait-dt);
@@ -295,11 +296,12 @@ namespace Reefkeeper
             var badge=Icon("Scallop",counter,52);badge.rectTransform.anchoredPosition=new Vector2(-26,0);
             counterIcon=badge.rectTransform;
             var label=Rect("Balance",counter,new Vector2(125,52));label.anchoredPosition=new Vector2(56,0);
-            number=label.gameObject.AddComponent<Text>();var hud=GetComponent<ReefCleaningHUD>();
-            number.font=Resources.Load<Font>("ScallopReward/LilitaOne-Regular");
-            if(!number.font)number.font=hud?(hud.boldFont?hud.boldFont:hud.font):Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            number.fontSize=32;number.resizeTextForBestFit=true;number.resizeTextMinSize=18;number.resizeTextMaxSize=32;
-            number.alignment=TextAnchor.MiddleLeft;number.color=new Color32(255,194,172,255);number.material=overlay;
+            number=label.gameObject.AddComponent<Text>();
+            number.font=Resources.Load<Font>("ScallopReward/Nunito-ExtraBold");
+            number.fontSize=42;
+            number.horizontalOverflow=HorizontalWrapMode.Overflow;
+            number.verticalOverflow=VerticalWrapMode.Overflow;
+            number.alignment=TextAnchor.MiddleLeft;number.color=BalanceCream;number.material=overlay;
             number.raycastTarget=false;number.text=DisplayedBalance.ToString();
             var outline=label.gameObject.AddComponent<Outline>();outline.effectColor=new Color(.1f,.22f,.25f,.85f);outline.effectDistance=new Vector2(1.3f,-1.3f);
             for(int i=0;i<PoolSize;i++)

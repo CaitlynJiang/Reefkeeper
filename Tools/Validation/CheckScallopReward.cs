@@ -50,7 +50,8 @@ public static class CheckScallopReward
    Need(angles.Length==6&&Get<Sprite>(reward,"shell")==angles[2],"Six angles or upper-right counter selection missing");
    foreach(var angle in angles)Need(angle&&angle.texture==angles[0].texture,"Angles do not share one texture");
    var number=Get<Text>(reward,"number");
-   Need(number.font.name=="LilitaOne-Regular"&&((Color32)number.color).Equals(new Color32(255,194,172,255)),"Selected font or peach color missing");
+   Need(number.font && number.font.name=="Nunito-ExtraBold" && number.fontSize==42 && !number.resizeTextForBestFit,"Expected fixed-size Nunito ExtraBold balance");
+   Need(((Color32)number.color).Equals(new Color32(255,243,218,255)),"Expected cream balance digits");
    algae.ApplyStroke(100,CleaningToolKind.Brush);Need(reward.Balance==0,"Programmatic setup clear awarded currency");
    algae.ResetDirt();Clean(shop.scraper,algae);Need(reward.Balance==0&&!algae.Complete,"Wrong tool earned reward");
    Clean(shop.brush,algae);Need(algae.Complete&&reward.Balance==3,"Brush cleaning completion failed to award three shells");

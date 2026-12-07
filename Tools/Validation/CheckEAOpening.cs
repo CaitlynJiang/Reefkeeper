@@ -19,6 +19,7 @@ public static class CheckEAOpening
         var opening=Object.FindFirstObjectByType<OpeningDiveSequence>();
         for(int i=0;i<80 && opening.State!=OpeningDiveSequence.Phase.Seated;i++)await Task.Delay(100);
         var welcome=ReefEAWelcome.Active;Need(welcome && opening.earlyAccessOpening,"EA not active");
+        Need(opening.showSwimLesson && !SwimLesson.Running,"Tutorial should wait for water entry");
         Need(ReefSaveSlots.Selected && ReefSaveSlots.Current==1 && !ReefSaveSlotMenu.Instance,"Slot selector not bypassed");
         Need(RenderSettings.skybox==opening.earlyAccessSky && !opening.seatedBody.activeSelf && !opening.surfaceWater.enabled,"Legacy opening still visible");
         Need(ReefToolMenu.BlocksWorldInput && !opening.TryBeginDive(),"Old click-anywhere path bypasses button");
@@ -27,7 +28,8 @@ public static class CheckEAOpening
         var ground=Object.FindObjectsByType<Reefkeeper.Corals.GroundcoverScatter>(FindObjectsInactive.Include,FindObjectsSortMode.None);
         Need(ground.All(g=>!g.enabled),"Instanced vegetation leaks into welcome");
         var texts=welcome.Panel.GetComponentsInChildren<Text>().Select(t=>t.text).ToArray();
-        Need(texts.Contains("Best played with bare hands.") && texts.Contains("Progress is saved automatically.") && texts.Contains("Pinch to begin"),"Approved copy missing");
+        Need(texts.Contains("This game is best played with hand tracking.") && texts.Contains("For the best experience, set down your controllers and play with your hands.") && texts.Contains("Progress is saved automatically.") && texts.Contains("Pinch to begin"),"Approved copy missing");
+        Need(texts.Count(t=>t=="Lucky Dive Co.")==1 && RenderSettings.skybox.shader.name=="Reefkeeper/UnderWater/Skybox","Title or reef skybox mismatch");
         var title=welcome.Panel.GetComponentsInChildren<Text>().Single(t=>t.name=="Pacifico title");
         Need(title.text=="Lucky Dive Co." && title.font==opening.earlyAccessTitleFont && title.font.name.Contains("Pacifico"),"Pacifico title missing");
         var stamp=welcome.Panel.GetComponentsInChildren<RawImage>().Single(t=>t.name=="Lucky white stamp");
@@ -56,9 +58,14 @@ public static class CheckEAOpening
         Need(opening.State==OpeningDiveSequence.Phase.Swimming && opening.DiveCount==1 && !ReefEAWelcome.BlocksInput,"Entry did not finish/unlock");
         Need(w.enabled && !w.brush.GetComponentInChildren<Renderer>().forceRenderingOff,"Gameplay visibility not restored");
         Need(ground.Any(g=>g.enabled),"Instanced vegetation was not restored");
-        Need(!opening.showSwimLesson && !SwimLesson.Running,"Legacy tutorial started");
+        Need(!opening.showSwimLesson && SwimLesson.Practicing,"Water entry did not start the swim tutorial");
+        var journal=DiveCardMock.Instance;
+        Need(journal && journal.CanToggleJournal,"Tutorial controls unavailable");
+        journal.SetOpen(true);
+        Need(journal.IsOpen && !journal.ToggleTutorial() && !SwimLesson.Running && !journal.IsOpen,"Close Tutorial did not return to the dive");
+        Need(journal.ToggleTutorial() && SwimLesson.Practicing,"Start Tutorial did not replay the lesson");
         Need(ReefSaveSlots.PhotoFolder.EndsWith("ReefPhotos") && ReefSaveSlots.Key("Reefkeeper.V4.Habitat.1")=="Reefkeeper.V4.Habitat.1","EA changed existing autosave paths");
-        return "PASS: one autosave slot/no picker; sky-only scene/no old cat; approved copy; world-fixed button bounds; held/off-target pinch rejection and fresh pinch confirmation; single entry; scenery/controls restored; no legacy tutorial. Existing save paths preserved. Preview: artifacts/ea-opening/preview.png";
+        return "PASS: welcome, single water entry, scene restoration, automatic swim tutorial, journal close/replay and existing autosave paths.";
     }
     static void Capture(Camera cam,string filename="preview.png")
     {
