@@ -8,7 +8,8 @@ Run inside Blender (Text editor or blender-mcp), or headless:
 It rebuilds the model in the "CoralCapsule_Final" collection and writes
 Resources/CoralCapsule/CapsuleMeshes.bytes, which ReefCoralCapsuleShell reads at runtime.
 Each part is one single-colour mesh (outline shells are their own parts), already converted to
-Unity axes: Unity (x, y, z) = Blender (x, z, y), so the clasp faces Unity -Z.
+Unity axes: Unity (x, y, z) = Blender (x, z, y), so the clasp faces Unity -Z. That swap mirrors
+the mesh, so each triangle's corner order is reversed to keep the outside facing out.
 
 .bytes layout (little endian): int32 partCount, then per part: int32 nameLength, utf8 name,
 int32 vertexCount, vertexCount * (3 float position, 3 float normal), int32 indexCount,
@@ -216,7 +217,7 @@ def export(col, path):
         normals = me.corner_normals
         lookup, verts, idx = {}, [], []
         for tri in me.loop_triangles:
-            for li in tri.loops:
+            for li in reversed(tri.loops):                # axis swap flips handedness, so flip winding
                 p = mw @ me.vertices[me.loops[li].vertex_index].co
                 n = (nm @ normals[li].vector).normalized()
                 up = (p.x, p.z, p.y)                      # Blender -> Unity axes (also flips handedness)

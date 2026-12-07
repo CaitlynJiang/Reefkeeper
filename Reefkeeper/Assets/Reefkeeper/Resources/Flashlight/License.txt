@@ -1,4 +1,4 @@
-Flashlight.obj — "Flashlight" accessory from the Ultimate Gun Pack (July 2019) by Quaternius.
-https://quaternius.itch.io/50-lowpoly-guns
-License: CC0 1.0 Universal (public domain). No attribution required; credited anyway.
-Materials are assigned at runtime by ReefFlashlight.cs (the OBJ imports without materials).
+DiveTorch.obj — "Flashlight" by Robert Ramsay (Poly by Google), via Poly Pizza.
+https://poly.pizza/m/bJaT8R5j3uD
+License: CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Credit is required and is given in CREDITS.txt.
+Converted from GLB to OBJ (geometry unchanged). Colours are assigned at runtime by ReefFlashlight.cs.

@@ -1,14 +1,22 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Reefkeeper
 {
-    /// <summary>Release-only storage for cleaning tools. A dock never selects or activates a tool.</summary>
+    /// <summary>A tool that can sit in a scooter tool slot: the brush, the fire-coral file and the dive torch.
+    /// The scooter has two slots, so the player picks which two of the three to carry.</summary>
+    public interface IReefToolDockable
+    {
+        ReefToolDock Dock { get; set; }
+    }
+
+    /// <summary>Release-only storage for tools. A dock never selects or activates a tool.</summary>
     [DefaultExecutionOrder(1100)]
     public sealed class ReefToolDock : MonoBehaviour
     {
         [Min(.02f)] public float snapRadius = .14f;
-        public ReefBrushInteractable Occupant { get; private set; }
+        public XRGrabInteractable Occupant { get; private set; }
         static readonly List<ReefToolDock> docks = new List<ReefToolDock>();
         Rigidbody body;
         Vector3 attachOffset;
@@ -20,7 +28,7 @@ namespace Reefkeeper
         void OnEnable() { if (!docks.Contains(this)) docks.Add(this); }
         void OnDisable() { Release(); docks.Remove(this); }
 
-        public static ReefToolDock FindAvailable(ReefBrushInteractable tool)
+        public static ReefToolDock FindAvailable(XRGrabInteractable tool)
         {
             if (!tool || !tool.isActiveAndEnabled || ReefToolMenu.BlocksWorldInput) return null;
             var point = tool.attachTransform ? tool.attachTransform.position : tool.transform.position;
@@ -36,16 +44,16 @@ namespace Reefkeeper
             return nearest;
         }
 
-        public static bool TryStoreReleased(ReefBrushInteractable tool)
+        public static bool TryStoreReleased(XRGrabInteractable tool)
         {
-            if (!tool || tool.isSelected || tool.Dock) return false;
+            if (!tool || tool.isSelected || !(tool is IReefToolDockable dockable) || dockable.Dock) return false;
             var dock = FindAvailable(tool);
             if (!dock) return false;
             dock.Store(tool);
             return true;
         }
 
-        void Store(ReefBrushInteractable tool)
+        void Store(XRGrabInteractable tool)
         {
             tool.GetComponent<ReefUnderwaterThrow>()?.StopMotion();
             body = tool.GetComponent<Rigidbody>();
@@ -56,14 +64,14 @@ namespace Reefkeeper
             attachOffset = tool.transform.InverseTransformPoint(attach.position);
             attachRotation = Quaternion.Inverse(tool.transform.rotation) * attach.rotation;
             Occupant = tool;
-            tool.Dock = this;
+            ((IReefToolDockable)tool).Dock = this;
             Follow();
         }
 
         public void Release()
         {
             contacts.Restore();
-            if (Occupant) Occupant.Dock = null;
+            if (Occupant is IReefToolDockable dockable && dockable.Dock == this) dockable.Dock = null;
             Occupant = null;
             body = null;
         }

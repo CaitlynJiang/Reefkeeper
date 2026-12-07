@@ -69,7 +69,7 @@ namespace Reefkeeper
                 for (int i = 0; i < bubbles.Length; i++)
                 {
                     bubbles[i].localPosition = destinations[i] * burst;
-                    bubbles[i].localScale = Vector3.one * ((.009f + .004f * (i % 3)) * Mathf.Sin(t * Mathf.PI));
+                    bubbles[i].localScale = Vector3.one * ((.005f + .0025f * (i % 3)) * Mathf.Sin(t * Mathf.PI));
                 }
                 yield return null;
                 elapsed += Time.unscaledDeltaTime;
