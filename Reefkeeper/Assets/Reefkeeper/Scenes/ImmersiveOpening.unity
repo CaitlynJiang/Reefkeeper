@@ -120782,6 +120782,8 @@ MonoBehaviour:
   visitorCenter: {fileID: 727445533}
   persist: 1
   saveKey: Reefkeeper.V4.Habitat.1
+  harvestGrabReach: 0.1
+  harvestTransformDelay: 1
 --- !u!4 &1753982838
 Transform:
   m_ObjectHideFlags: 0

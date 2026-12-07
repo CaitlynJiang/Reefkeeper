@@ -18,6 +18,8 @@ namespace Reefkeeper
         public bool MouseLookActive => IsOpen && reveal>.98f && Camera.main && Camera.main.GetComponentInParent<DiveMotor>() && (Mouse.current?.rightButton.isPressed??false);
         [Range(.6f,1.6f)] public float previewScale=1.15f;
         public bool openOnStart;
+        public bool enableDebugControls;
+        public static bool DebugEnabled => Instance && Instance.enableDebugControls && (Application.isEditor || Debug.isDebugBuild);
         /// <summary>Whether J / left Y opens the journal. Lucky Cat (CoralShop) hands it over after the first task.</summary>
         public bool Available { get; set; } = true;
         public bool CanToggleJournal => Available || IsOpen || SwimLesson.Practicing || SwimTour.Running;
@@ -247,7 +249,7 @@ namespace Reefkeeper
                 facing*Quaternion.Euler(0,0,Mathf.Lerp(-24,0,t)));
             cards.localScale=Vector3.one*(previewScale*(handLayout?HandScale:1)*Mathf.Lerp(.85f,1,t));
         }
-        static bool Hit(RectTransform rect,Ray ray) => rect && new Plane(rect.forward,rect.position).Raycast(ray,out float d) && rect.rect.Contains(rect.InverseTransformPoint(ray.GetPoint(d)));
+        static bool Hit(RectTransform rect,Ray ray) => rect && rect.gameObject.activeInHierarchy && new Plane(rect.forward,rect.position).Raycast(ray,out float d) && rect.rect.Contains(rect.InverseTransformPoint(ray.GetPoint(d)));
         public bool ClickUI(Ray ray)
         {
             if(restarting)return true;
@@ -500,6 +502,8 @@ namespace Reefkeeper
             objectiveText.resizeTextForBestFit=true;
             objectiveText.resizeTextMinSize=12;
             objectiveText.resizeTextMaxSize=16;
+            if (DebugEnabled)
+            {
             tutorialButtonImage=Panel(canvas.transform,"Tutorial debug toggle",new Vector2(3,137),new Vector2(188,46),new Color(.98f,.83f,.43f));
             tutorialButton=tutorialButtonImage.rectTransform;
             tutorialLabel = Print(tutorialButton, TutorialEnabled ? "Close Tutorial" : "Start Tutorial",
@@ -526,13 +530,19 @@ namespace Reefkeeper
                 tourResetButton=Panel(canvas.transform,"Debug reset reef tour",new Vector2(0,-55),new Vector2(166,46),new Color(.98f,.76f,.60f)).rectTransform;
                 Print(tourResetButton,"Reset tour",Vector2.zero,new Vector2(162,44),20,ink);
             }
+            }
             controlsButton=Panel(canvas.transform,"Controls",new Vector2(177,185),new Vector2(140,42),new Color(.98f,.83f,.43f)).rectTransform;
             Print(controlsButton,"Controls",Vector2.zero,new Vector2(138,40),20,ink);
+            if (DebugEnabled)
+            {
             skeletonButton=Panel(canvas.transform,"Hand skeleton",new Vector2(19,185),new Vector2(160,42),new Color(.70f,.91f,.84f)).rectTransform;
             skeletonLabel=Print(skeletonButton,"Skeleton: OFF",Vector2.zero,new Vector2(156,40),19,ink);
             skeleton.VisibilityChanged += visible => skeletonLabel.text = visible ? "Skeleton: ON" : "Skeleton: OFF";
+            }
             closeButton=Panel(canvas.transform,"Close journal",new Vector2(283,185),new Vector2(54,42),new Color(.96f,.90f,.75f)).rectTransform;
             Print(closeButton,"X",Vector2.zero,new Vector2(52,40),22,ink);
+            if (DebugEnabled)
+            {
             restartButton=Panel(canvas.transform,"Debug restart current save",new Vector2(-170,-184),new Vector2(244,46),new Color(.98f,.76f,.60f)).rectTransform;
             Print(restartButton,"Reset save",Vector2.zero,new Vector2(240,44),20,ink);
             if (ShipwreckHabitat.Instance)
@@ -557,6 +567,7 @@ namespace Reefkeeper
                 scallopButton = Panel(canvas.transform, "Debug scallops", new Vector2(137,-184),
                     new Vector2(196,46), new Color(.98f,.83f,.43f)).rectTransform;
                 Print(scallopButton, "Debug +50 scallops", Vector2.zero, new Vector2(192,44), 20, ink);
+            }
             }
             var texture=Resources.Load<Texture2D>("DiveCards/LuckyCatStamp");
             if(texture)

@@ -91,7 +91,18 @@ namespace Reefkeeper
             yield return new WaitForSeconds(.1f);Require(planting.Fertilize(nurture),"First fertilization advances nursery growth");
             yield return new WaitForSeconds(.1f);Require(planting.Fertilize(nurture),"Second fertilization reaches mature stage");
             yield return new WaitForSeconds(.1f);int before=habitat.Count(branch);
-            Require(habitat.Harvest(nurture)&&habitat.Count(branch)==before+1&&socket.IsFree,"Mature harvest adds one collected coral and frees the nursery socket");
+            string photoKey=ReefSaveSlots.Key("Reefkeeper.Photos.Taken."+nurture.species);
+            bool hadPhotoKey=PlayerPrefs.HasKey(photoKey);int priorPhoto=PlayerPrefs.GetInt(photoKey);
+            try
+            {
+                Photos.ReefPhotoAlbum.RecordPhotographed(nurture.species);
+                Require(habitat.Harvest(nurture)&&habitat.Count(branch)==before+1&&socket.IsFree,"Photographed mature harvest adds one collected coral and frees the nursery socket");
+            }
+            finally
+            {
+                if(hadPhotoKey)PlayerPrefs.SetInt(photoKey,priorPhoto);else PlayerPrefs.DeleteKey(photoKey);
+                PlayerPrefs.Save();
+            }
             Require(!habitat.Harvest(nurture)&&habitat.Count(branch)==before+1,"A harvested coral cannot be harvested twice");
             habitat.ResetPrototype();Require(habitat.UnlockedCount==0&&habitat.Data.inventory.Sum()==0&&habitat.Data.plants.Count==0,"Explicit prototype reset clears all habitat progress");
             habitat.ReloadSave();Require(habitat.UnlockedCount==0,"Reset persists to the isolated test profile");

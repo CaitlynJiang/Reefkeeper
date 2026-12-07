@@ -26,6 +26,7 @@ namespace Reefkeeper
             // Only this slot's known save data; never delete the persistent-data root.
             string folder = FolderFor(slot);
             if(Directory.Exists(folder)) Directory.Delete(folder, true);
+            Photos.ReefPhotoAlbum.ClearPhotographed(slot);
             PlayerPrefs.DeleteKey(KeyFor(slot, "Reefkeeper.V4.Habitat.1"));
             PlayerPrefs.DeleteKey(SwimTour.SaveKeyFor(slot));
             PlayerPrefs.DeleteKey(KeyFor(slot, ReefFeedRefill.ShopSaveKey));

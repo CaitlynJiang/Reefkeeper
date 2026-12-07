@@ -28,6 +28,7 @@ namespace Reefkeeper.Hands
 
         public void Toggle()
         {
+            if (!DiveCardMock.DebugEnabled) return;
             visible = !visible;
             if (drawing && !visible) drawing.SetActive(false);
             nextReadout = 0;
@@ -36,6 +37,12 @@ namespace Reefkeeper.Hands
 
         void LateUpdate()
         {
+            if (!DiveCardMock.DebugEnabled)
+            {
+                visible = false;
+                if (drawing) drawing.SetActive(false);
+                return;
+            }
             var space = ReefInput.HandTrackingSpace;
             if (!space || !ReefInput.HandsMode)
             {

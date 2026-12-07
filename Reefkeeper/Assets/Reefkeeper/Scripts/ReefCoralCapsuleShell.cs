@@ -75,6 +75,29 @@ namespace Reefkeeper
             gameObject.SetActive(false);
         }
 
+        public IEnumerator Appear()
+        {
+            var bubbles = new Transform[10];
+            for (int i = 0; i < bubbles.Length; i++)
+                bubbles[i] = Part("Harvest sparkle", transform, sphere, i % 2 == 0 ? cream : mint);
+            float elapsed = 0;
+            while (elapsed < .4f)
+            {
+                float t = elapsed / .4f;
+                transform.localScale = Vector3.one * Mathf.SmoothStep(.05f, 1, Mathf.Clamp01(t * 2));
+                for (int i = 0; i < bubbles.Length; i++)
+                {
+                    float angle = i * 2.4f;
+                    bubbles[i].localPosition = new Vector3(Mathf.Cos(angle), (i % 3 - 1) * .7f, Mathf.Sin(angle)) * (.09f + t * .12f);
+                    bubbles[i].localScale = Vector3.one * (.012f * Mathf.Sin(t * Mathf.PI));
+                }
+                elapsed += Time.deltaTime;
+                yield return null;
+            }
+            transform.localScale = Vector3.one;
+            foreach (var bubble in bubbles) if (bubble) Destroy(bubble.gameObject);
+        }
+
         static Transform Part(string partName, Transform parent, Mesh mesh, Material material)
         {
             var part = new GameObject(partName, typeof(MeshFilter), typeof(MeshRenderer));

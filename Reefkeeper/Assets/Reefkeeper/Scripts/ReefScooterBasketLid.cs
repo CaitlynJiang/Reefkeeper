@@ -18,12 +18,16 @@ namespace Reefkeeper
         public float pinchReach = .11f, openAngle = 105, animationSeconds = .4f;
         public UnityEvent onOpened = new UnityEvent(), onClosed = new UnityEvent();
         public bool IsOpen { get; private set; }
-        public bool IsClosed => !IsOpen && progress <= .001f;
+        public bool IsClosed => !IsOpen && !receiving && progress <= .001f;
+        [Min(.05f)] public float intakeReach = .22f;
+        public Vector3 intakeLocalOffset = new Vector3(0, .12f, 0);
+        public Vector3 IntakePosition => transform.TransformPoint(intakeLocalOffset);
+        bool receiving;
         Quaternion closed;
         float progress, nextToggle;
         bool focused = true;
         ReefBasketCoralMenu menu;
-        bool Available => focused && (!ReefToolMenu.BlocksWorldInput || menu && menu.IsOpen) && !Photos.ReefPhotoMode.OwnsHands && !(scooter && scooter.Powered);
+        bool Available => !receiving && focused && (!ReefToolMenu.BlocksWorldInput || menu && menu.IsOpen) && !Photos.ReefPhotoMode.OwnsHands && !(scooter && scooter.Powered);
         public bool RearAccessible => Camera.main && Vector3.Dot(Camera.main.transform.position-transform.position,-transform.forward)>.02f;
 
         protected override void Awake()
@@ -62,11 +66,22 @@ namespace Reefkeeper
             IsOpen=false;onClosed.Invoke();
         }
 
-        protected override void OnDisable(){if(menu)menu.Close();base.OnDisable();}
+        // Visual-only lid opening: no inventory menu and no player movement lock.
+        public bool TryBeginIntake(Vector3 position)
+        {
+            if (!isActiveAndEnabled || !hinge || !Available || IsOpen ||
+                Vector3.Distance(position, IntakePosition) > intakeReach) return false;
+            receiving = true;
+            return true;
+        }
+
+        public void EndIntake() => receiving = false;
+
+        protected override void OnDisable(){receiving=false;if(menu)menu.Close();base.OnDisable();}
 
         void Update()
         {
-            progress = Mathf.MoveTowards(progress, IsOpen ? 1 : 0, Time.deltaTime / Mathf.Max(.01f, animationSeconds));
+            progress = Mathf.MoveTowards(progress, IsOpen || receiving ? 1 : 0, Time.deltaTime / Mathf.Max(.01f, animationSeconds));
             if (hinge) hinge.localRotation = closed * Quaternion.Euler(openAngle * Mathf.SmoothStep(0, 1, progress), 0, 0);
             // Same click-to-interact convention as the workshop reset button, while the scooter is parked.
             if (!Available || XRSettings.isDeviceActive || !scooter || scooter.DesktopHeld || Mouse.current == null ||

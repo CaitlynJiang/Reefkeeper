@@ -20,6 +20,8 @@ namespace Reefkeeper
         public Transform visitorCenter;
         public bool persist = true;
         public string saveKey = "Reefkeeper.V4.Habitat.1";
+        [Min(.02f)] public float harvestGrabReach = .10f;
+        [Min(0)] public float harvestTransformDelay = 1f;
 
         [Serializable]
         public sealed class DeckPlant
@@ -187,6 +189,8 @@ namespace Reefkeeper
         public bool Harvest(CoralNurture nurture)
         {
             if (!nurture || !nurture.FullyGrown || nurture.Paused) return false;
+            if (Mucus.MucusProducer.BlocksHarvest(nurture)) return false;
+            if (!Photos.ReefPhotoAlbum.WasPhotographed(nurture.species)) return false;
             int id = Id(nurture.species);
             if (id < 0) return false;
             if (nurture.GetComponentsInChildren<RackSocket>().Any(s => s.occupant))
@@ -199,6 +203,26 @@ namespace Reefkeeper
             Changed();
             Say(Name(id) + " collected!");
             return true;
+        }
+
+        // The capsule is the carried representation of an inventory item, not a second item.
+        // Save on pickup so quitting during the transformation cannot lose the harvested coral.
+        public bool GrabMatureCoral(CoralNurture nurture,
+            UnityEngine.XR.Interaction.Toolkit.Interactors.IXRSelectInteractor hand = null)
+        {
+            if (!nurture || !nurture.FullyGrown || nurture.Paused || !nursery ||
+                !nursery.Planted.Contains(nurture) || ReefToolMenu.BlocksWorldInput ||
+                !Photos.ReefPhotoAlbum.WasPhotographed(nurture.species) ||
+                Mucus.MucusProducer.BlocksHarvest(nurture) ||
+                nurture.GetComponentsInChildren<RackSocket>().Any(s => s.occupant) ||
+                !ReefCoralCapsule.CanIssue(this) || Id(nurture.species) < 0) return false;
+            if (hand != null && hand.hasSelection) return false;
+            var item = ReefCoralCapsule.CreateHarvest(this, Id(nurture.species), nurture.coral.Current,
+                hand, harvestTransformDelay);
+            if (!item) return false;
+            if (Harvest(nurture)) return true;
+            item.CancelHarvest();
+            return false;
         }
 
         public bool Select(int id) => Count(id) > 0 && ReefCoralCapsule.Create(this, id, null);
@@ -287,7 +311,7 @@ namespace Reefkeeper
                 if (ReefFeedDispenser.AnyHeld || ReefCoralCapsule.OwnsDesktopAim(Camera.main)) return;
                 var view = Camera.main.transform;
                 Aim(new Ray(view.position, view.forward), Keyboard.current?.gKey.wasPressedThisFrame == true,
-                    Mouse.current?.leftButton.wasPressedThisFrame == true);
+                    Keyboard.current?.gKey.wasPressedThisFrame == true);
             }
             else
             {
@@ -300,13 +324,18 @@ namespace Reefkeeper
                     if (bareHands && ReefInput.HandBusy(hand)) continue;
                     if (Mucus.MucusBall.OwnsHand(hand)) continue;   // that press is for the mucus ball
                     bool use = ReefInput.UseDown(hand);
-                    if (bareHands && use && ReefHands.Get(hand).Tracked && ReefInput.HandTrackingSpace is { } space)
+                    bool grip = bareHands ? ReefHands.Get(hand).FistDown : ReefInput.TalkDown(hand);
+                    if (grip && ReefInput.TryGetPosition(hand, out var palm) &&
+                        !Photos.ReefPhotoMode.OwnsHands &&
+                        !(ReefScooterPrototype.Active && ReefScooterPrototype.Active.OwnsHand(hand)))
                     {
-                        var near = NearbyMatureCoral(space.TransformPoint(ReefHands.Get(hand).PinchPoint));
-                        if (near) { Harvest(near); return; }
+                        var near = NearbyMatureCoral(palm);
+                        var root = ReefInput.DeviceRoot(hand);
+                        var interactor = root ? root.GetComponentInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>() : null;
+                        if (near && interactor && GrabMatureCoral(near, interactor)) return;
                     }
                     var origin = ReefInput.RayOrigin(hand);
-                    if (origin && Aim(new Ray(origin.position, origin.forward), use, use)) return;
+                    if (origin && Aim(new Ray(origin.position, origin.forward), use, false)) return;
                 }
             }
         }
@@ -315,7 +344,7 @@ namespace Reefkeeper
         {
             if (!nursery || Data == null) return null;
             CoralNurture nearest = null;
-            float distance = .08f;
+            float distance = harvestGrabReach;
             foreach (var plant in nursery.Planted)
             {
                 if (!plant || !plant.FullyGrown || plant.Paused ||
@@ -364,8 +393,10 @@ namespace Reefkeeper
             // A grown coral bearing mucus balls is not harvested by aiming at it.
             if (nurture && Mucus.MucusProducer.BlocksHarvest(nurture)) return true;
             if (!nurture || !nurture.FullyGrown) return false;
+            // The existing nearby-species photo hint guides the first discovery.
+            if (!Photos.ReefPhotoAlbum.WasPhotographed(nurture.species)) return true;
             Prompt = "harvest " + nurture.DisplayName;
-            if (harvest) Harvest(nurture);
+            if (harvest) GrabMatureCoral(nurture);
             return true;
         }
 

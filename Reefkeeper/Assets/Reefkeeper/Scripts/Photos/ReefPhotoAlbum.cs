@@ -13,6 +13,7 @@ namespace Reefkeeper.Photos
     {
         static readonly Dictionary<string, Texture2D> photos = new Dictionary<string, Texture2D>();
         static bool loaded;
+        const string ShotKeyPrefix = "Reefkeeper.Photos.Taken.";
 
         /// <summary>Raised with the species id when its photo is added (or with null after a reset).</summary>
         public static event Action<string> Changed;
@@ -26,6 +27,25 @@ namespace Reefkeeper.Photos
         static string FileOf(string id) => Path.Combine(Folder, id.Replace(' ', '_') + ".png");
 
         public static bool Has(string id) { Load(); return photos.ContainsKey(id); }
+        /// <summary>Successful captures unlock harvesting before the print reaches the wall.
+        /// Existing wall photos also unlock their species in older saves.</summary>
+        public static bool WasPhotographed(string id) => ReefSpecies.Known(id) &&
+            (PlayerPrefs.GetInt(ReefSaveSlots.Key(ShotKeyPrefix + id), 0) == 1 || Has(id));
+
+        public static void RecordPhotographed(string id)
+        {
+            if (!ReefSpecies.Known(id)) return;
+            string key = ReefSaveSlots.Key(ShotKeyPrefix + id);
+            if (PlayerPrefs.GetInt(key, 0) == 1) return;
+            PlayerPrefs.SetInt(key, 1);
+            PlayerPrefs.Save();
+        }
+
+        internal static void ClearPhotographed(int slot)
+        {
+            foreach (var entry in ReefSpecies.All)
+                PlayerPrefs.DeleteKey(ReefSaveSlots.KeyFor(slot, ShotKeyPrefix + entry.id));
+        }
         public static Texture2D Get(string id) { Load(); return photos.TryGetValue(id, out var t) ? t : null; }
         public static int PhotoCount { get { Load(); return photos.Count; } }
 
@@ -47,6 +67,8 @@ namespace Reefkeeper.Photos
         public static void ResetAll()
         {
             Load();
+            ClearPhotographed(ReefSaveSlots.Current);
+            PlayerPrefs.Save();
             foreach (var t in photos.Values) if (t) UnityEngine.Object.Destroy(t);
             photos.Clear();
             try { if (Directory.Exists(Folder)) Directory.Delete(Folder, true); }

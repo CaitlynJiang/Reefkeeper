@@ -259,6 +259,7 @@ namespace Reefkeeper.Photos
             if (!photo) { Log("shot failed: capture returned nothing"); return; }
             Log("PHOTO taken: " + target.species);
             string species = target.species, name = ReefSpecies.DisplayName(species);
+            ReefPhotoAlbum.RecordPhotographed(species);
             flash = 1;
             Play(shutterClip, 1);
             ReefPrintedPhoto.Spawn(photo, view.transform, name, species);

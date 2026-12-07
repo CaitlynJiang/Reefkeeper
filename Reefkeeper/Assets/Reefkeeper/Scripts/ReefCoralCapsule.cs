@@ -21,6 +21,12 @@ namespace Reefkeeper
         public bool DesktopHeld { get; private set; }
         public bool IsHeld => isSelected || DesktopHeld;
         public bool IsFlying => flight && flight.Flying;
+        public bool IsTransforming { get; private set; }
+        public bool IsReturning { get; private set; }
+        ReefScooterBasketLid intake;
+        bool gripOnly;
+        ReefScooterBasketLid[] baskets;
+        float nextIntakeCheck;
 
         static readonly Dictionary<ShipwreckHabitat, ReefCoralCapsule> issued = new Dictionary<ShipwreckHabitat, ReefCoralCapsule>();
         readonly RaycastHit[] aimHits = new RaycastHit[32];
@@ -38,11 +44,14 @@ namespace Reefkeeper
 
         public static bool CanIssue(ShipwreckHabitat habitat) => habitat &&
             (!issued.TryGetValue(habitat, out var previous) || !previous || !previous.isActiveAndEnabled ||
-             previous.IsSpent || (!previous.IsHeld && !previous.IsFlying && previous.releaseFrame != Time.frameCount));
+             previous.IsSpent || (!previous.IsTransforming && !previous.IsReturning && !previous.IsHeld && !previous.IsFlying && previous.releaseFrame != Time.frameCount));
 
         public static ReefCoralCapsule Create(ShipwreckHabitat habitat, int species, ReefCargoDock displayDock)
+            => CreateInternal(habitat, species, displayDock, false);
+
+        static ReefCoralCapsule CreateInternal(ShipwreckHabitat habitat, int species, ReefCargoDock displayDock, bool harvest)
         {
-            if (!CanIssue(habitat) || habitat.Count(species) < 1 || habitat.species == null || species < 0 || species >= habitat.species.Length ||
+            if (!CanIssue(habitat) || (!harvest && habitat.Count(species) < 1) || habitat.species == null || species < 0 || species >= habitat.species.Length ||
                 !habitat.species[species] || (!displayDock && !Camera.main)) return null;
             if (issued.TryGetValue(habitat, out var previous) && previous && previous.isActiveAndEnabled && !previous.IsSpent)
             {
@@ -92,17 +101,56 @@ namespace Reefkeeper
             return capsule;
         }
 
+        public static ReefCoralCapsule CreateHarvest(ShipwreckHabitat habitat, int species, Transform mature,
+            IXRSelectInteractor hand, float delay)
+        {
+            if (!mature || (hand != null && hand.hasSelection)) return null;
+            var capsule = CreateInternal(habitat, species, null, true);
+            if (!capsule) return null;
+            capsule.gripOnly = true;
+            capsule.IsTransforming = true;
+            capsule.useDynamicAttach = true;
+            capsule.matchAttachPosition = capsule.matchAttachRotation = true;
+            capsule.snapToColliderVolume = false;
+            Vector3 position = hand != null ? hand.GetAttachTransform(capsule).position : mature.position;
+            capsule.SetPose(position, Quaternion.identity);
+            var visual = ReefCoralHarvestVisual.Capture(mature, capsule.transform);
+            capsule.shell.gameObject.SetActive(false);
+            if (hand != null) capsule.interactionManager.SelectEnter(hand, (IXRSelectInteractable)capsule);
+            else capsule.GrabDesktop();
+            if (!capsule.IsHeld)
+            {
+                capsule.Discard();
+                return null;
+            }
+            capsule.StartCoroutine(capsule.TransformHarvest(visual, delay));
+            return capsule;
+        }
+
+        public void CancelHarvest() => Discard();
+
+        IEnumerator TransformHarvest(ReefCoralHarvestVisual visual, float delay)
+        {
+            yield return new WaitForSeconds(Mathf.Max(0, delay));
+            yield return visual.Dissolve();
+            shell.gameObject.SetActive(true);
+            yield return shell.Appear();
+            IsTransforming = false;
+        }
+
         protected override void Awake()
         {
             base.Awake();
             flight = ReefUnderwaterThrow.Install(this);
             flight.maximumSpeed = 3f;
             flight.waterDamping = .85f;
+            baskets = FindObjectsByType<ReefScooterBasketLid>(FindObjectsSortMode.None);
         }
 
         public override bool IsSelectableBy(IXRSelectInteractor interactor) =>
-            !IsSpent && !DesktopHeld && (!ReefToolMenu.BlocksWorldInput || isSelected) &&
-            (!ReefInput.TryGetBareHand(interactor, out int hand) || ReefHands.Get(hand).Pinch) &&
+            !IsSpent && !IsReturning && !DesktopHeld && (!ReefToolMenu.BlocksWorldInput || isSelected) &&
+            (!ReefInput.TryGetBareHand(interactor, out int hand) ||
+                (gripOnly ? ReefHands.Get(hand).Fist : ReefHands.Get(hand).Pinch || ReefHands.Get(hand).Fist)) &&
             base.IsSelectableBy(interactor);
 
         protected override void OnSelectEntering(SelectEnterEventArgs args)
@@ -148,8 +196,14 @@ namespace Reefkeeper
 
         void LateUpdate()
         {
+            if (IsReturning) return;
             if (dock && dock.isActiveAndEnabled) FollowHook();
             else if (dock) DetachHook();
+            if (!IsSpent && !IsTransforming && !IsHeld && !IsMounted && releaseFrame >= 0 && Time.time >= nextIntakeCheck)
+            {
+                nextIntakeCheck = Time.time + .1f;
+                if (TryReturnToBasket()) return;
+            }
             if (IsSpent || isSelected || XRSettings.isDeviceActive || ReefToolMenu.BlocksWorldInput) return;
             var camera = Camera.main;
             var keys = Keyboard.current;
@@ -189,7 +243,7 @@ namespace Reefkeeper
 
         public void GrabDesktop()
         {
-            if (IsSpent || IsHeld || ReefToolMenu.BlocksWorldInput) return;
+            if (IsSpent || IsReturning || IsHeld || ReefToolMenu.BlocksWorldInput) return;
             var tools = FindFirstObjectByType<ReefBrushPickup>();
             var corals = FindFirstObjectByType<ReefCoralPickup>();
             if (tools && tools.Carrying || corals && corals.Held || ReefFeedDispenser.AnyHeld ||
@@ -204,12 +258,57 @@ namespace Reefkeeper
         {
             if (!DesktopHeld || direction.sqrMagnitude < .0001f) return;
             DesktopHeld = false;
+            releaseFrame = Time.frameCount;
+            if (!IsTransforming && TryReturnToBasket()) return;
             flight.Launch(direction.normalized * flight.maximumSpeed);
+        }
+
+        public bool TryReturnToBasket()
+        {
+            if (IsSpent || IsReturning || IsTransforming || IsHeld || IsMounted || ReefToolMenu.BlocksWorldInput) return false;
+            foreach (var lid in baskets)
+            {
+                if (!lid || !lid.TryBeginIntake(transform.position)) continue;
+                intake = lid;
+                IsReturning = true;
+                flight.StopMotion();
+                hitVolume.enabled = false;
+                StartCoroutine(ReturnToBasket());
+                return true;
+            }
+            return false;
+        }
+
+        IEnumerator ReturnToBasket()
+        {
+            Vector3 start = transform.position;
+            Quaternion rotation = transform.rotation;
+            float elapsed = 0, duration = Mathf.Max(.7f, intake.animationSeconds * 2 + .15f);
+            while (elapsed < duration && intake && intake.isActiveAndEnabled)
+            {
+                float t = Mathf.Clamp01(elapsed / duration);
+                float travel = Mathf.SmoothStep(0, 1, t);
+                Vector3 end = intake.IntakePosition - intake.transform.up * .12f;
+                SetPose(Vector3.Lerp(start, end, travel) + intake.transform.up * (.16f * Mathf.Sin(t * Mathf.PI)), rotation);
+                shell.transform.localScale = Vector3.one * (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.65f, 1, t)));
+                elapsed += Time.deltaTime;
+                yield return null;
+            }
+            if (!intake || !intake.isActiveAndEnabled)
+            {
+                if (intake) intake.EndIntake();
+                intake = null; IsReturning = false; hitVolume.enabled = true; shell.transform.localScale = Vector3.one;
+                yield break;
+            }
+            intake.EndIntake(); intake = null;
+            // Inventory was credited at harvest and only spent on planting. Returning must not add again.
+            IsSpent = true;
+            Discard();
         }
 
         void OnCollisionEnter(Collision collision)
         {
-            if (!flight.Flying || IsSpent || IsHeld || IsMounted || !habitat || collision.collider != habitat.deck) return;
+            if (!flight.Flying || IsSpent || IsTransforming || IsReturning || IsHeld || IsMounted || !habitat || collision.collider != habitat.deck) return;
             for (int i = 0; i < collision.contactCount; i++)
             {
                 var contact = collision.GetContact(i);
@@ -243,6 +342,7 @@ namespace Reefkeeper
 
         protected override void OnDestroy()
         {
+            if (intake) intake.EndIntake();
             mountedContacts.Restore();
             if (!ReferenceEquals(habitat, null))
             {
