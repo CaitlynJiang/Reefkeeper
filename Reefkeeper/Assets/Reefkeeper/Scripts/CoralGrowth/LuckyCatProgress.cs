@@ -406,7 +406,7 @@ namespace Reefkeeper.Corals
             if (Time.time < nextRefusal) return;
             nextRefusal = Time.time + 1.5f;
             int missing = item.price - (wallet ? wallet.Balance : 0);
-            shop.Speak($"The {item.DisplayName.ToLowerInvariant()} is {item.price} scallops. {missing} more! Plant corals and take photos to earn some.", LuckyCat.Mood.Sad, 4f);
+            shop.Speak("[[TODO L022]]", LuckyCat.Mood.Sad, 4f);
             if (wallet) wallet.ShowShortfall();
         }
 
