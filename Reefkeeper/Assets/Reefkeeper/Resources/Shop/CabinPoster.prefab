@@ -737,7 +737,11 @@ MonoBehaviour:
   stand: {fileID: 5257398336555765946}
   cabin: {fileID: 0}
   cabinName: V4 Observation Cabin
-  luxuryPrefab: {fileID: 7181856166940310562, guid: 06e5320c1059fc548b574023585ab0b4, type: 3}
+  siteShift: {x: 13.2, y: 0, z: -4.4}
+  siteYaw: 20
+  maxTilt: 10
+  basicPrefab: {fileID: 1858748686120449625, guid: d395fa9ee7cce5f4593d105f78e62f33, type: 3}
+  luxuryPrefab: {fileID: 3040666125931293801, guid: a61b662f2010b8742ab204f5469b72c0, type: 3}
   luxuryPicture: {fileID: 2100000, guid: e7eb94a66fe3f6148ad319ed661a667b, type: 2}
   luxuryYaw: 0
   luxuryOffset: {x: 0, y: 0, z: 0}
@@ -748,6 +752,10 @@ MonoBehaviour:
   behindCutoff: 1500
   dropHeight: 1.6
   volume: 0.8
+  deluxeSeconds: 24
+  basicSeconds: 17
+  ghostTemplate: {fileID: 2100000, guid: 47da0151a714fe445a78b95157dd5f91, type: 2}
+  ghostDistance: 0.5
 --- !u!1 &8675665845581358146
 GameObject:
   m_ObjectHideFlags: 0

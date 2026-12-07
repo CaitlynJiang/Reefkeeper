@@ -520,8 +520,12 @@ namespace Reefkeeper
                 new Vector2(150,46), new Color(.70f,.91f,.84f)).rectTransform;
             glideLabel = Print(glideButton, "Glide: OLD", Vector2.zero, new Vector2(146,44), 18, ink);
             // Debug: replay the reef tour from the first stop, all shells back (below the coral test kit).
-            tourResetButton=Panel(canvas.transform,"Debug reset reef tour",new Vector2(0,-55),new Vector2(166,46),new Color(.98f,.76f,.60f)).rectTransform;
-            Print(tourResetButton,"Reset tour",Vector2.zero,new Vector2(162,44),20,ink);
+            // Only while the tour is in the scene and switched on.
+            if (FindFirstObjectByType<SwimTour>())
+            {
+                tourResetButton=Panel(canvas.transform,"Debug reset reef tour",new Vector2(0,-55),new Vector2(166,46),new Color(.98f,.76f,.60f)).rectTransform;
+                Print(tourResetButton,"Reset tour",Vector2.zero,new Vector2(162,44),20,ink);
+            }
             controlsButton=Panel(canvas.transform,"Controls",new Vector2(177,185),new Vector2(140,42),new Color(.98f,.83f,.43f)).rectTransform;
             Print(controlsButton,"Controls",Vector2.zero,new Vector2(138,40),20,ink);
             skeletonButton=Panel(canvas.transform,"Hand skeleton",new Vector2(19,185),new Vector2(160,42),new Color(.70f,.91f,.84f)).rectTransform;
