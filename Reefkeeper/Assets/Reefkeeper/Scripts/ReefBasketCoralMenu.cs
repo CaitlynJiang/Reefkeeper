@@ -21,9 +21,12 @@ namespace Reefkeeper
         public static bool BlocksInput => Active || Time.frameCount <= closedFrame+1;
         public bool IsOpen => Active == this;
         public Canvas Canvas => canvas;
-        public int SpeciesCount => speciesIds.Length;
+        /// <summary>Species with at least one seedling or grown coral in the basket.</summary>
+        public int StockedCount => stocked.Count;
+        const int PerPage = 6;
+        static readonly Vector2 PanelSize = new Vector2(610, 340);
         readonly List<(RectTransform rect,Action action,Color color)> buttons = new List<(RectTransform,Action,Color)>();
-        int[] speciesIds = Array.Empty<int>();
+        readonly List<int> stocked = new List<int>();
         ShipwreckHabitat habitat;
         ReefCoralPickup pickup;
         Canvas canvas;
@@ -52,8 +55,6 @@ namespace Reefkeeper
             if (!habitat || habitat.Data == null || habitat.species == null) return false;
             pickup = FindFirstObjectByType<ReefCoralPickup>();
             if (!pickup || pickup.Held) return false;
-            speciesIds = Enumerable.Range(0, habitat.species.Length).Where(id => habitat.species[id]).ToArray();
-            if (SpeciesCount == 0) return false;
             if(Active && Active!=this)Active.Close();
             Active=this;pageIndex=0;hovered=-1;released=false;readyAt=Time.unscaledTime+.25f;
             if(lid && lid.scooter)lid.scooter.StopImmediately();
@@ -80,30 +81,80 @@ namespace Reefkeeper
             var go=new GameObject("Basket coral grid",typeof(RectTransform),typeof(Canvas));
             canvas=go.GetComponent<Canvas>();canvas.renderMode=RenderMode.WorldSpace;
             canvas.sortingOrder=94;canvas.overrideSorting=true;
-            ((RectTransform)go.transform).sizeDelta=new Vector2(610,294);
+            ((RectTransform)go.transform).sizeDelta=PanelSize;
             overlay=new Material(Resources.Load<Shader>("DiveCards/JournalOverlay")){name="Basket UI overlay",renderQueue=3990};
             var hud=FindFirstObjectByType<ReefCleaningHUD>();
             font=hud && hud.boldFont?hud.boldFont:Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         }
+        void RefreshStock()
+        {
+            stocked.Clear();
+            for (int id = 0; id < habitat.species.Length; id++)
+                if (habitat.species[id] && (habitat.Count(id) > 0 || habitat.Seedlings(id) > 0)) stocked.Add(id);
+        }
+        int PageCount => Mathf.Max(1, Mathf.CeilToInt(stocked.Count / (float)PerPage));
         void Rebuild()
         {
             buttons.Clear();hovered=-1;
             if(page){page.gameObject.SetActive(false);Destroy(page.gameObject);}
-            page=ReefCoralGrid.Button(canvas.transform,overlay,Vector2.zero,new Vector2(610,294),ReefCoralGrid.Paper);
             inventoryRevision = habitat.Revision;
-            ReefCoralGrid.Populate(page, overlay, font, SpeciesCount, pageIndex,
-                i => habitat.Count(speciesIds[i]) > 0 ? habitat.Icon(speciesIds[i]) : null,
-                i => habitat.Name(speciesIds[i]) + " x" + habitat.Count(speciesIds[i]),
-                i => habitat.Count(speciesIds[i]) > 0, i => Take(i), Register);
-            AddButton("Previous",new Vector2(-235,-121),new Vector2(90,29),()=>{pageIndex=Mathf.Max(0,pageIndex-1);Rebuild();});
-            AddButton("Next",new Vector2(-130,-121),new Vector2(90,29),()=>{pageIndex=(pageIndex+1)%Mathf.CeilToInt(SpeciesCount/6f);Rebuild();});
-            AddButton("×",new Vector2(275,121),new Vector2(38,34),Close);
+            RefreshStock();
+            pageIndex=Mathf.Clamp(pageIndex,0,PageCount-1);
+            page=(RectTransform)ReefCoralGrid.Rounded(canvas.transform,overlay,Vector2.zero,PanelSize,ReefCoralGrid.Basket.Panel,26).transform;
+            page.name="Basket panel";
+
+            Words("Scooter basket",new Vector2(-170,140),new Vector2(230,34),22,ReefCoralGrid.Basket.Ink,TextAnchor.MiddleLeft);
+            Words("Let go of a coral over the basket to store it",new Vector2(70,140),new Vector2(330,26),12,ReefCoralGrid.Basket.Faded,TextAnchor.MiddleRight);
+            AddButton("\u00d7",new Vector2(270,140),new Vector2(38,34),ReefCoralGrid.Basket.Shut,22,Close);
+
+            if(stocked.Count==0)
+            {
+                ReefCoralGrid.Rounded(page,overlay,new Vector2(0,-8),new Vector2(440,180),ReefCoralGrid.Basket.Card,18);
+                Words("The basket is empty.",new Vector2(0,22),new Vector2(420,34),20,ReefCoralGrid.Basket.Ink,TextAnchor.MiddleCenter);
+                Words("Let go of a seedling or a grown coral over the basket to keep it here.",
+                    new Vector2(0,-22),new Vector2(400,40),13,ReefCoralGrid.Basket.Faded,TextAnchor.MiddleCenter);
+                return;
+            }
+
+            for(int j=0;j<PerPage && pageIndex*PerPage+j<stocked.Count;j++)
+                AddCell(stocked[pageIndex*PerPage+j],new Vector2(-195+(j%3)*195,52-(j/3)*120));
+
+            if(PageCount>1)
+            {
+                AddButton("<",new Vector2(-62,-148),new Vector2(44,28),ReefCoralGrid.Basket.Nav,18,()=>{pageIndex=(pageIndex+PageCount-1)%PageCount;Rebuild();});
+                Words((pageIndex+1)+" / "+PageCount,new Vector2(0,-148),new Vector2(70,28),14,ReefCoralGrid.Basket.Faded,TextAnchor.MiddleCenter);
+                AddButton(">",new Vector2(62,-148),new Vector2(44,28),ReefCoralGrid.Basket.Nav,18,()=>{pageIndex=(pageIndex+1)%PageCount;Rebuild();});
+            }
+        }
+        void AddCell(int species,Vector2 at)
+        {
+            ReefCoralGrid.Rounded(page,overlay,at,new Vector2(182,112),ReefCoralGrid.Basket.Card,16);
+            var texture=habitat.Icon(species);
+            if(texture)
+            {
+                var icon=ReefCoralGrid.Rect(page,"Coral sticker",at+new Vector2(-60,20),new Vector2(52,52)).gameObject.AddComponent<RawImage>();
+                icon.material=overlay;icon.texture=texture;icon.raycastTarget=false;
+            }
+            Words(habitat.Name(species),at+new Vector2(26,20),new Vector2(116,46),13,ReefCoralGrid.Basket.Ink,TextAnchor.MiddleLeft);
+            int seeds=habitat.Seedlings(species),grown=habitat.Count(species);
+            AddButton("Seedling \u00d7"+seeds,at+new Vector2(-44,-30),new Vector2(84,30),
+                seeds>0?ReefCoralGrid.Basket.Seed:ReefCoralGrid.Basket.Spent,12,()=>TakeSeed(species));
+            AddButton("Grown \u00d7"+grown,at+new Vector2(44,-30),new Vector2(84,30),
+                grown>0?ReefCoralGrid.Basket.Grown:ReefCoralGrid.Basket.Spent,12,()=>TakeGrown(species));
+        }
+        void Words(string text,Vector2 at,Vector2 size,int pixels,Color color,TextAnchor alignment)
+        {
+            var label=ReefCoralGrid.Rect(page,text,at,size).gameObject.AddComponent<Text>();
+            label.material=overlay;label.font=font;label.text=text;label.fontSize=pixels;
+            label.color=color;label.alignment=alignment;label.raycastTarget=false;
+            label.horizontalOverflow=HorizontalWrapMode.Wrap;label.verticalOverflow=VerticalWrapMode.Truncate;
         }
         void Register(RectTransform rect,Action action)=>buttons.Add((rect,action,rect.GetComponent<Image>().color));
-        void AddButton(string text,Vector2 at,Vector2 size,Action action)
+        void AddButton(string text,Vector2 at,Vector2 size,Color tint,int pixels,Action action)
         {
-            var rect=ReefCoralGrid.Button(page,overlay,at,size,ReefCoralGrid.Yellow);Register(rect,action);
-            ReefCoralGrid.Label(page,overlay,font,text,at,size,18);
+            var rect=(RectTransform)ReefCoralGrid.Rounded(page,overlay,at,size,tint,Mathf.Min(size.y*.5f,14)).transform;
+            rect.name=text;Register(rect,action);
+            Words(text,at,size,pixels,ReefCoralGrid.Basket.Ink,TextAnchor.MiddleCenter);
         }
         void PositionPanel(bool immediate=true)
         {
@@ -124,24 +175,36 @@ namespace Reefkeeper
             }
             return -1;
         }
-        public bool Take(int id)
+        bool CanTake(int species) => IsOpen && !taking && habitat && habitat.Data != null && cargo && cargo.CanSpawn &&
+            stocked.Contains(species);
+        /// <summary>Closes the basket, then a grown coral's capsule appears beside it. By species id.</summary>
+        public bool TakeGrown(int species)
         {
-            if (!IsOpen || taking || !pickup || pickup.Held || !cargo || !cargo.CanDisplay ||
-                id < 0 || id >= SpeciesCount || !habitat) return false;
-            int species = speciesIds[id];
-            if (habitat.Count(species) < 1 || !ReefCoralCapsule.CanIssue(habitat)) return false;
-
+            if (!CanTake(species) || habitat.Count(species) < 1 || !ReefCoralCapsule.CanIssue(habitat)) return false;
             taking = true;
             Close();
-            StartCoroutine(DisplayAfterClose(species, habitat.Data));
+            StartCoroutine(SpawnAfterClose(species, true, habitat.Data));
             return true;
         }
-        IEnumerator DisplayAfterClose(int species, ShipwreckHabitat.State selectedSave)
+        /// <summary>Closes the basket, then a stored seedling appears beside it. By species id.</summary>
+        public bool TakeSeed(int species)
+        {
+            if (!CanTake(species) || habitat.Seedlings(species) < 1 || !pickup) return false;
+            taking = true;
+            Close();
+            StartCoroutine(SpawnAfterClose(species, false, habitat.Data));
+            return true;
+        }
+        IEnumerator SpawnAfterClose(int species, bool grown, ShipwreckHabitat.State selectedSave)
         {
             yield return null;
             while (lid && lid.isActiveAndEnabled && !lid.IsClosed) yield return null;
-            if (habitat && habitat.Data == selectedSave && lid && lid.isActiveAndEnabled && lid.IsClosed && cargo)
-                cargo.DisplayMature(habitat, species);
+            // A save slot switched while the lid was closing must not receive this coral.
+            if (habitat && habitat.Data == selectedSave && cargo)
+            {
+                if (grown) cargo.SpawnMature(habitat, species);
+                else cargo.SpawnSeedling(habitat, species, pickup);
+            }
             taking = false;
         }
         void Update()
@@ -184,7 +247,7 @@ namespace Reefkeeper
                 released=false;
             }
             hovered=hit;
-            for(int i=0;i<buttons.Count;i++)if(buttons[i].rect)buttons[i].rect.GetComponent<Image>().color=i==hit?Color.Lerp(buttons[i].color,Color.white,.55f):buttons[i].color;
+            for(int i=0;i<buttons.Count;i++)if(buttons[i].rect)buttons[i].rect.GetComponent<Image>().color=i==hit?Color.Lerp(buttons[i].color,Color.white,.35f):buttons[i].color;
         }
         void OnApplicationFocus(bool focused){if(!focused && IsOpen)Close();}
         void LateUpdate(){if(IsOpen){view=Camera.main;PositionPanel(false);}}

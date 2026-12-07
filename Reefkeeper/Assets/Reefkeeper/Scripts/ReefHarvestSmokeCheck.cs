@@ -41,6 +41,7 @@ namespace Reefkeeper
             var habitat = ShipwreckHabitat.Instance;
             var nursery = FindFirstObjectByType<CoralPlanting>();
             var lid = FindFirstObjectByType<ReefScooterBasketLid>();
+            var cargo = lid ? lid.GetComponent<ReefBasketCoralMenu>().cargo : null;
             Require(habitat && nursery && lid && Camera.main, "Scene dependencies exist");
             Require(!ReefToolMenu.BlocksWorldInput, "Opening and other menus are closed");
             const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -51,6 +52,8 @@ namespace Reefkeeper
             string key = ReefSaveSlots.Key("Reefkeeper.Photos.Taken.BranchCoral");
             bool hadKey = PlayerPrefs.HasKey(key), persist = habitat.persist;
             int keyValue = PlayerPrefs.GetInt(key), id = habitat.Id("BranchCoral"), count = habitat.Count(id), loadout = habitat.Data.scooterCapsule;
+            int seedlings = habitat.Seedlings(id);
+            ReefCoralFragment seed = null;
             var fixture = new GameObject("Temporary harvest fixture");
             fixture.transform.position = Camera.main.transform.position + Camera.main.transform.forward;
             CoralNurture care = null; ReefCoralCapsule capsule = null;
@@ -84,7 +87,7 @@ namespace Reefkeeper
                 capsule.ThrowDesktop(Vector3.up);
                 Require(!capsule.IsReturning && capsule.IsFlying, "Far release throws normally");
                 capsule.GetComponent<ReefUnderwaterThrow>().StopMotion();
-                capsule.transform.position = lid.IntakePosition + Vector3.up * .08f;
+                capsule.transform.position = cargo.Mouth.position;
                 Require(capsule.TryReturnToBasket(), "Release near basket starts intake");
                 Require(!capsule.TryReturnToBasket() && !ReefBasketCoralMenu.BlocksInput && !lid.IsOpen && !lid.IsClosed,
                     "Intake is single-use and opens lid without menu / movement lock");
@@ -102,12 +105,25 @@ namespace Reefkeeper
                 capsule.CancelHarvest();
                 yield return null;
                 Require(ReefCoralCapsule.CanIssue(habitat), "Cleanup releases capsule registry");
+                habitat.StoreSeedling(id);
+                var pickup = FindFirstObjectByType<ReefCoralPickup>();
+                seed = cargo.SpawnSeedling(habitat, id, pickup);
+                Require(seed && !seed.isSelected && habitat.Seedlings(id) == seedlings,
+                    "Stored seedling spawns beside basket and consumes exactly one seedling");
+                var grip = seed.attachTransform ? seed.attachTransform : seed.transform;
+                seed.transform.position += cargo.Mouth.position - grip.position;
+                Require(ReefScooterCargo.TryDeposit(seed) && habitat.Seedlings(id) == seedlings + 1,
+                    "Seedling return remains compatible with mature intake animation");
+                Require(!ReefScooterCargo.TryDeposit(seed) && habitat.Seedlings(id) == seedlings + 1,
+                    "Seedling cannot be deposited twice");
             }
             finally
             {
                 if (capsule) capsule.CancelHarvest();
+                if (seed) Destroy(seed.gameObject);
                 if (care) planted.Remove(care);
                 habitat.Data.inventory[id] = count; habitat.Data.scooterCapsule = loadout; habitat.persist = persist;
+                habitat.Data.seedlings[id] = seedlings;
                 photos.Clear(); foreach (var photo in oldPhotos) photos[photo.Key] = photo.Value;
                 if (hadKey) PlayerPrefs.SetInt(key, keyValue); else PlayerPrefs.DeleteKey(key);
                 PlayerPrefs.Save(); lid.EndIntake(); Destroy(fixture);

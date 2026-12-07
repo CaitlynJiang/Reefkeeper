@@ -42,6 +42,8 @@ namespace Reefkeeper
             // Mature coral clipped to the scooter (-1 = none). Inventory is only spent when the
             // capsule plants, so this is a loadout, not a reservation: it can't lose or dupe coral.
             public int scooterCapsule = -1;
+            // Seedlings stored in the scooter basket, per species. Old saves load with zeros.
+            public int[] seedlings;
         }
 
         public State Data { get; private set; }
@@ -72,6 +74,22 @@ namespace Reefkeeper
         float noticeUntil;
 
         public int Count(int i) => Data?.inventory != null && i >= 0 && i < Data.inventory.Length ? Data.inventory[i] : 0;
+        public int Seedlings(int i) => Data?.seedlings != null && i >= 0 && i < Data.seedlings.Length ? Data.seedlings[i] : 0;
+        public int SpeciesOf(GameObject coral) => coral ? Id(CoralRules.Species(coral)) : -1;
+        public bool StoreSeedling(int id)
+        {
+            if (Data?.seedlings == null || id < 0 || id >= Data.seedlings.Length || !species[id]) return false;
+            Data.seedlings[id]++;
+            Changed();
+            return true;
+        }
+        public bool TakeSeedling(int id)
+        {
+            if (Seedlings(id) < 1) return false;
+            Data.seedlings[id]--;
+            Changed();
+            return true;
+        }
         public int Id(string name) => Array.FindIndex(species, p => p && p.name == name);
         public string Name(int i) => CoralRules.DisplayName(species[i].name);
         public Texture2D Icon(int i)
@@ -118,7 +136,9 @@ namespace Reefkeeper
             Data ??= new State();
             Array.Resize(ref Data.inventory, species.Length);
             Array.Resize(ref Data.unlocked, VisitorNames.Length);
+            Array.Resize(ref Data.seedlings, species.Length);
             for (int i = 0; i < Data.inventory.Length; i++) Data.inventory[i] = Mathf.Max(0, Data.inventory[i]);
+            for (int i = 0; i < Data.seedlings.Length; i++) Data.seedlings[i] = Mathf.Max(0, Data.seedlings[i]);
             Data.plants ??= new List<DeckPlant>();
             if (Data.scooterCapsule < -1 || Data.scooterCapsule >= species.Length) Data.scooterCapsule = -1;
             Data.plants.RemoveAll(p => p == null || p.species < 0 || p.species >= species.Length);
@@ -174,7 +194,8 @@ namespace Reefkeeper
         public void ResetPrototype()
         {
             SaveReloading?.Invoke();
-            Data = new State { inventory = new int[species.Length], unlocked = new bool[VisitorNames.Length], plants = new List<DeckPlant>() };
+            Data = new State { inventory = new int[species.Length], unlocked = new bool[VisitorNames.Length], plants = new List<DeckPlant>(),
+                seedlings = new int[species.Length] };
             Changed();
             Rebuild();
             SaveLoaded?.Invoke();

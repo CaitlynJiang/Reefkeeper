@@ -25,7 +25,6 @@ namespace Reefkeeper
         public bool IsReturning { get; private set; }
         ReefScooterBasketLid intake;
         bool gripOnly;
-        ReefScooterBasketLid[] baskets;
         float nextIntakeCheck;
 
         static readonly Dictionary<ShipwreckHabitat, ReefCoralCapsule> issued = new Dictionary<ShipwreckHabitat, ReefCoralCapsule>();
@@ -46,13 +45,15 @@ namespace Reefkeeper
             (!issued.TryGetValue(habitat, out var previous) || !previous || !previous.isActiveAndEnabled ||
              previous.IsSpent || (!previous.IsTransforming && !previous.IsReturning && !previous.IsHeld && !previous.IsFlying && previous.releaseFrame != Time.frameCount));
 
-        public static ReefCoralCapsule Create(ShipwreckHabitat habitat, int species, ReefCargoDock displayDock)
-            => CreateInternal(habitat, species, displayDock, false);
+        internal ShipwreckHabitat Owner => habitat;
 
-        static ReefCoralCapsule CreateInternal(ShipwreckHabitat habitat, int species, ReefCargoDock displayDock, bool harvest)
+        public static ReefCoralCapsule Create(ShipwreckHabitat habitat, int species, ReefCargoDock displayDock, Pose? spawn = null)
+            => CreateInternal(habitat, species, displayDock, false, spawn);
+
+        static ReefCoralCapsule CreateInternal(ShipwreckHabitat habitat, int species, ReefCargoDock displayDock, bool harvest, Pose? spawn = null)
         {
             if (!CanIssue(habitat) || (!harvest && habitat.Count(species) < 1) || habitat.species == null || species < 0 || species >= habitat.species.Length ||
-                !habitat.species[species] || (!displayDock && !Camera.main)) return null;
+                !habitat.species[species] || (!displayDock && spawn == null && !Camera.main)) return null;
             if (issued.TryGetValue(habitat, out var previous) && previous && previous.isActiveAndEnabled && !previous.IsSpent)
             {
                 if (displayDock && previous.dock == displayDock && previous.Species == species) return previous;
@@ -87,6 +88,8 @@ namespace Reefkeeper
                 capsule.mountedContacts.Capture(item.transform);
                 capsule.FollowHook();
             }
+            else if (spawn is Pose pose)
+                item.transform.SetPositionAndRotation(pose.position, pose.rotation);
             else
             {
                 var view = Camera.main.transform;
@@ -144,7 +147,6 @@ namespace Reefkeeper
             flight = ReefUnderwaterThrow.Install(this);
             flight.maximumSpeed = 3f;
             flight.waterDamping = .85f;
-            baskets = FindObjectsByType<ReefScooterBasketLid>(FindObjectsSortMode.None);
         }
 
         public override bool IsSelectableBy(IXRSelectInteractor interactor) =>
@@ -167,6 +169,8 @@ namespace Reefkeeper
             if (!args.isCanceled) releaseFrame = Time.frameCount;
             base.OnSelectExited(args);
             if (!isSelected) hitVolume.isTrigger = false;
+            // Let go over the scooter basket: back into storage (inventory was never spent).
+            if (!args.isCanceled && !isSelected) ReefScooterCargo.TryDeposit(this);
         }
 
         void IgnoreSwimmer()
@@ -266,17 +270,20 @@ namespace Reefkeeper
         public bool TryReturnToBasket()
         {
             if (IsSpent || IsReturning || IsTransforming || IsHeld || IsMounted || ReefToolMenu.BlocksWorldInput) return false;
-            foreach (var lid in baskets)
-            {
-                if (!lid || !lid.TryBeginIntake(transform.position)) continue;
-                intake = lid;
-                IsReturning = true;
-                flight.StopMotion();
-                hitVolume.enabled = false;
-                StartCoroutine(ReturnToBasket());
-                return true;
-            }
-            return false;
+            return ReefScooterCargo.TryDeposit(this);
+        }
+
+        // Cargo has already resolved the nearest mouth versus the side hooks.
+        internal bool BeginReturnToBasket(ReefScooterBasketLid lid)
+        {
+            if (IsSpent || IsReturning || IsTransforming || IsHeld || IsMounted || ReefToolMenu.BlocksWorldInput ||
+                !lid || !lid.TryBeginIntake(lid.IntakePosition)) return false;
+            intake = lid;
+            IsReturning = true;
+            flight.StopMotion();
+            hitVolume.enabled = false;
+            StartCoroutine(ReturnToBasket());
+            return true;
         }
 
         IEnumerator ReturnToBasket()
@@ -334,7 +341,7 @@ namespace Reefkeeper
             Destroy(gameObject);
         }
 
-        void Discard()
+        internal void Discard()
         {
             gameObject.SetActive(false);
             Destroy(gameObject);
