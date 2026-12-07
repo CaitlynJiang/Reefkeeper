@@ -7,7 +7,8 @@ namespace Reefkeeper
     // Swimming for the XR rig.
     // Headset: left stick swims where you look, left stick click boosts,
     // right stick left/right snap-turns, right stick up/down rises/sinks.
-    // Bare hands: sweep an open palm back to stroke forward (breaststroke), or hold an open
+    // Bare hands: sweep an open palm back to stroke forward (breaststroke; it overrides every
+    // other hand gesture while it lasts, see ReefHands.State.Stroking), or hold an open
     // hand out at arm's length to glide where the fingers point.
     // Editor simulator (FPS mode): WASD + Q/E, Shift boosts, B brakes.
     // Run before the simulator; it still owns head/hand tracking and grip input.
@@ -138,11 +139,15 @@ namespace Reefkeeper
             {
                 var hand = Hands.ReefHands.Get(i);
                 Probes[i] = new GlideProbe { tracked = hand.Tracked, busy = hand.Tracked };
+                // A breaststroke beats every other gesture: photo framing, the dive card, the journal
+                // pinch and reaching near grabbables all yield to it. Only a hand that already holds
+                // something (or a surface) stays out of the swim.
+                bool stroking = hand.Stroking;
                 // A hand that pinches, grips or holds something is working, not swimming.
-                if (!hand.Tracked || hand.Grab || i == 0 && hand.MiddlePinch || Photos.ReefPhotoMode.OwnsHands || Hands.ReefInput.HandBusy(i) || DiveCardMock.Instance && DiveCardMock.Instance.OwnsHand(i)) { hadPalm[i] = false; glideHeld[i] = 0; continue; }
+                if (!hand.Tracked || Hands.ReefInput.HandBusy(i) || !stroking && (hand.Grab || i == 0 && hand.MiddlePinch || Photos.ReefPhotoMode.OwnsHands || DiveCardMock.Instance && DiveCardMock.Instance.OwnsHand(i))) { hadPalm[i] = false; glideHeld[i] = 0; continue; }
                 // A hand reaching for something it can grab is not swimming: an open palm pushed
                 // toward a coral would otherwise count as a stroke and shove the body backwards.
-                if (ReachingForGrabbable(space.TransformPoint(hand.Palm.position)))
+                if (!stroking && ReachingForGrabbable(space.TransformPoint(hand.Palm.position)))
                 { hadPalm[i] = false; palmVelocity[i] = Vector3.zero; glideHeld[i] = 0; continue; }
                 Vector3 relative = hand.Palm.position - head;
                 palmVelocity[i] = hadPalm[i] ? Vector3.Lerp(palmVelocity[i], (relative - lastPalm[i]) / dt, 0.5f) : Vector3.zero;

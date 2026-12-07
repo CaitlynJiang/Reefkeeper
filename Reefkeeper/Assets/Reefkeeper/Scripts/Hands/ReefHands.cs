@@ -22,6 +22,9 @@ namespace Reefkeeper.Hands
         const float OpenCurl = 0.11f;
         // Camera frame corner: index tip to palm, thumb tip to index tip, thumb tip to index knuckle (m).
         const float FrameIndexReach = 0.08f, FrameGap = 0.05f, FrameThumbReach = 0.04f;
+        // Breaststroke (m/s, s): an ungripped palm sweeping back faster than StrokeOn starts a stroke,
+        // which lasts while it keeps pushing faster than StrokeKeep, plus StrokeGrace for the recovery.
+        const float StrokeOn = 0.5f, StrokeKeep = 0.35f, StrokeGrace = 0.35f, StrokeFacing = 0.3f, StrokeBack = 0.25f;
 
         public struct State
         {
@@ -41,6 +44,12 @@ namespace Reefkeeper.Hands
             /// <summary>Unit directions from the knuckle to the tip (tracking space), valid when Tracked.</summary>
             public Vector3 IndexDirection, ThumbDirection;
             public Vector3 ThumbTip;
+            /// <summary>
+            /// The swim stroke owns this hand: a breaststroke beats every other gesture, so while it lasts
+            /// Pinch, MiddlePinch, Fist, Grab and FrameCorner read false (and fire no Down events).
+            /// Never set for a hand that holds something or pinches a surface.
+            /// </summary>
+            public bool Stroking;
         }
 
         static readonly State[] states = new State[2];
@@ -50,6 +59,11 @@ namespace Reefkeeper.Hands
         static readonly List<XRHandSubsystem> subsystems = new List<XRHandSubsystem>();
         static int frame = -1;
         static XRHandSubsystem activeSubsystem;
+        static readonly Vector3[] strokeLastPalm = new Vector3[2], strokeVelocity = new Vector3[2];
+        static readonly bool[] strokeHadPalm = new bool[2];
+        static readonly float[] strokeLeft = new float[2];
+        /// <summary>True while that hand is mid breaststroke and every other gesture yields to it.</summary>
+        public static bool Stroking(int hand) => Get(hand).Stroking;
 
         internal static XRHand TrackedHand(int hand)
         {
@@ -70,10 +84,10 @@ namespace Reefkeeper.Hands
             foreach (var s in subsystems) if (s.running) { subsystem = s; break; }
             activeSubsystem = subsystem;
             for (int i = 0; i < 2; i++)
-                Update(ref states[i], subsystem == null ? default : i == 0 ? subsystem.leftHand : subsystem.rightHand, subsystem != null);
+                Update(ref states[i], i, subsystem == null ? default : i == 0 ? subsystem.leftHand : subsystem.rightHand, subsystem != null);
         }
 
-        static void Update(ref State s, XRHand hand, bool available)
+        static void Update(ref State s, int index, XRHand hand, bool available)
         {
             bool wasPinch = s.Pinch, wasFist = s.Fist, wasGrab = s.Grab;
             s.Tracked = available && hand.isTracked;
@@ -112,10 +126,61 @@ namespace Reefkeeper.Hands
                 }
             }
             else { s.Pinch = s.Fist = s.MiddlePinch = s.Open = s.FrameCorner = false; s.Tracked = false; }
+            s.Stroking = UpdateStroke(index, s);
+            if (s.Stroking)
+            {
+                s.Pinch = s.MiddlePinch = s.Fist = s.FrameCorner = false;
+                s.Open = true;
+            }
             s.Grab = s.Pinch || s.Fist;
             s.PinchDown = s.Pinch && !wasPinch; s.PinchUp = !s.Pinch && wasPinch;
             s.FistDown = s.Fist && !wasFist; s.FistUp = !s.Fist && wasFist;
             s.GrabDown = s.Grab && !wasGrab; s.GrabUp = !s.Grab && wasGrab;
+        }
+
+        /// <summary>
+        /// Breaststroke detection, from the palm's motion in tracking space. Starts only on an
+        /// ungripped, empty hand sweeping back with the palm leading (the stroke that swims forward),
+        /// so reaching toward a coral or pulling along a surface never counts. Once started it holds
+        /// through the whole sweep and a short recovery, whatever the fingers do.
+        /// </summary>
+        static bool UpdateStroke(int i, in State s)
+        {
+            float dt = Time.deltaTime;
+            bool owned = ReefInput.HandBusy(i) || ReefSurfaceHold.Instance && ReefSurfaceHold.Instance.OwnsHand(i);
+            if (!s.Tracked || owned || dt <= 0)
+            {
+                strokeHadPalm[i] = false; strokeVelocity[i] = Vector3.zero; strokeLeft[i] = 0;
+                return false;
+            }
+            Vector3 palm = s.Palm.position;
+            strokeVelocity[i] = strokeHadPalm[i] ? Vector3.Lerp(strokeVelocity[i], (palm - strokeLastPalm[i]) / dt, 0.5f) : Vector3.zero;
+            strokeLastPalm[i] = palm; strokeHadPalm[i] = true;
+
+            Vector3 v = strokeVelocity[i];
+            float speed = v.magnitude;
+            bool active = strokeLeft[i] > 0;
+            bool pushing = false;
+            if (speed > (active ? StrokeKeep : StrokeOn))
+            {
+                Vector3 dir = v / speed;
+                float facing = Vector3.Dot(s.Palm.rotation * Vector3.down, dir);
+                if (facing >= StrokeFacing)
+                {
+                    if (active) pushing = true;
+                    else
+                    {
+                        // Back relative to where the head faces on the level: the stroke that moves you forward.
+                        var cam = Camera.main;
+                        Vector3 look = cam && cam.transform.parent ? cam.transform.localRotation * Vector3.forward : Vector3.forward;
+                        look = Vector3.ProjectOnPlane(look, Vector3.up);
+                        look = look.sqrMagnitude > 1e-4f ? look.normalized : Vector3.forward;
+                        pushing = !s.Pinch && !s.Fist && Vector3.Dot(dir, look) < -StrokeBack;
+                    }
+                }
+            }
+            strokeLeft[i] = pushing ? StrokeGrace : Mathf.Max(0, strokeLeft[i] - dt);
+            return strokeLeft[i] > 0;
         }
 
         static bool Pose(XRHand hand, XRHandJointID id, out Pose pose)
