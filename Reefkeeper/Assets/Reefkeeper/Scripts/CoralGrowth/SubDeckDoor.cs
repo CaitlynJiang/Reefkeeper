@@ -19,6 +19,7 @@ namespace Reefkeeper.Corals
 
         Quaternion rest;
         float open, target;
+        bool held;   // opened by the building show: stays open until the player has come and gone
 
         public bool IsOpen => open > .98f;
 
@@ -26,10 +27,30 @@ namespace Reefkeeper.Corals
         {
             if (!hinge) foreach (var t in GetComponentsInChildren<Transform>(true)) if (t.name.EndsWith("_DoorHinge")) hinge = t;
             if (hinge) rest = hinge.localRotation;
+            ChooseOutward();
+        }
+
+        /// <summary>
+        /// The FBX import mirrors the hinge's axis, so the stored sign can send the door into the cabin. Of the two
+        /// directions, the open door must end up further from the middle of the sub: take that one.
+        /// </summary>
+        void ChooseOutward()
+        {
+            if (!hinge) return;
+            var parts = hinge.GetComponentsInChildren<Renderer>(true);
+            if (parts.Length == 0) return;
+            var b = parts[0].bounds; foreach (var r in parts) b.Encapsulate(r.bounds);
+            var local = hinge.InverseTransformPoint(b.center);   // the door's middle, in the hinge's space
+            float Out(float sign)
+            {
+                var p = hinge.parent.TransformPoint(hinge.localPosition + rest * (Quaternion.AngleAxis(openAngle * sign, Vector3.right) * Vector3.Scale(local, hinge.localScale)));
+                return Vector3.ProjectOnPlane(p - transform.position, transform.up).magnitude;
+            }
+            openSign = Out(1) >= Out(-1) ? 1 : -1;
         }
 
         /// <summary>Opens (or shuts) the door now, whatever the player's distance; used by the building show.</summary>
-        public void Show(bool value) { target = value ? 1 : 0; }
+        public void Show(bool value) { target = value ? 1 : 0; held = value; }
 
         void Update()
         {
@@ -38,7 +59,7 @@ namespace Reefkeeper.Corals
             if (!locked && view)
             {
                 float d = Vector3.Distance(view.transform.position, hinge.position);
-                if (d < openDistance) target = 1; else if (d > closeDistance) target = 0;
+                if (d < openDistance) { target = 1; held = false; } else if (d > closeDistance && !held) target = 0;
             }
             if (locked) target = 0;
             open = Mathf.MoveTowards(open, target, Time.deltaTime / Mathf.Max(.1f, seconds));

@@ -484,6 +484,8 @@ GameObject:
   m_Component:
   - component: {fileID: 1319316932874380753}
   - component: {fileID: 1460057346422807918}
+  - component: {fileID: 1107930814947346913}
+  - component: {fileID: 8571373176818198929}
   m_Layer: 0
   m_Name: SubDeck_Lux
   m_TagString: Untagged
@@ -521,11 +523,48 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.Corals.SubDeckDoor
   hinge: {fileID: 8891590371225031516}
   openAngle: 142
-  openSign: 1
+  openSign: -1
   openDistance: 4.5
   closeDistance: 7
   seconds: 1.4
   locked: 0
+--- !u!114 &1107930814947346913
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3040666125931293801}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 111b17e343bd3a741a1f8e9b0e6482c3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.Corals.SubDeckLights
+  haloMaterial: {fileID: 2100000, guid: 5d80d976ccde4f74a84978eb53641029, type: 2}
+  beamMaterial: {fileID: 2100000, guid: af3c9cc0e759ce746b09d8a7346917a6, type: 2}
+  haloSize: 1
+  cabinReach: 6
+  cabinColor: {r: 1, g: 0.82, b: 0.55, a: 1}
+  blinkSeconds: 1.8
+  beamLength: 7
+--- !u!114 &8571373176818198929
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3040666125931293801}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9af3df305a84c2b40acf6cfa18a5d783, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.Corals.SubDeckSeats
+  viewSeconds: 14
+  sweep: 28
+  glide: 0.7
+  eyeHeight: 0.75
+  fadeSeconds: 0.35
+  firstSitCredits: 1
 --- !u!1 &6206325583846209284
 GameObject:
   m_ObjectHideFlags: 0
