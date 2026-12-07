@@ -78,6 +78,7 @@ namespace Reefkeeper.Corals
         CoralPlanting planting;
         ReefCoralFragment counterCoral;
         bool journalSeenOpen;
+        bool cartLineSaid;
         /// <summary>Headset with real hands or controllers: corals go on the counter instead of into the hand.</summary>
         bool CounterHandover => counterSpot && workshop.xrGroup.activeSelf && !corals.CenterAimMode;
         string line = "";
@@ -239,7 +240,10 @@ namespace Reefkeeper.Corals
             if (Cart)
             {
                 if (Progress && Progress.TalkLine(out var story, out var face)) { Say(story, face, 5f); return null; }
-                Say("Pick any coral from my cart, right next to me! Look at one to see its price.", LuckyCat.Mood.Beckon);
+                // First time: where the corals are and how to see a price; after that, a short line.
+                Say(cartLineSaid ? "The cart's all stocked. Pick one you like!"
+                    : "Fresh corals in my cart, right beside me! Get close for a price tag.", LuckyCat.Mood.Beckon);
+                cartLineSaid = true;
                 return null;
             }
             return GiveCoral("");
