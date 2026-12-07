@@ -65,7 +65,7 @@ namespace Reefkeeper
             if (isSelected || Time.unscaledTime - pinchSince < PinchHoldSeconds || !interactionManager) return;
             var root = ReefInput.DeviceRoot(hand);
             var interactor = root ? root.GetComponentInChildren<NearFarInteractor>() : null;
-            if (interactor && !interactor.hasSelection && IsSelectableBy(interactor))
+            if (interactor && !interactor.hasSelection && IsSelectableBy((IXRSelectInteractor)interactor))
                 interactionManager.SelectEnter((IXRSelectInteractor)interactor, (IXRSelectInteractable)this);
         }
         protected override void OnSelectExited(SelectExitEventArgs args)
