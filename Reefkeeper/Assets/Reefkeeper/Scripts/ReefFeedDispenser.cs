@@ -37,7 +37,11 @@ namespace Reefkeeper
         public int EmptyFeedbackCount { get; private set; }
         public bool DesktopHeld => desktopHand && desktopHand.Holding && isSelected;
         public bool Automated { get; set; }
-        public static bool AnyHeld { get; private set; }
+        public bool Consumed { get; private set; }
+        public Material shopOutlineMaterial;
+        static readonly HashSet<ReefFeedDispenser> heldBoxes = new HashSet<ReefFeedDispenser>();
+        public static bool AnyHeld => heldBoxes.Any(item => item && item.Held && !item.Consumed);
+        readonly List<MeshRenderer> shopOutlines = new List<MeshRenderer>();
 
         struct Pellet { public Transform visual; public Vector3 velocity; public float life; }
         struct Dose { public int stage, count; }
@@ -84,13 +88,13 @@ namespace Reefkeeper
         }
 
         public override bool IsSelectableBy(IXRSelectInteractor interactor) =>
-            !ReferenceEquals(interactor, waitForRelease) && (!refill || refill.GiftAvailable) &&
+            !Consumed && !ReferenceEquals(interactor, waitForRelease) && (!refill || refill.CanTake(this)) &&
             (!ReefToolMenu.BlocksWorldInput || isSelected) &&
             (!ReefInput.TryGetBareHand(interactor, out int hand) || ReefHands.Get(hand).Pinch) &&
             (isSelected || !coralPickup || !coralPickup.CenterAimMode || ReferenceEquals(interactor, desktopHand)) && base.IsSelectableBy(interactor);
 
         public override bool IsHoverableBy(IXRHoverInteractor interactor) =>
-            !ReefToolMenu.BlocksWorldInput && base.IsHoverableBy(interactor);
+            !Consumed && !ReefToolMenu.BlocksWorldInput && base.IsHoverableBy(interactor);
 
         protected override void OnSelectEntering(SelectEnterEventArgs args)
         {
@@ -102,12 +106,16 @@ namespace Reefkeeper
         protected override void OnSelectEntered(SelectEnterEventArgs args)
         {
             base.OnSelectEntered(args);
+            if (refill && !refill.OnTaken(this))
+            {
+                interactionManager.CancelInteractableSelection((IXRSelectInteractable)this);
+                return;
+            }
             selectionActive = true;
-            refill.OnTaken(this);
             workshop.ReleaseHeldTools(this);
             coralPickup.ClearHeld();
             foreach (var c in colliders) c.isTrigger = true;
-            AnyHeld = true;
+            heldBoxes.Add(this);
         }
 
         protected override void OnSelectExited(SelectExitEventArgs args)
@@ -117,15 +125,22 @@ namespace Reefkeeper
             base.OnSelectExited(args);
             foreach (var c in colliders) c.isTrigger = false;
             Pouring = false; emission = 0; wasAttempting = false;
-            AnyHeld = false;
+            heldBoxes.Remove(this);
             nearbyHook = takenFromHook = null;
-            if (!placed || isSelected) return;
+            if (!placed || isSelected || Consumed || refill && refill.IsStock(this)) return;
             if (refill && refill.InRefillPosition(this)) refill.TryPlace(this);
             else ReefCargoDock.TryStoreReleased(this);
         }
 
         void Update()
         {
+            if (Consumed)
+            {
+                // The box is gone, but its final emitted dose must still reach the coral.
+                AdvancePellets(Time.deltaTime);
+                if (pellets.All(p => p.life <= 0)) Destroy(gameObject);
+                return;
+            }
             if (waitForRelease != null)
             {
                 if (waitForRelease is Object source && !source ||
@@ -170,7 +185,7 @@ namespace Reefkeeper
             {
                 emission += dt * Mathf.Max(1, pelletsPerSecond);
                 while (emission >= 1 && !Empty) { emission -= 1; EmitPellet(); }
-                if (Empty) { Pouring = false; emission = 0; EmptyFeedback(); }
+                if (Empty) Consume();
             }
             else emission = 0;
             wasAttempting = attempting;
@@ -181,6 +196,7 @@ namespace Reefkeeper
 
         void LateUpdate()
         {
+            if (Consumed) return;
             UpdateHookSnap();
             shakeLeft = Mathf.Max(0, shakeLeft - Time.unscaledDeltaTime);
             float shake = shakeLeft > 0 ? Mathf.Sin(shakeLeft * 95) * .009f * Mathf.Clamp01(shakeLeft / .15f) : 0;
@@ -263,7 +279,7 @@ namespace Reefkeeper
 
         public void GrabDesktop()
         {
-            if (!isActiveAndEnabled || !refill.GiftAvailable || Held || ReefToolMenu.BlocksWorldInput) return;
+            if (!isActiveAndEnabled || Consumed || refill && !refill.CanTake(this) || Held || ReefToolMenu.BlocksWorldInput) return;
             desktopHand.transform.SetPositionAndRotation(attachTransform.position, attachTransform.rotation);
             desktopHand.Begin(this);
         }
@@ -282,6 +298,7 @@ namespace Reefkeeper
 
         public void ResetDispenser()
         {
+            if (Consumed || refill && refill.IsStock(this)) return;
             ReleaseForOtherActivity(); remaining = Mathf.Max(1, capacity); Remaining = 1;
             doses.Clear(); emission = 0; shakeLeft = 0; wasAttempting = false;
             for (int i = 0; i < pellets.Length; i++) { pellets[i].life = 0; pellets[i].visual.gameObject.SetActive(false); }
@@ -362,9 +379,44 @@ namespace Reefkeeper
             shakeLeft = .32f; emptyRetryAt = Time.unscaledTime + .6f; EmptyFeedbackCount++;
         }
 
+        void Consume()
+        {
+            if (Consumed) return;
+            Consumed = true;
+            Pouring = false; emission = 0; Remaining = 0;
+            ReleaseForOtherActivity();
+            if (CargoDock) CargoDock.Release();
+            foreach (var c in colliders) if (c) c.enabled = false;
+            body.isKinematic = true; body.detectCollisions = false;
+            visual.gameObject.SetActive(false);
+            if (meterCanvas) meterCanvas.enabled = false;
+            heldBoxes.Remove(this);
+            if (refill) { refill.Detach(this); refill.OnDepleted(this); }
+        }
+
+        public void SetShopAim(bool value)
+        {
+            value = value && !Consumed && !Held;
+            if (value && shopOutlines.Count == 0 && shopOutlineMaterial)
+            {
+                foreach (var mesh in visual.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    var shell = new GameObject("Fertilizer shop outline");
+                    shell.transform.SetParent(mesh.transform, false);
+                    shell.AddComponent<MeshFilter>().sharedMesh = mesh.sharedMesh;
+                    var renderer = shell.AddComponent<MeshRenderer>();
+                    renderer.sharedMaterial = shopOutlineMaterial;
+                    renderer.shadowCastingMode = ShadowCastingMode.Off;
+                    renderer.receiveShadows = false;
+                    shopOutlines.Add(renderer);
+                }
+            }
+            foreach (var renderer in shopOutlines) if (renderer) renderer.enabled = value;
+        }
+
         public bool Fill()
         {
-            if (!Empty || Held) return false;
+            if (Consumed || !Empty || Held) return false;
             remaining = Mathf.Max(1, capacity); Remaining = 1; emission = 0;
             shakeLeft = 0; wasAttempting = false; doses.Clear();
             return true;
@@ -409,7 +461,7 @@ namespace Reefkeeper
         void OnApplicationFocus(bool value) { focused = value; if (!value) { Pouring = false; emission = 0; } }
         protected override void OnDisable()
         {
-            ReleaseDesktop(); AnyHeld = false; Pouring = false;
+            ReleaseDesktop(); heldBoxes.Remove(this); Pouring = false;
             waitForRelease = null;
             nearbyHook = takenFromHook = null;
             if (meterCanvas) meterCanvas.enabled = false;

@@ -54,6 +54,9 @@ namespace Reefkeeper
         int index = -1;
         bool running, finishing;
         float startAt = -1, lightAt = -1, cardUntil, hold;
+        // A card waiting for the one on screen to fade out (see ShowCard).
+        (string heading, string line, Color color, string note)? pendingCard;
+        float pendingAt;
         bool inside;
         bool autoStartChecked;
         ReefScallopReward wallet;
@@ -181,9 +184,9 @@ namespace Reefkeeper
             {
                 if (now < startAt) { ShowUI(false); return; }
                 startAt = -1;
-                ShowCard(introTitle, introLine, HintYellow);
-                cardUntil = now + introSeconds;
-                lightAt = now + introSeconds;
+                float wait = ShowCard(introTitle, introLine, HintYellow);
+                cardUntil = now + wait + Timing.Hold(introSeconds, introLine);
+                lightAt = cardUntil;
             }
             if (lightAt >= 0)
             {
@@ -243,8 +246,8 @@ namespace Reefkeeper
             string name = target.title.Length > 0 ? char.ToUpperInvariant(target.title[0]) + target.title.Substring(1) : "";
             string heading = $"{index + 1}/{points.Length}   {name}";
             string tip = target.move == SwimTourPoint.Move.None ? "" : $"{moveTitle}: {moveHint}";
-            ShowCard(heading, tip, Cream, target.note);
-            cardUntil = Time.time + cardSeconds;
+            float wait = ShowCard(heading, tip, Cream, target.note);
+            cardUntil = Time.time + wait + Timing.Hold(cardSeconds, tip + target.note);
         }
 
         void Reach(SwimTourPoint target)
@@ -256,17 +259,20 @@ namespace Reefkeeper
             if (wallet && amount > 0) wallet.Award(amount, target.Centre);
             if (last)
             {
-                ShowCard(finishTitle, (amount > 0 ? $"+{amount} scallops.  " : "") + finishLine, Success);
-                cardUntil = Time.time + cardSeconds;
+                string closing = (amount > 0 ? $"+{amount} scallops.  " : "") + finishLine;
+                float wait = ShowCard(finishTitle, closing, Success, instant: true);
+                cardUntil = Time.time + wait + Timing.Hold(cardSeconds, closing);
                 End(true);
                 // Keep the card up a little longer; End(true) leaves the UI for the closing card.
                 running = true; finishing = true; index = points.Length;
                 if (shop) shop.Speak("Welcome back! You know your way around the reef now.", LuckyCat.Mood.Happy, 5f);
                 return;
             }
-            ShowCard("Well done!", amount > 0 ? $"+{amount} scallop{(amount == 1 ? "" : "s")}" : "", Success);
-            cardUntil = Time.time + 1.2f;
-            lightAt = Time.time + 1.4f;
+            // "Well done!", fade out, an empty pause to get ready, then the next stop fades in.
+            // Praise shows at once, as feedback for reaching the stop.
+            float shown = ShowCard("Well done!", amount > 0 ? $"+{amount} scallop{(amount == 1 ? "" : "s")}" : "", Success, instant: true);
+            cardUntil = Time.time + shown + Timing.wellDoneSeconds;
+            lightAt = cardUntil + Timing.stepFadeOutSeconds + Timing.stepGapSeconds;
         }
 
         string StopHint()
@@ -300,7 +306,19 @@ namespace Reefkeeper
             ShowUI(!blocked);
             if (blocked) return;
             float dt = Time.unscaledDeltaTime;
-            cardGroup.alpha = Mathf.MoveTowards(cardGroup.alpha, Time.time < cardUntil ? 1 : 0, dt * 4f);
+            if (pendingCard.HasValue)
+            {
+                // Old text fades out, a short gap, then the new card fades in.
+                cardGroup.alpha = Mathf.MoveTowards(cardGroup.alpha, 0, dt / Timing.fadeOutSeconds);
+                if (cardGroup.alpha <= 0 && pendingAt < 0) pendingAt = Time.time + Timing.gapSeconds;
+                if (pendingAt >= 0 && Time.time >= pendingAt) ApplyPendingCard();
+            }
+            else
+            {
+                bool show = Time.time < cardUntil;
+                cardGroup.alpha = Mathf.MoveTowards(cardGroup.alpha, show ? 1 : 0,
+                    dt / (show ? Timing.fadeInSeconds : Timing.stepFadeOutSeconds));
+            }
 
             bool showArrow = false;
             if (target)
@@ -324,9 +342,33 @@ namespace Reefkeeper
         }
 
         /// <summary>Heading, an optional note row and an action row; empty rows close up.</summary>
-        void ShowCard(string heading, string line, Color headingColor, string note = "")
+        static ReefUITiming Timing => ReefUITiming.Get;
+
+        /// <summary>Shows a card. When another card is on screen it fades out first; returns the seconds until the new one shows.</summary>
+        float ShowCard(string heading, string line, Color headingColor, string note = "", bool instant = false)
         {
-            if (!headingLabel) return;
+            if (!headingLabel) return 0;
+            pendingCard = null;
+            // Same heading (e.g. the stop's card coming back): just update the text.
+            if (!instant && cardGroup.alpha > .01f && headingLabel.text != heading)
+            {
+                pendingCard = (heading, line, headingColor, note);
+                pendingAt = -1;
+                return cardGroup.alpha * Timing.fadeOutSeconds + Timing.gapSeconds;
+            }
+            SetCard(heading, line, headingColor, note);
+            return 0;
+        }
+
+        void ApplyPendingCard()
+        {
+            var c = pendingCard.Value;
+            pendingCard = null;
+            SetCard(c.heading, c.line, c.color, c.note);
+        }
+
+        void SetCard(string heading, string line, Color headingColor, string note)
+        {
             headingLabel.text = heading;
             headingLabel.color = headingColor;
             noteLabel.text = note;

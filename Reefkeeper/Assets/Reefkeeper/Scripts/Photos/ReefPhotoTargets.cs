@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using Reefkeeper.Corals;
+using Reefkeeper.Creatures;
 using UnityEngine;
 
 namespace Reefkeeper.Photos
 {
     /// <summary>
     /// Finds photographable subjects of species not yet in the album: ambient fish schools, the coral
-    /// crab, the sea turtle, and corals that have finished growing (CoralNurture.FullyGrown). Each subject has a
+    /// crab, the sea turtle, the huajuan hermit crab (only while it peeks out from its rock), and corals that have finished growing (CoralNurture.FullyGrown). Each subject has a
     /// detection sphere of <see cref="ZoneDiameter"/> around it; the eye must be inside it. Fish of a
     /// school count from <see cref="SchoolReach"/>, since they only pass by.
     /// Distance checks only, so nothing new can block raycasts, pickups or surface holds.
@@ -74,6 +75,9 @@ namespace Reefkeeper.Photos
             // TODO (journal stages): when turtle.Biting, report a "feeding" behaviour tag with the subject.
             foreach (var turtle in turtles)
                 if (turtle && turtle.isActiveAndEnabled) Consider(SeaTurtle.Species, turtle.transform, Center(turtle.transform), SchoolReach);
+            // The hermit crab only counts while it is out of its crouch; it is shy, so it can be taken from further off.
+            foreach (var hermit in HuajuanCrab.All)
+                if (hermit && hermit.isActiveAndEnabled && hermit.Photographable) Consider(HuajuanCrab.Species, hermit.transform, Center(hermit.transform), HuajuanCrab.PhotoReach);
             foreach (var coral in CoralGrowth.Active)
             {
                 if (!coral || !coral.TryGetComponent<CoralNurture>(out var nurture) || !nurture.FullyGrown) continue;

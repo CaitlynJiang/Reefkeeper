@@ -125,11 +125,11 @@ namespace Reefkeeper.Photos
             {
                 Log(nearby != null ? $"near new species {nearby} ({target.distance:F1} m, {target.angle:F0} deg)" : $"left the zone of {lastNearby}");
                 // First time near this species: announce it. Later visits: once the player faces it.
-                if (nearby != null) { if (announced.Add(nearby)) hintUntil = Time.unscaledTime + hintSeconds; else waitingToFace = true; }
+                if (nearby != null) { if (announced.Add(nearby)) hintUntil = Time.unscaledTime + ReefUITiming.Get.Hold(hintSeconds); else waitingToFace = true; }
                 else waitingToFace = false;
                 lastNearby = nearby;
             }
-            if (waitingToFace && hasTarget && target.angle < facingAngle) { waitingToFace = false; hintUntil = Time.unscaledTime + hintSeconds; }
+            if (waitingToFace && hasTarget && target.angle < facingAngle) { waitingToFace = false; hintUntil = Time.unscaledTime + ReefUITiming.Get.Hold(hintSeconds); }
             float dt = Time.unscaledDeltaTime;
             shotCooldown -= dt;
 
@@ -361,7 +361,7 @@ namespace Reefkeeper.Photos
             catch (System.Exception) { }
         }
 
-        void Toast(string text, float seconds = 2.5f) { toast = text; toastUntil = Time.unscaledTime + seconds; }
+        void Toast(string text, float seconds = 2.5f) { toast = text; toastUntil = Time.unscaledTime + ReefUITiming.Get.Hold(seconds, text); }
 
         // ---------------- UI ----------------
 
