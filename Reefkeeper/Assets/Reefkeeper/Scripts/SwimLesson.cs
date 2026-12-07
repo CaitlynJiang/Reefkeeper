@@ -67,6 +67,23 @@ namespace Reefkeeper
         int step, shownMode = -1, shownStep = -1;
         float progress, phase, pause;
 
+        /// <summary>Raised when the last step is done.</summary>
+        public static event System.Action Completed;
+        public static int StepCount => Steps.Length;
+
+        /// <summary>Title and instruction of one lesson step, for the input the camera's rig is using now.</summary>
+        public static void Describe(int step, Camera camera, out string title, out string hint)
+        {
+            var s = Steps[Mathf.Clamp(step, 0, Steps.Length - 1)];
+            var desktop = camera ? camera.GetComponentInParent<DiveMotor>() : null;
+            var xr = camera ? camera.GetComponentInParent<ReefXRSwim>() : null;
+            bool simulator = xr && xr.simulator && xr.simulator.manipulatingFPS;
+            int mode = desktop || simulator ? 2 : Hands.ReefInput.HandsMode ? 0 : 1;
+            bool stop = s.direction == Vector3.zero;
+            title = s.title;
+            hint = mode == 0 ? s.hands : mode == 1 ? s.controller : (stop ? "Hold " : "Press ") + (simulator ? s.simKey : s.key);
+        }
+
         public static bool Begin(Camera camera) => Begin(camera, LessonMode.Practice);
         public static bool BeginRecording(Camera camera) => Begin(camera, LessonMode.Record);
         public static bool BeginComparison(Camera camera) => !RecordingTutorial && Begin(camera, LessonMode.Compare);
@@ -177,7 +194,7 @@ namespace Reefkeeper
             actionLabel = CardLabel(rect, "Action", -26, 58, 32, font, Cream);
         }
 
-        static Text CardLabel(RectTransform card, string name, float y, float height, int size, Font font, Color color)
+        internal static Text CardLabel(RectTransform card, string name, float y, float height, int size, Font font, Color color)
         {
             var label = new GameObject(name, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
             var rect = label.rectTransform;
@@ -240,6 +257,7 @@ namespace Reefkeeper
                     ShowModels(false, false);
                     Destroy(gameObject, 1.5f);
                     enabled = false;
+                    Completed?.Invoke();
                     return;
                 }
                 progress = phase = 0;

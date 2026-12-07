@@ -98,7 +98,7 @@ namespace Reefkeeper
             RenderSettings.skybox = earlyAccessOpening && earlyAccessSky ? earlyAccessSky : surfaceSky; RenderSettings.fog = false;
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.67f, .75f, .78f);
-            // Dusk or night above the water too, when the player's clock says so.
+            // Dusk or night above the water too, following the reef's day cycle.
             if (!earlyAccessOpening && surfaceTime && underwaterEnvironment)
                 surfaceTime.Begin(underwaterEnvironment.GetComponentInChildren<ReefClock>(true), openingSun, surfaceWater);
             ApplySurfaceCamera();
@@ -252,8 +252,9 @@ namespace Reefkeeper
             else { Cursor.lockState = CursorLockMode.None; Cursor.visible = false; }
             State = Phase.Swimming;
             if(welcome)welcome.Finish();
-            // Consume the entry request once, after the fade and the welcome screen.
-            bool startLesson = showSwimLesson;
+            // A save that already finished the reef tour skips the lesson, unless the journal's
+            // tutorial toggle asked for it again while still seated.
+            bool startLesson = showSwimLesson && (SwimTour.ReplayQueued || !(SwimTour.Instance && SwimTour.Instance.Done));
             showSwimLesson = false;
             if (startLesson) SwimLesson.Begin(view);
             Debug.Log("[OpeningDive] Same scene and camera preserved; swimming restored.");

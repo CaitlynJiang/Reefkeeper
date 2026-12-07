@@ -20,7 +20,7 @@ namespace Reefkeeper
         public bool openOnStart;
         /// <summary>Whether J / left Y opens the journal. Lucky Cat (CoralShop) hands it over after the first task.</summary>
         public bool Available { get; set; } = true;
-        public bool CanToggleJournal => Available || IsOpen || SwimLesson.Practicing;
+        public bool CanToggleJournal => Available || IsOpen || SwimLesson.Practicing || SwimTour.Running;
         readonly List<Object> generated = new List<Object>();
         Transform cards;
         Vector3 anchor;
@@ -59,7 +59,7 @@ namespace Reefkeeper
         public bool EditorHandPreview { get; set; }
         public bool FollowsHand => handLayout;
         RectTransform printRect, controlsButton, closeButton;
-        RectTransform skeletonButton, scallopButton, tutorialButton, recordButton, restartButton, timeButton;
+        RectTransform skeletonButton, scallopButton, tutorialButton, recordButton, restartButton, timeButton, tourResetButton;
         RectTransform glideButton; Text glideLabel;
         RectTransform matureCoralButton;
         Text timeLabel;
@@ -76,7 +76,7 @@ namespace Reefkeeper
         float exportFeedbackUntil;
 #endif
         OpeningDiveSequence opening;
-        public bool TutorialEnabled => SwimLesson.Running || opening && opening.showSwimLesson;
+        public bool TutorialEnabled => SwimLesson.Running || SwimTour.Running || opening && opening.showSwimLesson;
         ReefScallopReward wallet;
         Text skeletonLabel;
         Hands.ReefHandOverlay skeleton;
@@ -215,6 +215,7 @@ namespace Reefkeeper
                 }
             }
 #endif
+            if(timeLabel){string label=TimeText();if(timeLabel.text!=label)timeLabel.text=label;}
             if(hintText&&Page==0){string hint=Hint();if(hintText.text!=hint)hintText.text=hint;}
             if(objectiveText)
             {
@@ -289,6 +290,7 @@ namespace Reefkeeper
             }
             if(clock&&Hit(timeButton,ray)){clock.CycleDebug();timeLabel.text=TimeText();return true;}
             if (Hit(tutorialButton, ray)) { ToggleTutorial(); return true; }
+            if (Hit(tourResetButton, ray)) { if (SwimTour.ResetChallenge()) SetOpen(false); return true; }
             if (Hit(scallopButton, ray))
             {
                 wallet.Award(50, scallopButton.position);
@@ -318,7 +320,7 @@ namespace Reefkeeper
             restarting=true;
             try
             {
-                SetOpen(false);SwimLesson.Stop();
+                SetOpen(false);SwimLesson.Stop();SwimTour.StopTour();
                 ReefSaveSlots.Clear(ReefSaveSlots.Current);
                 UnityEngine.SceneManagement.SceneManager.LoadScene(scene.path);
             }
@@ -332,6 +334,7 @@ namespace Reefkeeper
             {
                 if (opening) opening.showSwimLesson = false;
                 SwimLesson.Stop();
+                SwimTour.StopTour();
                 SetOpen(false);
                 return false;
             }
@@ -342,7 +345,8 @@ namespace Reefkeeper
                 started = true;
             }
             else started = SwimLesson.Begin(Camera.main);
-            if (started) SetOpen(false);
+            // The lesson then runs on into the reef tour, even when this save already finished it.
+            if (started) { SwimTour.QueueReplay(); SetOpen(false); }
             return started;
         }
         public bool OwnsHand(int index)
@@ -431,10 +435,10 @@ namespace Reefkeeper
         }
         /// <summary>The one-line help printed low on the blank first page.</summary>
         static string Hint() => Hands.ReefInput.HandsMode
-            ? "Draw with your fingertip  ·  Turn your right palm over to turn the page  ·  Tap a tab"
+            ? "Draw with your fingertip  Â·  Turn your right palm over to turn the page  Â·  Tap a tab"
             : UnityEngine.XR.XRSettings.isDeviceActive
-            ? "Hold the trigger on the page to draw  ·  Point at a tab to turn the page"
-            : "Drag on the page to draw  ·  Left / right arrow keys or a tab turn the page";
+            ? "Hold the trigger on the page to draw  Â·  Point at a tab to turn the page"
+            : "Drag on the page to draw  Â·  Left / right arrow keys or a tab turn the page";
         /// <summary>
         /// Bare hands: an open right hand whose palm turns over (about 110 degrees within half a second)
         /// turns the page: palm turning up = next page, palm turning down = previous page.
@@ -515,6 +519,9 @@ namespace Reefkeeper
             glideButton = Panel(canvas.transform, "Debug glide A/B", new Vector2(240,-117),
                 new Vector2(150,46), new Color(.70f,.91f,.84f)).rectTransform;
             glideLabel = Print(glideButton, "Glide: OLD", Vector2.zero, new Vector2(146,44), 18, ink);
+            // Debug: replay the reef tour from the first stop, all shells back (below the coral test kit).
+            tourResetButton=Panel(canvas.transform,"Debug reset reef tour",new Vector2(0,-55),new Vector2(166,46),new Color(.98f,.76f,.60f)).rectTransform;
+            Print(tourResetButton,"Reset tour",Vector2.zero,new Vector2(162,44),20,ink);
             controlsButton=Panel(canvas.transform,"Controls",new Vector2(177,185),new Vector2(140,42),new Color(.98f,.83f,.43f)).rectTransform;
             Print(controlsButton,"Controls",Vector2.zero,new Vector2(138,40),20,ink);
             skeletonButton=Panel(canvas.transform,"Hand skeleton",new Vector2(19,185),new Vector2(160,42),new Color(.70f,.91f,.84f)).rectTransform;
@@ -534,7 +541,7 @@ namespace Reefkeeper
                 Sticker(matureCoralButton, "TubeSponge_Lemon_S3", new Vector2(99, 0), 54, 0);
                 matureCoralButton.gameObject.SetActive(false);
             }
-            // Debug: force day / dusk / night instead of following the real clock (between Reset save and scallops).
+            // Debug: force day / dusk / night instead of running the day cycle (between Reset save and scallops).
             clock=FindFirstObjectByType<UnderWater.ReefClock>(FindObjectsInactive.Include);
             if(clock)
             {
