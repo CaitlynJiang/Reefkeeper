@@ -73,7 +73,7 @@ namespace Reefkeeper
                         patch.ApplyStroke(travel, toolKind);
                         float removed = patch.Cleaned - before;
                         if (removed > 0 && patch.Complete) PatchCleaned?.Invoke(this, patch, point);
-                        if (removed > 0 && toolKind == CleaningToolKind.Scraper && scrapeDebris)
+                        if (removed > 0 && scrapeDebris)
                             scrapeDebris.EmitScrape(patch, point, tangent, removed * Mathf.Max(0.05f, patch.requiredTravel));
                         Scrubbing = !patch.Complete;
                     }
