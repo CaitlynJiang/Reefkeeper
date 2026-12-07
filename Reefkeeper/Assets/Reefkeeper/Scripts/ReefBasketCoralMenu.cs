@@ -225,7 +225,7 @@ namespace Reefkeeper
                     bool pointerPressed=false;
                     for(int hand=0;hand<2;hand++)
                     {
-                        var origin=ReefInput.RayOrigin(hand);if(!origin)continue;
+                        var origin=ReefInput.PointerRay(hand);if(!origin)continue;
                         int candidate=Hit(new Ray(origin.position,origin.forward));
                         if(candidate>=0 && (hit<0 || ReefInput.UseDown(hand)))
                         {hit=candidate;pointerPressed=ReefInput.UseDown(hand);if(pointerPressed)break;}

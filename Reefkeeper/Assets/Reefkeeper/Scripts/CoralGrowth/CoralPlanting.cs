@@ -181,7 +181,7 @@ namespace Reefkeeper.Corals
             for (int n = 0; n < 2; n++)
             {
                 int i = rightFirst ? 1 - n : n;
-                var origin = Hands.ReefInput.RayOrigin(i);
+                var origin = Hands.ReefInput.PointerRay(i);
                 if (!origin) continue;
                 bool pressed = Hands.ReefInput.UseDown(i);
                 if (AimAlong(new Ray(origin.position, origin.forward), rayReach, pressed, pressed, true)) return;
