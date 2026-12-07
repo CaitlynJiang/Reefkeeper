@@ -72,7 +72,10 @@ namespace Reefkeeper.ShopTools
                 if (f.name.EndsWith("_Static") || f.name.EndsWith("_Hull") || f.name.EndsWith("_Door")) f.gameObject.AddComponent<MeshCollider>().sharedMesh = f.sharedMesh;
             var door = root.AddComponent<SubDeckDoor>();
             foreach (var t in instance.GetComponentsInChildren<Transform>(true)) if (t.name.EndsWith("_DoorHinge")) door.hinge = t;
-            door.openAngle = doorAngle; door.openSign = 1;
+            door.openAngle = doorAngle; door.openSign = -1;   // the import mirrors the hinge axis (the door also checks at runtime)
+            var lights = root.AddComponent<SubDeckLights>();
+            lights.haloMaterial = Halo(); lights.beamMaterial = Beam();
+            root.AddComponent<SubDeckSeats>().firstSitCredits = model == "SD_Lux";   // the grand sub rolls the credits once
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabDir + prefabName + ".prefab");
             Object.DestroyImmediate(root);
             Debug.Log("[Shop] Built " + PrefabDir + prefabName);
@@ -88,6 +91,47 @@ namespace Reefkeeper.ShopTools
             m.SetColor("_BaseColor", c); m.SetFloat("_Emission", light);
             m.SetFloat("_CausticsAmount", light > .5f ? 0f : .4f);
             if (map) m.SetTexture("_BaseMap", map);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>Soft round additive sprite for the lamp halos.</summary>
+        static Material Halo()
+        {
+            const string texPath = MatDir + "/Sd_HaloSprite.png", path = MatDir + "/Sd_Halo.mat";
+            if (!File.Exists(texPath))
+            {
+                const int size = 64; var t = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                    {
+                        float d = Vector2.Distance(new Vector2(x + .5f, y + .5f), new Vector2(size / 2f, size / 2f)) / (size / 2f);
+                        float a = Mathf.Pow(Mathf.Clamp01(1 - d), 2.2f);
+                        t.SetPixel(x, y, new Color(1, 1, 1, a));
+                    }
+                File.WriteAllBytes(texPath, t.EncodeToPNG()); Object.DestroyImmediate(t);
+                AssetDatabase.ImportAsset(texPath);
+                var ti = (TextureImporter)AssetImporter.GetAtPath(texPath); ti.alphaIsTransparency = true; ti.wrapMode = TextureWrapMode.Clamp; ti.SaveAndReimport();
+            }
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!m) { m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")); AssetDatabase.CreateAsset(m, path); }
+            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(texPath));
+            m.SetFloat("_Surface", 1); m.SetFloat("_Blend", 2);   // transparent, additive
+            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            m.SetFloat("_ZWrite", 0); m.SetOverrideTag("RenderType", "Transparent"); m.renderQueue = 3100;
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); m.EnableKeyword("_BLENDMODE_ADD");
+            m.SetColor("_BaseColor", Color.white);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        static Material Beam()
+        {
+            const string path = MatDir + "/Sd_Beam.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!m) { m = new Material(Shader.Find("Reefkeeper/UnderWater/Light Shaft")); AssetDatabase.CreateAsset(m, path); }
+            m.SetColor("_Color", new Color(1f, .9f, .65f)); m.SetFloat("_Intensity", .4f);
+            m.SetFloat("_TopFade", .08f); m.SetFloat("_BottomFade", .7f); m.SetFloat("_FlickerAmount", .15f);
             EditorUtility.SetDirty(m);
             return m;
         }
