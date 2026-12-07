@@ -7,7 +7,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace Reefkeeper
 {
-    public sealed class ReefBrushInteractable : XRGrabInteractable
+    public sealed class ReefBrushInteractable : XRGrabInteractable, IReefToolDockable
     {
         public ReefBrushPickup owner;
         public Material outlineMaterial;
@@ -15,6 +15,7 @@ namespace Reefkeeper
         bool aimed;
         public bool Highlighted { get; private set; }
         public ReefToolDock Dock { get; internal set; }
+        ReefToolDock IReefToolDockable.Dock { get => Dock; set => Dock = value; }
         public void Undock() { if (Dock) Dock.Release(); }
         protected override void Awake()
         {

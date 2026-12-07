@@ -10,47 +10,62 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 namespace Reefkeeper
 {
     /// <summary>
-    /// The dive torch. Pinch to pick it up (bare hands) or grip (controllers). It shines while held
-    /// and while it hangs on the scooter's front mount, and is off on its home hook beside the worktable.
-    /// Lighting cost is one spot light without shadows for URP/Lit objects, plus one global spot term
-    /// in the reef shaders (UnderwaterCommon.hlsl), which ignore Unity's additional lights.
+    /// The dive torch, a third tool beside the brush and the fire-coral file. It lies on the worktable with
+    /// them and shares the scooter's two tool slots (<see cref="ReefToolDock"/>), so the player chooses which
+    /// two tools to carry. Pinch to pick it up (bare hands) or grip (controllers). It shines while held and
+    /// while it sits in a scooter slot; on the table it is off.
+    /// Lighting cost is one spot light without shadows for URP/Lit objects, plus one global spot term in the
+    /// reef shaders (UnderwaterCommon.hlsl), which ignore Unity's additional lights.
     /// Spawned automatically into any scene with a <see cref="ReefWorkshop"/>; no scene edits needed.
     /// </summary>
     [DefaultExecutionOrder(1150)]
-    public sealed class ReefFlashlight : XRGrabInteractable
+    public sealed class ReefFlashlight : XRGrabInteractable, IReefToolDockable
     {
-        // Home hook, in the worktable's local space: hanging lens-down off the table's right end.
-        public static Vector3 HomeOnTable = new Vector3(.80f, .80f, -.15f);
-        // Front mount, in the scooter root's local space: under the crossbar, beam forward and a little down.
-        public static Vector3 ScooterMount = new Vector3(0f, -.08f, .14f);
-        public static float ScooterMountPitch = 10f;
+        public enum Look
+        {
+            GreyDiveTorch,     // Robert Ramsay's "Flashlight" (CC-BY 3.0), grey body, black head
+            YellowCylinders,   // built here from cylinders, scooter safety yellow
+        }
 
-        public const float Length = .20f;
+        /// <summary>Which model to build. In the Editor: menu Reefkeeper/Dive torch look.</summary>
+        public static Look Style = Look.GreyDiveTorch;
+        public const string StylePref = "Reefkeeper.DiveTorchLook";
+
+        // Where it lies on the worktable, in the table's local space: front edge, between brush and file.
+        public static Vector3 TablePosition = new Vector3(.03f, 1.005f, -.27f);
+        public static Vector3 TableEuler = new Vector3(0f, 90f, 0f);
+
+        public const float Length = .22f;
+        public Material outlineMaterial;
         public Light Beam { get; private set; }
-        public ReefFlashlightHook Hook { get; private set; }
-        public ReefFlashlightHook Home { get; private set; }
+        public Transform Home { get; private set; }
+        public ReefToolDock Dock { get; set; }
         public bool IsOn { get; private set; }
 
         static readonly int TorchId = Shader.PropertyToID("_UW_Torch");
         static readonly int TorchDirId = Shader.PropertyToID("_UW_TorchDir");
         static readonly int TorchColorId = Shader.PropertyToID("_UW_TorchColor");
         static ReefFlashlight shining;
-        static readonly Dictionary<Color, Material> paints = new Dictionary<Color, Material>();
 
-        public Material outlineMaterial;
         Rigidbody body;
         Renderer beamCone;
         Material lens;
         readonly List<Renderer> outlines = new List<Renderer>();
-        readonly ReefScooterContacts contacts = new ReefScooterContacts();
-        static readonly Color LensOff = new Color(.20f, .22f, .24f), LensOn = new Color(1f, .95f, .78f);
         static readonly Color LightColor = new Color(1f, .93f, .78f);
+        static readonly Color LensOff = new Color(.55f, .57f, .58f), LensOn = new Color(1f, .96f, .82f);
         const float Range = 7f, OuterAngle = 52f, InnerAngle = 28f;
 
         // ------------------------------------------------------------------ spawning
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { shining = null; paints.Clear(); ClearGlobals(); }
+        static void ResetStatics()
+        {
+            shining = null;
+            ClearGlobals();
+#if UNITY_EDITOR
+            Style = (Look)UnityEditor.EditorPrefs.GetInt(StylePref, (int)Look.GreyDiveTorch);
+#endif
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Install()
@@ -79,16 +94,10 @@ namespace Reefkeeper
 
         static void Spawn(Scene scene, Transform table, Material outline)
         {
-            // Forward (the beam) points down; the clip pad (hook -Y) faces the table's end.
-            var home = ReefFlashlightHook.Create(table, "Flashlight home hook", HomeOnTable,
-                Quaternion.LookRotation(Vector3.down, Vector3.right), false);
-
-            foreach (var scooter in Object.FindObjectsByType<ReefScooterPrototype>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-            {
-                if (scooter.gameObject.scene != scene || scooter.GetComponentInChildren<ReefFlashlightHook>(true)) continue;
-                ReefFlashlightHook.Create(scooter.transform, "Flashlight mount", ScooterMount,
-                    Quaternion.Euler(ScooterMountPitch, 0, 0), true);
-            }
+            var home = new GameObject("Torch home - editable").transform;
+            home.SetParent(table, false);
+            home.localPosition = TablePosition;
+            home.localEulerAngles = TableEuler;
 
             var go = new GameObject("Dive torch");
             go.SetActive(false);
@@ -97,7 +106,7 @@ namespace Reefkeeper
             body.isKinematic = true;
             body.useGravity = false;
             body.mass = .3f;
-            var size = BuildModel(go.transform);
+            var size = BuildModel(go.transform, out var lens);
             var box = go.AddComponent<BoxCollider>();
             // NearFarInteractor ignores triggers while looking for something to pinch.
             box.size = size + Vector3.one * .01f;
@@ -105,6 +114,7 @@ namespace Reefkeeper
             var torch = go.AddComponent<ReefFlashlight>();
             torch.body = body;
             torch.Home = home;
+            torch.lens = lens;
             torch.outlineMaterial = outline;   // the same pickup outline as the brush
             torch.movementType = MovementType.Instantaneous;
             torch.throwOnDetach = false;
@@ -114,65 +124,73 @@ namespace Reefkeeper
             torch.snapToColliderVolume = false;
             torch.BuildLight(size.z);
             go.SetActive(true);
-            torch.HangOn(home);
+            torch.ReturnHome();
         }
 
-        /// <summary>Loads the CC0 model, points its lens along +Z and scales it to <see cref="Length"/>.
-        /// Falls back to a simple cylinder if the model is missing. Returns the collider size.</summary>
-        static Vector3 BuildModel(Transform root)
+        static Material Paint(Color color, bool unlit, string name)
+        {
+            var shader = Shader.Find(unlit ? "Universal Render Pipeline/Unlit" : "Universal Render Pipeline/Lit");
+            if (!shader) shader = Shader.Find("Sprites/Default");
+            var material = new Material(shader) { name = name };
+            material.SetColor("_BaseColor", color);
+            material.color = color;
+            if (!unlit && material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", .4f);
+            return material;
+        }
+
+        /// <summary>Builds the chosen model with its lens along +Z, <see cref="Length"/> long and centred.
+        /// Returns the collider size and the lens material (brightened while the torch is on).</summary>
+        static Vector3 BuildModel(Transform root, out Material lens)
         {
             var pivot = new GameObject("Model").transform;
             pivot.SetParent(root, false);
-            var source = Resources.Load<GameObject>("Flashlight/Flashlight");
-            var body = Paint(new Color(1f, .78f, .18f), false);      // safety yellow, like the scooter
-            if (!source)
-            {
-                var tube = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                Object.Destroy(tube.GetComponent<Collider>());
-                tube.transform.SetParent(pivot, false);
-                tube.transform.localRotation = Quaternion.Euler(90, 0, 0);
-                tube.transform.localScale = new Vector3(.045f, Length * .5f, .045f);
-                tube.GetComponent<MeshRenderer>().sharedMaterial = body;
-                return new Vector3(.045f, .045f, Length);
-            }
+            lens = Paint(LensOff, true, "Torch lens");
+            var source = Style == Look.GreyDiveTorch ? Resources.Load<GameObject>("Flashlight/DiveTorch") : null;
+            if (!source) return BuildCylinders(pivot, lens);
 
+            // DiveTorch.obj sub-meshes, in file order: head (black), body (grey), lens.
+            var paints = new[]
+            {
+                Paint(new Color(.10f, .11f, .12f), false, "Torch head"),
+                Paint(new Color(.46f, .49f, .51f), false, "Torch body"),
+                lens,
+            };
             var model = Object.Instantiate(source, pivot, false);
-            model.name = "Quaternius flashlight";
-            Bounds all = default, glass = default;
-            bool any = false, anyGlass = false;
-            Material lensMaterial = null;
+            model.name = "Robert Ramsay flashlight";
+            Bounds all = default;
+            bool any = false, anyLens = false;
+            Bounds lensBounds = default;
             foreach (var filter in model.GetComponentsInChildren<MeshFilter>())
             {
                 var mesh = filter.sharedMesh;
                 var renderer = filter.GetComponent<MeshRenderer>();
                 if (!mesh || !renderer) continue;
+                var mats = new Material[mesh.subMeshCount];
                 var m = filter.transform.localToWorldMatrix;
-                var materials = new Material[mesh.subMeshCount];
-                for (int s = 0; s < mesh.subMeshCount; s++)
+                for (int i = 0; i < mats.Length; i++)
                 {
-                    // The OBJ lists "Black" (the body) first and "Glass" (the lens) second.
-                    bool isLens = s == 1;
-                    if (isLens && !lensMaterial) lensMaterial = new Material(Paint(LensOff, true)) { name = "Torch lens" };
-                    materials[s] = isLens ? lensMaterial : body;
-                    var b = mesh.GetSubMesh(s).bounds;
-                    foreach (var corner in Corners(b))
+                    mats[i] = paints[Mathf.Min(i, paints.Length - 1)];
+                    var b = mesh.GetSubMesh(i).bounds;
+                    for (int c = 0; c < 8; c++)
                     {
+                        var corner = b.center + Vector3.Scale(b.extents, new Vector3((c & 1) == 0 ? -1 : 1, (c & 2) == 0 ? -1 : 1, (c & 4) == 0 ? -1 : 1));
                         var p = m.MultiplyPoint3x4(corner);
                         if (!any) { all = new Bounds(p, Vector3.zero); any = true; } else all.Encapsulate(p);
-                        if (!isLens) continue;
-                        if (!anyGlass) { glass = new Bounds(p, Vector3.zero); anyGlass = true; } else glass.Encapsulate(p);
+                        if (i != 2) continue;
+                        if (!anyLens) { lensBounds = new Bounds(p, Vector3.zero); anyLens = true; } else lensBounds.Encapsulate(p);
                     }
                 }
-                renderer.sharedMaterials = materials;
+                renderer.sharedMaterials = mats;
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
                 renderer.receiveShadows = false;
             }
-            if (!any) return new Vector3(.05f, .05f, Length);
+            if (!any) return BuildCylinders(pivot, lens);
 
-            // The lens sits at one end of the longest axis; turn that end to +Z.
-            Vector3 toLens = anyGlass ? glass.center - all.center : Vector3.right;
-            Vector3 axis = Dominant(toLens);
-            float extent = Mathf.Abs(Vector3.Dot(all.size, new Vector3(Mathf.Abs(axis.x), Mathf.Abs(axis.y), Mathf.Abs(axis.z))));
+            // The long axis is the largest extent; the lens sits at one end of it.
+            Vector3 axis = all.size.x >= all.size.y && all.size.x >= all.size.z ? Vector3.right
+                : all.size.y >= all.size.z ? Vector3.up : Vector3.forward;
+            if (anyLens && Vector3.Dot(lensBounds.center - all.center, axis) < 0) axis = -axis;
+            float extent = Mathf.Abs(Vector3.Dot(all.size, axis));
             float scale = Length / Mathf.Max(.001f, extent);
             var turn = Quaternion.FromToRotation(axis, Vector3.forward);
             pivot.localRotation = turn;
@@ -182,32 +200,33 @@ namespace Reefkeeper
             return new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z));
         }
 
-        static Vector3 Dominant(Vector3 v)
+        /// <summary>A slim torch from cylinders: yellow body, charcoal head and tail, grip rings.</summary>
+        static Vector3 BuildCylinders(Transform pivot, Material lens)
         {
-            var a = new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
-            if (a.x >= a.y && a.x >= a.z) return new Vector3(Mathf.Sign(v.x), 0, 0);
-            if (a.y >= a.z) return new Vector3(0, Mathf.Sign(v.y), 0);
-            return new Vector3(0, 0, Mathf.Sign(v.z));
+            var yellow = Paint(new Color(1f, .78f, .18f), false, "Torch body");
+            var dark = Paint(new Color(.22f, .24f, .26f), false, "Torch head");
+            float half = Length * .5f;
+            Part(pivot, yellow, .036f, .15f, -.01f);                // body
+            Part(pivot, dark, .046f, .045f, half - .0225f - .004f); // head
+            Part(pivot, lens, .042f, .004f, half - .002f);          // lens
+            Part(pivot, dark, .039f, .02f, -half + .01f);           // tail cap
+            for (int i = 0; i < 4; i++) Part(pivot, dark, .040f, .004f, -.06f + i * .012f);   // grip rings
+            return new Vector3(.046f, .046f, Length);
         }
 
-        static IEnumerable<Vector3> Corners(Bounds b)
+        static void Part(Transform parent, Material material, float diameter, float length, float z)
         {
-            for (int i = 0; i < 8; i++)
-                yield return b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
-        }
-
-        internal static Material Paint(Color color, bool unlit)
-        {
-            var key = new Color(color.r, color.g, color.b, unlit ? 0 : 1);
-            if (paints.TryGetValue(key, out var cached) && cached) return cached;
-            var shader = Shader.Find(unlit ? "Universal Render Pipeline/Unlit" : "Universal Render Pipeline/Lit");
-            if (!shader) shader = Shader.Find("Sprites/Default");
-            var material = new Material(shader) { name = unlit ? "Torch unlit" : "Torch paint" };
-            material.SetColor("_BaseColor", color);
-            material.color = color;
-            if (!unlit && material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", .45f);
-            paints[key] = material;
-            return material;
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Object.Destroy(go.GetComponent<Collider>());
+            go.name = material.name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0, 0, z);
+            go.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            go.transform.localScale = new Vector3(diameter, length * .5f, diameter);
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = material;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
         }
 
         void BuildLight(float length)
@@ -275,12 +294,12 @@ namespace Reefkeeper
             if (!outline) return;
             foreach (var mesh in GetComponentsInChildren<MeshFilter>())
             {
-                if (mesh.GetComponentInParent<ReefFlashlightHook>() || mesh.name == "Beam cone") continue;
+                if (mesh.name == "Beam cone" || !mesh.sharedMesh) continue;
                 var shell = new GameObject("Torch pickup outline");
                 shell.transform.SetParent(mesh.transform, false);
                 shell.AddComponent<MeshFilter>().sharedMesh = mesh.sharedMesh;
                 var r = shell.AddComponent<MeshRenderer>();
-                var mats = new Material[mesh.sharedMesh ? mesh.sharedMesh.subMeshCount : 1];
+                var mats = new Material[mesh.sharedMesh.subMeshCount];
                 for (int i = 0; i < mats.Length; i++) mats[i] = outline;
                 r.sharedMaterials = mats;
                 r.shadowCastingMode = ShadowCastingMode.Off;
@@ -310,7 +329,7 @@ namespace Reefkeeper
 
         protected override void OnSelectEntering(SelectEnterEventArgs args)
         {
-            Unhook();
+            if (Dock) Dock.Release();
             base.OnSelectEntering(args);
         }
 
@@ -325,37 +344,20 @@ namespace Reefkeeper
         {
             base.OnSelectExited(args);
             foreach (var c in colliders) c.isTrigger = false;
-            if (!args.isCanceled && !isSelected)
-            {
-                // Hang it on a free hook in reach; otherwise it stays where it was let go, like the corals.
-                var hook = ReefFlashlightHook.FindNear(transform.position);
-                if (hook) HangOn(hook);
-            }
+            // Released at a free scooter tool slot: it goes in, like the brush and the file.
+            // Anywhere else it stays where it was let go.
+            if (!args.isCanceled && !isSelected) ReefToolDock.TryStoreReleased(this);
             RefreshOutline();
         }
 
-        public void HangOn(ReefFlashlightHook hook)
-        {
-            if (!hook || hook.Occupant && hook.Occupant != this) return;
-            Unhook();
-            Hook = hook;
-            hook.Occupant = this;
-            contacts.Capture(transform);
-            Follow();
-        }
-
-        internal void Unhook()
-        {
-            contacts.Restore();
-            if (Hook && Hook.Occupant == this) Hook.Occupant = null;
-            Hook = null;
-        }
-
-        /// <summary>Puts the torch back on its worktable hook (the tool recall button uses this).</summary>
+        /// <summary>Puts the torch back on the worktable (the tool recall button uses this).</summary>
         public void ReturnHome()
         {
+            if (Dock) Dock.Release();
             if (isSelected && interactionManager) interactionManager.CancelInteractableSelection((IXRSelectInteractable)this);
-            if (Home) HangOn(Home);
+            if (!Home) return;
+            transform.SetPositionAndRotation(Home.position, Home.rotation);
+            if (body) { body.position = Home.position; body.rotation = Home.rotation; }
         }
 
         public static void ReturnAllHome()
@@ -363,18 +365,9 @@ namespace Reefkeeper
             foreach (var torch in FindObjectsByType<ReefFlashlight>(FindObjectsSortMode.None)) torch.ReturnHome();
         }
 
-        void Follow()
-        {
-            if (!Hook) return;
-            transform.SetPositionAndRotation(Hook.transform.position, Hook.transform.rotation);
-            if (body) { body.position = transform.position; body.rotation = transform.rotation; }
-        }
-
         void LateUpdate()
         {
-            if (Hook && isSelected) Unhook();
-            Follow();
-            SetOn(isSelected || Hook && Hook.lightWhileHung);
+            SetOn(isSelected || Dock);
             if (IsOn) PushGlobals();
         }
 
@@ -384,13 +377,10 @@ namespace Reefkeeper
             IsOn = on;
             if (Beam) Beam.enabled = on;
             if (beamCone) beamCone.enabled = on;
-            if (lensMaterialCache == null) foreach (var r in GetComponentsInChildren<MeshRenderer>())
-                foreach (var m in r.sharedMaterials) if (m && m.name == "Torch lens") lensMaterialCache = m;
-            if (lensMaterialCache) { lensMaterialCache.SetColor("_BaseColor", on ? LensOn : LensOff); lensMaterialCache.color = on ? LensOn : LensOff; }
+            if (lens) { lens.SetColor("_BaseColor", on ? LensOn : LensOff); lens.color = on ? LensOn : LensOff; }
             if (on) shining = this;
             else if (shining == this) { shining = null; ClearGlobals(); }
         }
-        Material lensMaterialCache;
 
         void PushGlobals()
         {
@@ -408,7 +398,7 @@ namespace Reefkeeper
 
         protected override void OnDisable()
         {
-            Unhook();
+            if (Dock) Dock.Release();
             if (shining == this) { shining = null; ClearGlobals(); }
             IsOn = false;
             base.OnDisable();
