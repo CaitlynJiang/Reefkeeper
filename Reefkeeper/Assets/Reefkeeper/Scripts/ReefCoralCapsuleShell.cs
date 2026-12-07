@@ -10,8 +10,10 @@ namespace Reefkeeper
         public const float Radius = .075f;
         const float OpenSeconds = .32f;
 
-        static Mesh hemisphere, stickerPatch, sphere;
-        static Material mint, cream, orange, stickerMaterial;
+        static Mesh stickerPatch, sphere;
+        static Dictionary<string, Mesh> parts;
+        static Material red, pink, cream, outline, stickerMaterial;
+        static readonly List<Object> owned = new List<Object>();
         static int users;
         Transform lid, baseShell;
         bool ownsAssets;
@@ -24,13 +26,13 @@ namespace Reefkeeper
             if (users == 0) BuildAssets();
             users++;
             shell.ownsAssets = true;
-            shell.lid = Part("Mint lid", root.transform, hemisphere, mint);
-            shell.baseShell = Part("Cream base", root.transform, hemisphere, cream);
-            shell.baseShell.localRotation = Quaternion.Euler(0, 0, 180);
-
-            var latch = Part("Coral clasp", shell.lid, sphere, orange);
-            latch.localPosition = new Vector3(0, .001f, -Radius);
-            latch.localScale = new Vector3(.025f, .019f, .007f);
+            // Speckled coral lid; pale base with the wavy cream seam and the scallop clasp (Blender:
+            // Editor/CoralGrowth/Blender/coral_capsule.py). The lid flies off when it opens.
+            shell.lid = Group("Coral lid", root.transform);
+            shell.baseShell = Group("Pink base", root.transform);
+            AddParts(shell.lid, ("Lid_Red", red), ("Lid_Specks", pink), ("Lid_Outline", outline));
+            AddParts(shell.baseShell, ("Base_Pink", pink), ("Base_Lip", cream), ("Base_Outline", outline),
+                ("Clasp_Back", outline), ("Clasp_Shell", cream), ("Clasp_Knob", red), ("Clasp_KnobOutline", outline));
             if (icon)
             {
                 var sticker = Part("Species sticker", shell.lid, stickerPatch, stickerMaterial);
@@ -49,7 +51,7 @@ namespace Reefkeeper
             {
                 float angle = i * 2.4f;
                 destinations[i] = new Vector3(Mathf.Cos(angle) * .09f, .09f + .035f * (i % 3), Mathf.Sin(angle) * .09f);
-                bubbles[i] = Part("Bubble", transform, sphere, i % 2 == 0 ? cream : mint);
+                bubbles[i] = Part("Bubble", transform, sphere, i % 2 == 0 ? cream : pink);
                 bubbles[i].localScale = Vector3.zero;
             }
 
@@ -62,7 +64,7 @@ namespace Reefkeeper
                 lid.localPosition = new Vector3(-.04f, .09f, 0) * burst;
                 baseShell.localPosition = new Vector3(.045f, -.01f, 0) * burst;
                 lid.localRotation = Quaternion.Euler(-35 * burst, 0, 55 * burst);
-                baseShell.localRotation = Quaternion.Euler(15 * burst, 0, 180 - 48 * burst);
+                baseShell.localRotation = Quaternion.Euler(15 * burst, 0, -48 * burst);
                 lid.localScale = baseShell.localScale = Vector3.one * shrink;
                 for (int i = 0; i < bubbles.Length; i++)
                 {
@@ -79,7 +81,7 @@ namespace Reefkeeper
         {
             var bubbles = new Transform[10];
             for (int i = 0; i < bubbles.Length; i++)
-                bubbles[i] = Part("Harvest sparkle", transform, sphere, i % 2 == 0 ? cream : mint);
+                bubbles[i] = Part("Harvest sparkle", transform, sphere, i % 2 == 0 ? cream : pink);
             float elapsed = 0;
             while (elapsed < .4f)
             {
@@ -98,6 +100,19 @@ namespace Reefkeeper
             foreach (var bubble in bubbles) if (bubble) Destroy(bubble.gameObject);
         }
 
+        static Transform Group(string groupName, Transform parent)
+        {
+            var group = new GameObject(groupName).transform;
+            group.SetParent(parent, false);
+            return group;
+        }
+
+        static void AddParts(Transform parent, params (string mesh, Material material)[] list)
+        {
+            foreach (var (mesh, material) in list)
+                if (parts.TryGetValue(mesh, out var m)) Part(mesh, parent, m, material);
+        }
+
         static Transform Part(string partName, Transform parent, Mesh mesh, Material material)
         {
             var part = new GameObject(partName, typeof(MeshFilter), typeof(MeshRenderer));
@@ -111,64 +126,62 @@ namespace Reefkeeper
 
         static void BuildAssets()
         {
-            hemisphere = MakeHemisphere();
+            parts = LoadParts("CoralCapsule/CapsuleMeshes");
             stickerPatch = MakeStickerPatch();
             sphere = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
-            var lit = Shader.Find("Universal Render Pipeline/Lit");
-            mint = Tint(lit, "Mint glaze", new Color(.55f, .86f, .77f));
-            cream = Tint(lit, "Cream glaze", new Color(.99f, .92f, .75f));
-            orange = Tint(lit, "Apricot clasp", new Color(.97f, .60f, .40f));
+            var toon = Shader.Find("Reefkeeper/UnderWater/Toon") ?? Shader.Find("Universal Render Pipeline/Lit");
+            red = Tint(toon, "Capsule coral red", new Color32(0xD9, 0x70, 0x5E, 0xFF));
+            pink = Tint(toon, "Capsule pale pink", new Color32(0xE8, 0xC3, 0xB9, 0xFF));
+            cream = Tint(toon, "Capsule cream", new Color32(0xF6, 0xE6, 0xDC, 0xFF));
+            var line = Shader.Find("Reefkeeper/UnderWater/Outline") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            outline = Tint(line, "Capsule outline", new Color32(0x4A, 0x2C, 0x24, 0xFF));
             stickerMaterial = new Material(Resources.Load<Shader>("ScallopReward/WorldSprite"));
+            owned.Add(stickerPatch);
+            owned.AddRange(new Object[] { red, pink, cream, outline, stickerMaterial });
+        }
+
+        // Parts written by coral_capsule.py: name, vertices (position + normal), uint16 triangles.
+        static Dictionary<string, Mesh> LoadParts(string resource)
+        {
+            var result = new Dictionary<string, Mesh>();
+            var data = Resources.Load<TextAsset>(resource);
+            if (!data) { Debug.LogError("[CoralCapsule] Missing Resources/" + resource); return result; }
+            using (var reader = new System.IO.BinaryReader(new System.IO.MemoryStream(data.bytes)))
+            {
+                int count = reader.ReadInt32();
+                for (int p = 0; p < count; p++)
+                {
+                    string name = System.Text.Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadInt32()));
+                    int vertexCount = reader.ReadInt32();
+                    var vertices = new Vector3[vertexCount];
+                    var normals = new Vector3[vertexCount];
+                    for (int i = 0; i < vertexCount; i++)
+                    {
+                        vertices[i] = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+                        normals[i] = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+                    }
+                    var indices = new int[reader.ReadInt32()];
+                    for (int i = 0; i < indices.Length; i++) indices[i] = reader.ReadUInt16();
+                    var mesh = new Mesh { name = "Coral capsule " + name, vertices = vertices, normals = normals };
+                    mesh.SetTriangles(indices, 0);
+                    mesh.RecalculateBounds();
+                    result[name] = mesh;
+                    owned.Add(mesh);
+                }
+            }
+            Resources.UnloadAsset(data);
+            return result;
         }
 
         static Material Tint(Shader shader, string label, Color color)
         {
             var material = new Material(shader) { name = label };
             material.SetColor("_BaseColor", color);
+            if (material.HasProperty("_Color")) material.SetColor("_Color", color);
             return material;
         }
 
-        static Mesh MakeHemisphere()
-        {
-            const int segments = 24, bands = 8;
-            var vertices = new List<Vector3> { Vector3.up * Radius };
-            var normals = new List<Vector3> { Vector3.up };
-            var indices = new List<int>();
-            for (int row = 1; row <= bands; row++)
-            {
-                float latitude = row * Mathf.PI * .5f / bands;
-                for (int col = 0; col < segments; col++)
-                {
-                    float azimuth = col * Mathf.PI * 2 / segments;
-                    var normal = new Vector3(Mathf.Sin(latitude) * Mathf.Cos(azimuth), Mathf.Cos(latitude),
-                        Mathf.Sin(latitude) * Mathf.Sin(azimuth));
-                    normals.Add(normal);
-                    vertices.Add(normal * Radius);
-                    int here = 1 + (row - 1) * segments + col;
-                    int next = 1 + (row - 1) * segments + (col + 1) % segments;
-                    if (row == 1)
-                        indices.AddRange(new[] { 0, next, here });
-                    else
-                        indices.AddRange(new[] { here - segments, next - segments, here, here, next - segments, next });
-                }
-            }
-            int rim = vertices.Count;
-            for (int i = 0; i < segments; i++)
-            {
-                vertices.Add(vertices[rim - segments + i]);
-                normals.Add(Vector3.down);
-                indices.AddRange(new[] { rim + segments, rim + i, rim + (i + 1) % segments });
-            }
-            vertices.Add(Vector3.zero);
-            normals.Add(Vector3.down);
-            var mesh = new Mesh { name = "Coral capsule half" };
-            mesh.SetVertices(vertices);
-            mesh.SetNormals(normals);
-            mesh.SetTriangles(indices, 0);
-            return mesh;
-        }
-
-        // Project a square onto the front slope so the whole sticker travels with the lid.
+        // Project a square onto the lid's upper front so the whole sticker travels with the lid.
         static Mesh MakeStickerPatch()
         {
             const int steps = 8, stride = steps + 1;
@@ -176,14 +189,14 @@ namespace Reefkeeper
             var uv = new Vector2[vertices.Length];
             var colors = new Color32[vertices.Length];
             var indices = new List<int>();
-            var center = new Vector3(0, .64f, -.77f).normalized;
+            var center = new Vector3(0, .9f, -.44f).normalized;
             var upward = Vector3.Cross(Vector3.right, center);
             for (int y = 0; y <= steps; y++)
             for (int x = 0; x <= steps; x++)
             {
                 int i = y * stride + x;
                 uv[i] = new Vector2(x / (float)steps, y / (float)steps);
-                var offset = ((uv[i].x - .5f) * Vector3.right + (uv[i].y - .5f) * upward) * 1.23f;
+                var offset = ((uv[i].x - .5f) * Vector3.right + (uv[i].y - .5f) * upward) * .95f;
                 vertices[i] = (center + offset).normalized * (Radius + .0005f);
                 colors[i] = new Color32(255, 255, 255, 255);
                 if (x < steps && y < steps)
@@ -197,12 +210,9 @@ namespace Reefkeeper
         void OnDestroy()
         {
             if (!ownsAssets || --users != 0) return;
-            Release(hemisphere);
-            Release(stickerPatch);
-            Release(mint);
-            Release(cream);
-            Release(orange);
-            Release(stickerMaterial);
+            foreach (var asset in owned) Release(asset);
+            owned.Clear();
+            parts = null;
         }
 
         static void Release(Object asset)
