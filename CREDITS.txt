@@ -79,6 +79,11 @@ MODELS, TEXTURES AND GRAPHICS
   https://kenney.nl/assets/emotes-pack
   CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 
+- Particle Pack 1.1 — Kenney Vleugels (Kenney.nl)
+  https://kenney.nl/assets/particle-pack
+  CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+  smoke_01 and circle_05 are the fire coral fumes and embers.
+
 - 3D Hands Pack — Kat Deak for FUZE Technologies Ltd
   3D Hand models created by FUZE Technologies Ltd
   https://teamfuze.itch.io/hands-3d-pack

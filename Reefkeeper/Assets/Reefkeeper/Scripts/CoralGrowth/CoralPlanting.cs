@@ -361,6 +361,7 @@ namespace Reefkeeper.Corals
                 if (planted.Any(n => n.Paused)) return "Clear the growth around your corals";
                 if (planted.Count == 0) return "Get a coral from Lucky Cat";
                 if (planted.All(n => n.FullyGrown)) return "All corals fully grown!";
+                if (planted.Any(n => n.Suppressed && !n.FullyGrown)) return "Scrape off the fire coral slowing your corals";
                 return "Let your corals grow";
             }
         }

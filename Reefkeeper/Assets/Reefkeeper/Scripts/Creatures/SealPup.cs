@@ -107,7 +107,9 @@ namespace Reefkeeper.Creatures
         {
             // Somewhere in the forest it can't be seen popping in: away from the player, behind them if possible.
             Vector3 best = zone.center; float score = float.NegativeInfinity;
-            for (int i = 0; i < 12; i++)
+            bool hinted = appearHint.HasValue;
+            if (hinted) { best = appearHint.Value; appearHint = null; }
+            else for (int i = 0; i < 12; i++)
             {
                 var p = RandomPoint();
                 var to = p - eye.position;
@@ -120,8 +122,20 @@ namespace Reefkeeper.Creatures
             lastEye = eye.position; eyeVelocity = Vector3.zero;
             for (int i = 0; i < 2; i++) hadHand[i] = false;
             Calm = 0f; speed = cruiseSpeed;
-            goal = RandomPoint();
+            goal = hinted ? best + Random.insideUnitSphere * 1.5f : RandomPoint();
             Enter(Phase.Wander);
+        }
+
+        Vector3? appearHint;
+
+        /// <summary>
+        /// Reef tour: the next time it appears, it comes in around <paramref name="spot"/> (its tour stop)
+        /// instead of somewhere random out of view. Then it goes on living as usual.
+        /// </summary>
+        public void SpawnNear(Vector3 spot)
+        {
+            appearHint = spot;
+            if (State != Phase.Hidden) Hide();   // comes back at the spot once the player is near its forest
         }
 
         void Hide()

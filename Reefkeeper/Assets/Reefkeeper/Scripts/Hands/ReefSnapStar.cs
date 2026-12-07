@@ -28,11 +28,13 @@ namespace Reefkeeper.Hands
         public static event System.Action Snapped;
 
         static ReefSnapStar instance;
+        /// <summary>Off for now: it fired at odd moments. Set true to bring the snap star back.</summary>
+        public static bool Enabled = false;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
-            if (instance) return;
+            if (!Enabled || instance) return;
             instance = new GameObject("Snap star detector").AddComponent<ReefSnapStar>();
             DontDestroyOnLoad(instance.gameObject);
         }

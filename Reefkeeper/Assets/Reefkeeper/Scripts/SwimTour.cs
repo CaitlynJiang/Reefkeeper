@@ -1,4 +1,5 @@
 using Reefkeeper.Corals;
+using Reefkeeper.Creatures;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -37,6 +38,28 @@ namespace Reefkeeper
         public string introLine = "Glowing scallops lit up around the reef. Swim to each one!";
         public string finishTitle = "Reef tour complete!";
         public string finishLine = "Lucky Cat has a job for you next.";
+        [Tooltip("What Lucky Cat says when a full (first) tour ends.\n首次完成时 Lucky 的台词")]
+        public string finishSpeech = "Welcome back! You know your way around the reef now.";
+        [Tooltip("Repeat laps run without cards or arrow: scallops per stop, no finish bonus.\n重复挑战：每个点的扇贝，无完成奖励")]
+        [Min(0)] public int replayReward = 1;
+        [Tooltip("First lap: scallops per stop (overrides each stop's own reward; 0 = use the stop's).\n首次挑战每个点的扇贝")]
+        [Min(0)] public int lapReward = 3;
+        [Tooltip("When a tour starts, the seal pup turns up near the stop by its kelp forest.\n挑战开始时小海豹出现在它那一站附近")]
+        public bool sealAtItsStop = true;
+        /// <summary>Lucky Cat keeps quiet while a tour runs, so her speech never covers the tour's cards.</summary>
+        public static bool MutesLucky => Instance && Instance.running && !Instance.finishing;
+        public string replaySpeech = "Nice lap! Come back anytime.";
+        [Header("Glow")]
+        [Tooltip("Give every stop the same glow colours below (overrides each stop's own).\n所有点统一发光颜色")]
+        public bool unifyGlow = true;
+        public Color glowA = new Color(1f, .42f, .72f);
+        public Color glowB = new Color(1f, .72f, .88f);
+        [Tooltip("After a stop is reached, sparks hop over to the next one.\n收集后粒子跳到下一个点")]
+        public bool hopToNext = true;
+        /// <summary>A repeat lap: no cards, arrow or objective line, and smaller rewards.</summary>
+        public bool Quiet { get; private set; }
+        /// <summary>Raised when the last stop is reached; the argument says it was a quiet repeat lap.</summary>
+        public static event System.Action<bool> Finished;
 
         const string SaveKey = "Reefkeeper.SwimTour.Done";
         public static string SaveKeyFor(int slot) => ReefSaveSlots.KeyFor(slot, SaveKey);
@@ -79,7 +102,7 @@ namespace Reefkeeper
         public int CurrentStop => index;
         public int StopCount => points.Length;
         /// <summary>Objective line for the HUD and palm card; empty when not running.</summary>
-        public string Objective => !running || finishing ? "" : Target
+        public string Objective => !running || finishing || Quiet ? "" : Target
             ? $"Swim to {Target.title} ({index + 1}/{points.Length})"
             : "Follow the glowing scallops";
 
@@ -119,6 +142,7 @@ namespace Reefkeeper
         {
             Instance = this;
             points = GetComponentsInChildren<SwimTourPoint>(true);
+            if (unifyGlow) foreach (var p in points) { p.colorA = glowA; p.colorB = glowB; }
         }
 
         void OnEnable() => SwimLesson.Completed += OnLessonCompleted;
@@ -128,7 +152,20 @@ namespace Reefkeeper
         {
             opening = FindFirstObjectByType<OpeningDiveSequence>();
             shop = FindFirstObjectByType<CoralShop>();
-            foreach (var p in points) if (Done) p.ShowCollected(); else p.ResetDormant();
+            // Shells stay hidden until a tour starts (Lucky's Reef Rush flyer, or the journal's replay).
+            foreach (var p in points) if (!running) p.ShowCollected();
+            seal = FindFirstObjectByType<SealPup>(FindObjectsInactive.Include);
+            if (seal)
+            {
+                // The stop named for it, else the one closest to its kelp forest.
+                float best = 3f;
+                foreach (var p in points)
+                {
+                    if (p.title.ToLowerInvariant().Contains("seal")) { sealStop = p; break; }
+                    float d = Vector3.Distance(seal.zone.ClosestPoint(p.Centre), p.Centre);
+                    if (d < best) { best = d; sealStop = p; }
+                }
+            }
         }
 
         void OnDestroy()
@@ -145,14 +182,16 @@ namespace Reefkeeper
         }
 
         /// <summary>Starts (or restarts) the tour from the first stop.</summary>
-        public void Begin()
+        public void Begin(bool quiet = false)
         {
             replayQueued = false;
+            Quiet = quiet;
             if (points.Length == 0) { Debug.LogWarning("[SwimTour] No tour points.", this); return; }
             foreach (var p in points) p.ResetDormant();
+            if (sealAtItsStop && seal && sealStop) seal.SpawnNear(SealSpot(System.Array.IndexOf(points, sealStop)));
             running = true; finishing = false;
             index = -1; hold = 0;
-            startAt = Time.time + startDelay;
+            startAt = Time.time + (quiet ? .6f : startDelay);
             lightAt = -1;
         }
 
@@ -161,9 +200,9 @@ namespace Reefkeeper
             if (!running) return;
             // Read before clearing running (Target is null once stopped). Collected shells stay gone;
             // only the lit, unreached one goes back to resting.
-            var target = Target;
             running = false; finishing = false;
-            if (target && !target.Collected) target.ResetDormant();
+            // Unreached shells hide again until the next tour.
+            if (!completed) foreach (var p in points) if (p && !p.Collected) p.ShowCollected();
             index = -1;
             if (completed)
             {
@@ -186,7 +225,7 @@ namespace Reefkeeper
                 startAt = -1;
                 float wait = ShowCard(introTitle, introLine, HintYellow);
                 cardUntil = now + wait + Timing.Hold(introSeconds, introLine);
-                lightAt = cardUntil;
+                lightAt = Quiet ? now : cardUntil;
             }
             if (lightAt >= 0)
             {
@@ -254,7 +293,7 @@ namespace Reefkeeper
         {
             target.Collect();
             bool last = index == points.Length - 1;
-            int amount = target.reward + (last ? finishBonus : 0);
+            int amount = Quiet ? replayReward : (lapReward > 0 ? lapReward : target.reward) + (last ? finishBonus : 0);
             if (!wallet) wallet = FindFirstObjectByType<ReefScallopReward>();
             if (wallet && amount > 0) wallet.Award(amount, target.Centre);
             if (last)
@@ -265,7 +304,8 @@ namespace Reefkeeper
                 End(true);
                 // Keep the card up a little longer; End(true) leaves the UI for the closing card.
                 running = true; finishing = true; index = points.Length;
-                if (shop) shop.Speak("Welcome back! You know your way around the reef now.", LuckyCat.Mood.Happy, 5f);
+                if (shop) shop.Speak(Quiet ? replaySpeech : finishSpeech, LuckyCat.Mood.Happy, 5f);
+                Finished?.Invoke(Quiet);
                 return;
             }
             // "Well done!", fade out, an empty pause to get ready, then the next stop fades in.
@@ -273,6 +313,26 @@ namespace Reefkeeper
             float shown = ShowCard("Well done!", amount > 0 ? $"+{amount} scallop{(amount == 1 ? "" : "s")}" : "", Success, instant: true);
             cardUntil = Time.time + shown + Timing.wellDoneSeconds;
             lightAt = cardUntil + Timing.stepFadeOutSeconds + Timing.stepGapSeconds;
+            // Sparks hop from this shell to the next one and land as it lights up.
+            if (hopToNext && index + 1 < points.Length && points[index + 1])
+                SwimTourHop.Launch(target.Centre, points[index + 1].Centre, Mathf.Max(.8f, lightAt - Time.time), glowA, glowB);
+        }
+
+        SealPup seal;
+        SwimTourPoint sealStop;
+
+        // Just past the stop, on the far side from where the player comes in, inside its forest.
+        Vector3 SealSpot(int stop)
+        {
+            var centre = points[stop].Centre;
+            var from = stop > 0 && points[stop - 1] ? points[stop - 1].Centre : view ? view.transform.position : centre - Vector3.forward;
+            var dir = Vector3.ProjectOnPlane(centre - from, Vector3.up);
+            dir = dir.sqrMagnitude > .01f ? dir.normalized : Vector3.forward;
+            var spot = centre + dir * 1.5f + Vector3.up * .1f;
+            var zone = seal.zone;
+            spot.x = Mathf.Clamp(spot.x, zone.min.x + .5f, zone.max.x - .5f);
+            spot.z = Mathf.Clamp(spot.z, zone.min.z + .5f, zone.max.z - .5f);
+            return spot;
         }
 
         string StopHint()
@@ -385,7 +445,7 @@ namespace Reefkeeper
             cardGroup.alpha = Mathf.Max(cardGroup.alpha, .01f);
         }
 
-        void ShowUI(bool visible) { if (ui && ui.activeSelf != visible) ui.SetActive(visible); }
+        void ShowUI(bool visible) { if (Quiet) visible = false; if (ui && ui.activeSelf != visible) ui.SetActive(visible); }
 
         void BuildUI()
         {

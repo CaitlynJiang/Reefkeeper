@@ -289,6 +289,7 @@ namespace Reefkeeper.Corals
 
         void Say(string text, LuckyCat.Mood face, float seconds = 0)
         {
+            if (SwimTour.MutesLucky) return;   // the tour's cards would overlap the speech
             // Long enough to read (ReefUITiming), plus time for the previous line to fade out first.
             var timing = ReefUITiming.Get;
             line = text; lineUntil = Time.time + timing.Hold(seconds > 0 ? seconds : lineSeconds, text) + timing.SwapSeconds;

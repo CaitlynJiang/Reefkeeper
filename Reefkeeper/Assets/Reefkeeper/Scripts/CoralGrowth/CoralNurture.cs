@@ -18,6 +18,9 @@ namespace Reefkeeper.Corals
         public Vector2 mossReturnSeconds = new Vector2(25f, 50f);
         [Tooltip("Growth speed multiplier; set by CoralColony from the coral's neighbours.")]
         public float growthRate = 1f;
+        /// <summary>Growth multiplier from fire coral nearby (1 = none); set by <see cref="ReefOvergrowth"/>.</summary>
+        [System.NonSerialized] public float fireSuppression = 1f;
+        public bool Suppressed => fireSuppression < .999f;
         [Min(0f), Tooltip("Seconds growth rests after an empty-hand touch.")]
         public float touchPauseSeconds = 3f;
 
@@ -97,10 +100,10 @@ namespace Reefkeeper.Corals
             if (!coral || Paused || dt <= 0f) return;
             if (Progress < 1f)
             {
-                Progress = Mathf.Min(1f, Progress + dt * growthRate / secondsPerStage);
+                Progress = Mathf.Min(1f, Progress + dt * growthRate * fireSuppression / secondsPerStage);
                 // Moss only creeps back while the coral is actively growing.
                 mossTimer -= dt;
-                // Only algae returns on this short care timer. Cleared fire coral stays cleared.
+                // Only algae returns on this short care timer. Fire coral regrows on ReefOvergrowth's slower one.
                 if (mossTimer <= 0f && socket && socket.moss && socket.moss.surfaceKind == ReefSurfaceKind.Algae)
                 { socket.moss.ResetDirt(); ResetMossTimer(); }
             }
