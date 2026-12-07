@@ -42,6 +42,9 @@ public static class CheckHuajuanCrab
         Need(prefab, "No prefab at " + Prefab + " (run Reefkeeper/CoralGrowth/17)");
         var crab = prefab.GetComponent<HuajuanCrab>();
         Need(crab && crab.animator, "The prefab needs HuajuanCrab with its Animator");
+        // Small: the source is ~85 cm across, the reef crab ~17 cm (art direction, 20%).
+        float size = crab.animator.transform.lossyScale.x / prefab.transform.lossyScale.x;
+        Need(size > 0.15f && size < 0.25f, $"The crab is {size:P0} of the source size, should be about 20%");
         var renderers = prefab.GetComponentsInChildren<Renderer>(true);
         var outlines = renderers.Where(r => r.name.EndsWith("_Outline")).ToArray();
         Need(outlines.Length >= 10 && outlines.All(r => r.shadowCastingMode == ShadowCastingMode.Off), "Every *_Outline renderer must have Cast Shadows off");
@@ -80,6 +83,6 @@ public static class CheckHuajuanCrab
         }
         float hop = placed.spots.Min(a => placed.spots.Where(b => b != a).Min(b => Vector3.Distance(a.position, b.position)));
         Need(placed.spots.All(a => placed.spots.Where(b => b != a).Min(b => Vector3.Distance(a.position, b.position)) <= placed.maxHop), "A spot is out of hopping range of all the others");
-        return $"OK: prefab {tris} tris, {outlines.Length} outline hulls without shadows, 5 clips, {placed.spots.Length} spots (nearest hop {hop:F1} m)";
+        return $"OK: prefab {tris} tris at {size:P0} size, {outlines.Length} outline hulls without shadows, 5 clips, {placed.spots.Length} spots (nearest hop {hop:F1} m)";
     }
 }

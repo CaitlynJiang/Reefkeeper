@@ -39,7 +39,7 @@ namespace Reefkeeper.Creatures
         void Require(bool ok, string what) { Say((ok ? "PASS " : "FAIL ") + what); if (!ok) failures++; }
 
         Transform Eye => Camera.main.transform;
-        Vector3 Shell => crab.transform.position + Vector3.up * 0.55f;
+        Vector3 Shell => crab.transform.position + Vector3.up * 0.12f;   // the shell of the ~17 cm crab
 
         IEnumerator Start()
         {
@@ -104,8 +104,8 @@ namespace Reefkeeper.Creatures
             while (crab.State == HuajuanCrab.Phase.Hidden && Time.time - t0 < crab.retrySeconds + 1f) yield return null;
             Require(crab.State == HuajuanCrab.Phase.Peeking, $"with luck it peeks on the next try ({Time.time - t0:F1}s)");
             // A little closer for the photo (still outside its startle distance).
-            yield return Glide(Near(2.4f), 1.2f);
-            Require(Photographable(), $"peeking, it can be photographed ({Vector3.Distance(Eye.position, Shell):F1} m from the mask; eye {Eye.position:F2}, crab {crab.transform.position:F2}, wanted {Near(2.4f):F2}, ground {Ground(Eye.position):F2})");
+            yield return Glide(Near(1.9f), 1.2f);
+            Require(Photographable(), $"peeking, it can be photographed ({Vector3.Distance(Eye.position, Shell):F1} m from the mask; eye {Eye.position:F2}, crab {crab.transform.position:F2}, wanted {Near(1.9f):F2}, ground {Ground(Eye.position):F2})");
             while (crab.State == HuajuanCrab.Phase.Peeking) yield return null;
             Require(crab.State == HuajuanCrab.Phase.Looking, "it looks around after peeking");
             yield return new WaitForSeconds(1.2f);
@@ -310,8 +310,8 @@ namespace Reefkeeper.Creatures
                 var where = Eye.position;
                 if (running)
                 {
-                    where = crab.transform.position + Flat3(at - crab.transform.position).normalized * 3.2f + Vector3.up * 2f;
-                    for (float up = 0f; up < 4f; up += 0.5f)
+                    where = crab.transform.position + Flat3(at - crab.transform.position).normalized * 1.4f + Vector3.up * 0.8f;
+                    for (float up = 0f; up < 3f; up += 0.25f)
                         if (!Physics.Linecast(where + Vector3.up * up, Shell, out var hit, ~0, QueryTriggerInteraction.Ignore) || hit.collider.transform.IsChildOf(crab.transform)) { where += Vector3.up * up; break; }
                 }
                 at = Vector3.Lerp(at, where, 1f - Mathf.Exp(-Time.deltaTime * (running ? 3f : 8f)));
