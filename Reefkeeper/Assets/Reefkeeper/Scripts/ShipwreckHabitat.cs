@@ -369,7 +369,12 @@ namespace Reefkeeper
                         !(ReefScooterPrototype.Active && ReefScooterPrototype.Active.OwnsHand(hand)) &&
                         NearestHarvestable(hand, bareHands) is { } near)
                     {
-                        if (!highlightWanted) highlightWanted = near;
+                        if (!highlightWanted)
+                        {
+                            highlightWanted = near;
+                            // Shown in the game's usual context prompt, like "Pinch to pick up coral".
+                            Prompt = bareHands ? "Pinch to harvest" : "Press grip to harvest";
+                        }
                         var root = ReefInput.DeviceRoot(hand);
                         var interactor = root ? root.GetComponentInChildren<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>() : null;
                         if (grip && interactor && GrabMatureCoral(near, interactor))
