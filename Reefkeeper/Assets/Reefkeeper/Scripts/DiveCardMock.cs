@@ -20,6 +20,7 @@ namespace Reefkeeper
         public bool openOnStart;
         /// <summary>Whether J / left Y opens the journal. Lucky Cat (CoralShop) hands it over after the first task.</summary>
         public bool Available { get; set; } = true;
+        public bool CanToggleJournal => Available || IsOpen || SwimLesson.Practicing;
         readonly List<Object> generated = new List<Object>();
         Transform cards;
         Vector3 anchor;
@@ -59,14 +60,21 @@ namespace Reefkeeper
         public bool FollowsHand => handLayout;
         RectTransform printRect, controlsButton, closeButton;
         RectTransform skeletonButton, scallopButton, tutorialButton, recordButton, restartButton, timeButton;
+        RectTransform glideButton; Text glideLabel;
         RectTransform matureCoralButton;
         Text timeLabel;
         UnderWater.ReefClock clock;
         bool restarting;
         Image tutorialButtonImage;
+        Text tutorialLabel;
         Text recordLabel;
         RectTransform compareButton;
         Text compareLabel;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        RectTransform exportButton;
+        Text exportLabel;
+        float exportFeedbackUntil;
+#endif
         OpeningDiveSequence opening;
         public bool TutorialEnabled => SwimLesson.Running || opening && opening.showSwimLesson;
         ReefScallopReward wallet;
@@ -139,7 +147,7 @@ namespace Reefkeeper
             var key=Keyboard.current;
             bool j=journalAction.IsPressed(),b=closeAction.IsPressed(),trigger=selectAction.IsPressed();
             bool keyboardJournal=key?.jKey.isPressed??false;
-            if(!ReefSaveSlotMenu.BlocksInput&&Available&&(keyboardJournal&&!keyboardJournalDown||j&&!journalDown))SetOpen(!IsOpen);
+            if(!ReefSaveSlotMenu.BlocksInput&&CanToggleJournal&&(keyboardJournal&&!keyboardJournalDown||j&&!journalDown))SetOpen(!IsOpen);
             if((key?.escapeKey.wasPressedThisFrame==true||b&&!closeDown)&&IsOpen)SetOpen(false);
             UpdatePose();
             if(IsOpen&&reveal>.8f&&!MouseLookActive)
@@ -177,7 +185,11 @@ namespace Reefkeeper
             if(!IsOpen&&reveal==0&&locked)RestoreControls();
             UpdatePose();
             UpdateFlip();
-            if(tutorialButtonImage)tutorialButtonImage.color=TutorialEnabled?new Color(.70f,.91f,.84f):new Color(.98f,.83f,.43f);
+            if(tutorialButtonImage)
+            {
+                tutorialButtonImage.color=TutorialEnabled?new Color(.70f,.91f,.84f):new Color(.98f,.83f,.43f);
+                tutorialLabel.text = TutorialEnabled ? "Close Tutorial" : "Start Tutorial";
+            }
             if (recordLabel) recordLabel.text = SwimLesson.RecordingTutorial ? "Exit Recording" : "Record Tutorial";
             if (compareButton)
             {
@@ -185,6 +197,24 @@ namespace Reefkeeper
                 if (compareButton.gameObject.activeSelf != visible) compareButton.gameObject.SetActive(visible);
                 compareLabel.text = SwimLesson.Comparing ? "Exit Hand A/B" : "Debug: Hand A/B";
             }
+            if (glideButton)
+            {
+                bool visible = Page == 0 && !controlsPage;
+                if (glideButton.gameObject.activeSelf != visible) glideButton.gameObject.SetActive(visible);
+                glideLabel.text = ReefXRSwim.AngleGlide ? "Glide: NEW" : "Glide: OLD";
+            }
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (exportButton)
+            {
+                bool visible = Page == 0 && !controlsPage && !SwimLesson.RecordingTutorial;
+                if (exportButton.gameObject.activeSelf != visible) exportButton.gameObject.SetActive(visible);
+                if (exportFeedbackUntil > 0 && Time.unscaledTime >= exportFeedbackUntil)
+                {
+                    exportLabel.text = "Export Takes";
+                    exportFeedbackUntil = 0;
+                }
+            }
+#endif
             if(hintText&&Page==0){string hint=Hint();if(hintText.text!=hint)hintText.text=hint;}
             if(objectiveText)
             {
@@ -220,12 +250,31 @@ namespace Reefkeeper
         public bool ClickUI(Ray ray)
         {
             if(restarting)return true;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (exportButton && exportButton.gameObject.activeInHierarchy && Hit(exportButton, ray))
+            {
+                if (Time.unscaledTime < exportFeedbackUntil) return true;
+                try
+                {
+                    int count = SwimLesson.ExportSavedTakes();
+                    exportLabel.text = count == 0 ? "No saved takes" : $"{count} in Downloads";
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogWarning("Cannot export swim takes: " + e);
+                    exportLabel.text = "Export failed";
+                }
+                exportFeedbackUntil = Time.unscaledTime + 4;
+                return true;
+            }
+#endif
             if (matureCoralButton && matureCoralButton.gameObject.activeInHierarchy && Hit(matureCoralButton, ray))
             {
                 if (ShipwreckHabitat.Instance) ShipwreckHabitat.Instance.GiveTestKit();
                 return true;
             }
             if(Hit(restartButton,ray)){RestartCurrentSave();return true;}
+            if (glideButton && glideButton.gameObject.activeInHierarchy && Hit(glideButton, ray)) { Hands.ReefGlideDebug.Toggle(); return true; }
             if (compareButton && compareButton.gameObject.activeInHierarchy && Hit(compareButton, ray))
             {
                 if (SwimLesson.Comparing) { SwimLesson.Stop(); SetOpen(false); }
@@ -276,13 +325,14 @@ namespace Reefkeeper
             catch(System.Exception e){restarting=false;Debug.LogException(e);}
         }
 
-        /// <summary>Explicit debug opt-in. Surface clicks queue it for entry; underwater clicks start now.</summary>
+        /// <summary>Toggle the queued lesson at the surface or the current lesson underwater.</summary>
         public bool ToggleTutorial()
         {
             if (TutorialEnabled)
             {
                 if (opening) opening.showSwimLesson = false;
                 SwimLesson.Stop();
+                SetOpen(false);
                 return false;
             }
             bool started;
@@ -448,13 +498,23 @@ namespace Reefkeeper
             objectiveText.resizeTextMaxSize=16;
             tutorialButtonImage=Panel(canvas.transform,"Tutorial debug toggle",new Vector2(3,137),new Vector2(188,46),new Color(.98f,.83f,.43f));
             tutorialButton=tutorialButtonImage.rectTransform;
-            Print(tutorialButton,"Tutorial",Vector2.zero,new Vector2(185,43),20,ink);
+            tutorialLabel = Print(tutorialButton, TutorialEnabled ? "Close Tutorial" : "Start Tutorial",
+                Vector2.zero, new Vector2(185,43),20,ink);
             recordButton = Panel(canvas.transform, "Record Tutorial", new Vector2(208,137),
                 new Vector2(204,46), new Color(.98f,.76f,.60f)).rectTransform;
             recordLabel=Print(recordButton,"Record Tutorial",Vector2.zero,new Vector2(200,43),21,ink);
             compareButton = Panel(canvas.transform, "Compare recorded hands", new Vector2(0,-117),
                 new Vector2(245,50), new Color(.70f,.91f,.84f)).rectTransform;
             compareLabel = Print(compareButton,"Debug: Hand A/B",Vector2.zero,new Vector2(241,46),20,ink);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            exportButton = Panel(canvas.transform, "Export saved takes", new Vector2(-222,-117),
+                new Vector2(182,46), new Color(.70f,.91f,.84f)).rectTransform;
+            exportLabel = Print(exportButton, "Export Takes", Vector2.zero, new Vector2(178,44),18,ink);
+#endif
+            // Debug: OLD (0.4 m drop) vs NEW (angle + open hand) glide test, with a readout by the raised hand.
+            glideButton = Panel(canvas.transform, "Debug glide A/B", new Vector2(240,-117),
+                new Vector2(150,46), new Color(.70f,.91f,.84f)).rectTransform;
+            glideLabel = Print(glideButton, "Glide: OLD", Vector2.zero, new Vector2(146,44), 18, ink);
             controlsButton=Panel(canvas.transform,"Controls",new Vector2(177,185),new Vector2(140,42),new Color(.98f,.83f,.43f)).rectTransform;
             Print(controlsButton,"Controls",Vector2.zero,new Vector2(138,40),20,ink);
             skeletonButton=Panel(canvas.transform,"Hand skeleton",new Vector2(19,185),new Vector2(160,42),new Color(.70f,.91f,.84f)).rectTransform;

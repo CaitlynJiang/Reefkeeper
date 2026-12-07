@@ -8,8 +8,9 @@ namespace Reefkeeper
     internal sealed class SwimReplayModels : ScriptableObject
     {
         [SerializeField] GameObject left, right;
+        [SerializeField] Material playbackMaterial;
 
-        public Rig Create(int side, Transform parent, Material material)
+        public Rig Create(int side, Transform parent)
         {
             var root = new GameObject(side == 0 ? "Left replay hand" : "Right replay hand").transform;
             root.SetParent(parent, false);
@@ -27,7 +28,7 @@ namespace Reefkeeper
             var palmForward = (joints[5].position - joints[0].position).normalized;
             foreach (var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
-                skin.sharedMaterial = material;
+                skin.sharedMaterial = playbackMaterial;
                 skin.shadowCastingMode = ShadowCastingMode.Off;
                 skin.receiveShadows = false;
                 skin.updateWhenOffscreen = true;
@@ -47,6 +48,7 @@ namespace Reefkeeper
             readonly Quaternion[] rest = new Quaternion[17];
             readonly Vector3[] axis = new Vector3[17];
             readonly Quaternion bindFacing;
+            readonly float sizeRelativeToGlove;
 
             public Rig(Transform root, Transform[] joints, int side)
             {
@@ -61,13 +63,19 @@ namespace Reefkeeper
                         axis[i] = joints[i].InverseTransformDirection(joints[i+1].position - joints[i].position).normalized;
                 }
                 bindFacing = SwimHandTake.Facing(local, side);
+                // Both FUZE open palms extend 0.15565 m from wrist origin to middle fingertip.
+                // Measure the XR rig along the finger to account for its authored rest pose.
+                float middleLength = Vector3.Distance(local[0], local[5]);
+                for (int joint = 5; joint < 8; joint++)
+                    middleLength += Vector3.Distance(local[joint], local[joint + 1]);
+                sizeRelativeToGlove = middleLength > .0001f ? .15565f / middleLength : 1f;
             }
 
             public void Show(bool visible) => root.gameObject.SetActive(visible);
 
             public void Pose(Transform glove, Vector3[] a, Vector3[] b, float t)
             {
-                root.localScale = glove.localScale;
+                root.localScale = glove.localScale * sizeRelativeToGlove;
                 root.localRotation = glove.localRotation * Quaternion.Inverse(bindFacing);
                 root.position += glove.position - joints[0].position;
                 // Work from knuckle to tip. Each segment keeps the twist of its bind pose.

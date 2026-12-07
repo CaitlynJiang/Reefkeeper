@@ -27,7 +27,7 @@ namespace Reefkeeper
         public Vector3 seatedEye = new Vector3(0, 16.57f, -14.47f);
         public Vector3 underwaterEye = new Vector3(-.456255f, 1.674831f, -17.225203f);
         public float underwaterHeading = 2.8949914f, desktopEntryPitch = 10.749868f;
-        public bool showSwimLesson;
+        public bool showSwimLesson = true;
         public bool earlyAccessOpening;
         public Material earlyAccessSky;
         public Font earlyAccessTitleFont;
@@ -113,7 +113,6 @@ namespace Reefkeeper
             if(!earlyAccessOpening)CreateAudio();
             else
             {
-                showSwimLesson=false;
                 welcome=gameObject.AddComponent<ReefEAWelcome>();welcome.Initialize(this);
                 if(seatedBody)seatedBody.SetActive(false);
                 if(surfaceWater)surfaceWater.enabled=false;
@@ -253,7 +252,7 @@ namespace Reefkeeper
             else { Cursor.lockState = CursorLockMode.None; Cursor.visible = false; }
             State = Phase.Swimming;
             if(welcome)welcome.Finish();
-            // The journal debug toggle may explicitly request the lesson while still seated.
+            // Consume the entry request once, after the fade and the welcome screen.
             bool startLesson = showSwimLesson;
             showSwimLesson = false;
             if (startLesson) SwimLesson.Begin(view);

@@ -14,3 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   left: {fileID: 919132149155446097, guid: bf7151579c38e2a44be94ba8773876c1, type: 3}
   right: {fileID: 919132149155446097, guid: 56186ccf27ad7864681108ed88349071, type: 3}
+  playbackMaterial: {fileID: 2100000, guid: a862b264866f45dbbb529023959ba63c, type: 2}

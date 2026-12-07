@@ -41,7 +41,7 @@ def pull(folder, serial):
     result = subprocess.run([*adb, "pull", remote, str(folder)], capture_output=True, text=True, timeout=60)
     if result.returncode:
         raise ValueError((result.stderr or result.stdout).strip() +
-                         "\nCheck USB debugging authorization, and that the headset has shown 'Saved!' for a stroke.")
+                         "\nCheck USB debugging authorization. In Record Tutorial, confirm the take with Next or Finish.")
 
 
 def validate(data):

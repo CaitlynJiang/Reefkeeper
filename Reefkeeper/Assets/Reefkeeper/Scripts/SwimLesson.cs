@@ -21,7 +21,7 @@ namespace Reefkeeper
             ("Swim down", Vector3.down, "Open hands: Lift your palms up", "Right stick down", "C", "Q")
         };
         const float StepDistance = .28f;
-        internal const float ModelScale = 1.5f;
+        internal const float ModelScale = 1.8f;
         readonly Transform[] hands = new Transform[2];
         readonly Transform[] fists = new Transform[2];
         static readonly int FingerCurl = Shader.PropertyToID("_FingerCurl");
@@ -34,14 +34,24 @@ namespace Reefkeeper
         Vector3 trackingHead;
         bool anchored;
         static readonly string[] TakeNames = { "SwimForward", "FullStop", "SwimBack", "SwimLeft", "SwimRight", "SwimUp", "SwimDown" };
+#if UNITY_ANDROID && !UNITY_EDITOR
+        internal static int ExportSavedTakes()
+        {
+            using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+            using var exporter = new AndroidJavaClass("com.reefkeeper.export.SwimTakeExport");
+            return exporter.CallStatic<int>("toDownloads", activity, SwimHandTake.Folder, TakeNames);
+        }
+#endif
         enum RecorderState { Off, Ready, Capture, Review }
         RecorderState recorder;
         enum LessonMode { Practice, Record, Compare }
         LessonMode mode;
+        public static bool Practicing => Running && active.mode == LessonMode.Practice && active.enabled;
         public static bool RecordingTutorial => Running && active.mode == LessonMode.Record && active.enabled;
         public static bool Comparing => Running && active.mode == LessonMode.Compare;
         public static bool UsingHandAuthoring => RecordingTutorial || Comparing;
-        SwimReplayModels.Rig[] comparisonRigs;
+        SwimReplayModels.Rig[] replayRigs;
         bool individualFingers;
         readonly bool[] pinchArmed = new bool[2];
         Text retryChoice, nextChoice;
@@ -103,18 +113,19 @@ namespace Reefkeeper
                 lesson.fists[i] = lesson.Model(fist, glove);
                 lesson.fists[i].gameObject.SetActive(false);
             }
+            var models = Resources.Load<SwimReplayModels>("SwimLesson/ReplayModels");
+            if (models)
+                lesson.replayRigs = new[] { models.Create(0, root.transform), models.Create(1, root.transform) };
+            lesson.ShowModels(false, false);
             lesson.BuildInstructionCard();
             if (mode == LessonMode.Record) lesson.StartTake();
             if (mode == LessonMode.Compare)
             {
-                var models = Resources.Load<SwimReplayModels>("SwimLesson/ReplayModels");
-                if (!models) { Debug.LogError("Missing swim comparison models."); Stop(); return false; }
-                lesson.comparisonRigs = new[] { models.Create(0, root.transform, glove), models.Create(1, root.transform, glove) };
+                if (lesson.replayRigs == null) { Debug.LogError("Missing swim comparison models."); Stop(); return false; }
                 lesson.step = 3;
                 lesson.playingTake = SwimHandTake.Load(TakeNames[lesson.step]);
                 if (lesson.playingTake == null)
                 {
-                    foreach (var rig in lesson.comparisonRigs) rig.Show(false);
                     lesson.StartTake();
                 }
                 else lesson.StartComparisonPlayback();
@@ -148,7 +159,7 @@ namespace Reefkeeper
             canvas.worldCamera = view;
             rect.localPosition = Vector3.down * .23f;
             rect.localScale = Vector3.one * .00085f;
-            rect.sizeDelta = new Vector2(680, 112);
+            rect.sizeDelta = new Vector2(820, 140);
 
             var hud = FindFirstObjectByType<Corals.CoralGameplayHUD>(FindObjectsInactive.Include);
             var panel = card.GetComponent<Image>();
@@ -162,8 +173,8 @@ namespace Reefkeeper
             }
             var font = hud && hud.font ? hud.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             var bold = hud && hud.boldFont ? hud.boldFont : font;
-            headingLabel = CardLabel(rect, "Direction", 21, 44, 32, bold, HintYellow);
-            actionLabel = CardLabel(rect, "Action", -21, 40, 25, font, Cream);
+            headingLabel = CardLabel(rect, "Direction", 30, 54, 40, bold, HintYellow);
+            actionLabel = CardLabel(rect, "Action", -26, 58, 32, font, Cream);
         }
 
         static Text CardLabel(RectTransform card, string name, float y, float height, int size, Font font, Color color)
@@ -256,7 +267,7 @@ namespace Reefkeeper
                 actionLabel.text = hint;
                 actionLabel.color = Cream;
                 shownStep = step; shownMode = mode;
-                ShowModels(!stop || playingTake != null, stop && playingTake == null);
+                ShowModels(!stop || playingTake != null, stop && playingTake == null, playingTake != null);
             }
 
             phase = Mathf.Repeat(phase + dt / 1.65f, 1f);
@@ -288,29 +299,32 @@ namespace Reefkeeper
             pause = .65f;
         }
 
-        void ShowModels(bool open, bool closed)
+        void ShowModels(bool open, bool closed, bool articulated = false)
         {
-            foreach (var hand in hands) hand.gameObject.SetActive(open);
+            bool showRig = articulated && replayRigs != null;
+            if (replayRigs != null)
+                foreach (var rig in replayRigs) rig.Show(showRig);
+            foreach (var hand in hands) hand.gameObject.SetActive(open && !showRig);
             foreach (var fist in fists) fist.gameObject.SetActive(closed);
         }
 
         void PlayTake()
         {
             playingTake.Play(Time.unscaledTime - replayStart, hands, recordedCurl, FingerCurl, palmRenderers,
-                step == 1 ? fists : null);
+                step == 1 ? fists : null, replayRigs);
         }
 
         Text ReviewChoice(string label, float x)
         {
             var rect = new GameObject(label, typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
             rect.SetParent(headingLabel.transform.parent, false);
-            rect.sizeDelta = new Vector2(326, 76);
-            rect.anchoredPosition = new Vector2(x, -106);
+            rect.sizeDelta = new Vector2(390, 92);
+            rect.anchoredPosition = new Vector2(x, -130);
             var image = rect.GetComponent<Image>();
             image.color = x < 0 ? new Color(.30f, .22f, .19f, .96f) : new Color(.11f, .32f, .29f, .96f);
             image.raycastTarget = false;
-            var text = CardLabel(rect, label, 0, 72, 24, headingLabel.font, Cream);
-            text.rectTransform.sizeDelta = new Vector2(-8, 72);
+            var text = CardLabel(rect, label, 0, 88, 30, headingLabel.font, Cream);
+            text.rectTransform.sizeDelta = new Vector2(-8, 88);
             text.text = label;
             text.alignment = TextAnchor.MiddleCenter;
             return text;
@@ -320,8 +334,8 @@ namespace Reefkeeper
         {
             if (!retryChoice)
             {
-                retryChoice = ReviewChoice("Left pinch\nRe-record", -173);
-                nextChoice = ReviewChoice("Right pinch\nNext", 173);
+                retryChoice = ReviewChoice("Left pinch\nRe-record", -204);
+                nextChoice = ReviewChoice("Right pinch\nNext", 204);
             }
             retryChoice.transform.parent.gameObject.SetActive(false);
             nextChoice.transform.parent.gameObject.SetActive(false);
@@ -380,11 +394,24 @@ namespace Reefkeeper
             }
             playingTake = recordingTake.Prepare() ? recordingTake : null;
             recordingTake = null;
-            if (mode == LessonMode.Compare && playingTake != null) { StartComparisonPlayback(); return; }
+            if (mode == LessonMode.Compare && playingTake != null)
+            {
+                // A/B records only when no valid take is available. Make that stroke exportable too.
+                try { playingTake.Save(TakeNames[step]); }
+                catch (System.Exception e)
+                {
+                    Debug.LogWarning("Cannot save A/B swim take: " + e.Message);
+                    StartComparisonPlayback();
+                    actionLabel.text = "Preview only: save failed";
+                    return;
+                }
+                StartComparisonPlayback();
+                return;
+            }
             recorder = RecorderState.Review;
             replayStart = now;
             pinchArmed[0] = pinchArmed[1] = false;
-            ShowModels(playingTake != null, false);
+            ShowModels(playingTake != null, false, playingTake != null);
             actionLabel.text = playingTake != null ? "Watch your take" : "Tracking lost. Pinch to re-record.";
             nextChoice.text = step == Steps.Length - 1 ? "Right pinch\nFinish" : "Right pinch\nNext";
         }
@@ -400,8 +427,7 @@ namespace Reefkeeper
 
         void SetComparisonModel()
         {
-            foreach (var rig in comparisonRigs) rig.Show(individualFingers);
-            ShowModels(!individualFingers, false);
+            ShowModels(true, false, individualFingers);
             headingLabel.text = individualFingers ? "Swim left   /   XR fingers" : "Swim left   /   FUZE glove";
             actionLabel.text = desktop ? "Space: switch model    Esc: exit" : "Left pinch: exit    Right pinch: switch";
         }
@@ -418,7 +444,7 @@ namespace Reefkeeper
                     SetComparisonModel();
                 }
                 playingTake.Play(Time.unscaledTime - replayStart, hands, recordedCurl, FingerCurl, palmRenderers,
-                    rigs: individualFingers ? comparisonRigs : null);
+                    rigs: individualFingers ? replayRigs : null);
                 return;
             }
             if (playingTake != null)

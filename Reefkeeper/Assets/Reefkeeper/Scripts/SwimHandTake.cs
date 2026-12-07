@@ -19,7 +19,7 @@ namespace Reefkeeper
         public int version = 1;
         public List<Frame> frames = new List<Frame>();
         [NonSerialized] Vector3 centre;
-        [NonSerialized] float scale;
+        [NonSerialized] float travelScale;
 
         [Serializable]
         public sealed class Frame
@@ -87,7 +87,7 @@ namespace Reefkeeper
             if (frames[0].time > .16f || previous < Duration - .16f) return false;
             centre = bounds.center;
             var size = bounds.size;
-            scale = Mathf.Min(1f, .60f / Mathf.Max(.01f, size.x), .28f / Mathf.Max(.01f, size.y),
+            travelScale = Mathf.Min(1f, .60f / Mathf.Max(.01f, size.x), .28f / Mathf.Max(.01f, size.y),
                 .36f / Mathf.Max(.01f, size.z));
             return true;
         }
@@ -123,8 +123,9 @@ namespace Reefkeeper
                 var from = side == 0 ? a.left : a.right;
                 var to = side == 0 ? b.left : b.right;
                 var wrist = Vector3.Lerp(from[0], to[0], t);
-                hands[side].localPosition = (wristCentre - centre + (wrist - wristCentre) * SwimLesson.ModelScale) * scale;
-                hands[side].localScale = Vector3.one * (scale * SwimLesson.ModelScale);
+                // Fit the motion to the card without shrinking the gloves on wider strokes.
+                hands[side].localPosition = (wristCentre - centre + (wrist - wristCentre) * SwimLesson.ModelScale) * travelScale;
+                hands[side].localScale = Vector3.one * SwimLesson.ModelScale;
                 hands[side].localRotation = Quaternion.Slerp(Facing(from, side), Facing(to, side), t);
                 if (rigs != null)
                 {
