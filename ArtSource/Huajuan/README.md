@@ -2,10 +2,11 @@
 
 | 文件 | 三角面（含描边） | 内容 |
 |---|---|---|
-| Crab_Huajuan.glb | 4,976（描边 2,368） | 橙色蟹 + 粉色花卷壳，5 个动画片段 |
+| Crab_Huajuan.glb | 4,856（描边 2,248） | 橙色蟹 + 花卷壳（奶白面团 + 芋紫螺旋卷），5 个动画片段 |
+| Crab_Huajuan_coral_old.glb | 4,976 | 上一版（粉色珊瑚团子壳），备份 |
 
 物种：花卷寄居蟹 *Paguroides huajuanus*（游戏内虚构，设定见 `../SPECIES.md`）。
-模型来自 `crabs.blend` 的 Crab_Puff，未改形状。
+身体来自 `crabs.blend` 的 Crab_Puff；背上的粉色珊瑚团子换成了花卷壳：5 个螺旋卷（共用一个网格）+ 面团芯，照用户给的花卷照片。
 
 单位米，Y 轴朝上（glTF 标准），蟹面朝 **+Z**。根节点 `Crab_Huajuan` 在地面中心。
 根节点 extras：`species`、`species_latin`、`tris`、`clips`。
@@ -16,7 +17,7 @@
 
 ## 结构（分件 + 空节点枢轴，不是骨骼蒙皮）
 - `CrH_BodyRig`：身体，下面挂所有部件
-  - `CrH_ShellRig`：背上的花卷壳（CrH_Coral）
+  - `CrH_ShellRig`：背上的花卷壳（`CrH_Coil0`–`CrH_Coil4` 螺旋卷 + `CrH_BunCore` 面团芯）
   - `CrH_EyeRig±1`：眼柄根部，转动 = 看向
     - `CrH_StalkStretch±1`：眼柄伸缩（Z 缩放）
     - `CrH_EyeTop±1`：眼球（Z 位移跟随眼柄，Z 缩放 = 眨眼）

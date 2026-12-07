@@ -78,9 +78,20 @@
    ]
   },
   {
-   "name": "Cr_A_Puff_CrH_Coral",
+   "name": "Cr_H_Dough",
    "outline": false,
-   "texture": "T_Cr_A_Puff_CrH_Coral",
+   "texture": "",
+   "color": [
+    0.9301108717918396,
+    0.7912979125976562,
+    0.6444796919822693,
+    1.0
+   ]
+  },
+  {
+   "name": "Cr_H_Roll_CrH_Coil0",
+   "outline": false,
+   "texture": "T_Cr_H_Roll_CrH_Coil0",
    "color": [
     1.0,
     1.0,

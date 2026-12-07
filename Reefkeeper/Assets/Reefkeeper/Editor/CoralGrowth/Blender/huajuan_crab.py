@@ -3,7 +3,7 @@
     blender.exe -b --factory-startup --python huajuan_crab.py
 
 The project has no glTF importer, so this is the import step. Shapes, baked colours and the *_Outline hulls
-come from Crab_Huajuan.glb; the key frames come from huajuan_anim.blend, because the glb's exporter dropped
+come from Crab_Huajuan.glb (the huajuan-roll shell version); the key frames come from huajuan_anim.blend, because the glb's exporter dropped
 every channel that holds still for a whole clip (in Hide the eye stalks are down and the claw covers the face
 for all 61 frames, so the glb's Hide has no keys for them and the eyes would stay up).
 
@@ -44,21 +44,28 @@ def tree(o):
 
 objs = list(tree(root))
 
-# ---- the coral puff on its back, bigger (art direction). Its pivot is not keyed, so the mesh is scaled
-# about the bottom of the puff, where it sits on the body; the outline hull gets the same transform.
-PUFF_SCALE = 1.3
-if PUFF_SCALE != 1.0:
+# ---- the huajuan shell on its back (dough core + 5 rolls), bigger (art direction). CrH_ShellRig is keyed, its
+# parts are not, so each part is moved and scaled about the bottom front of the shell.
+# The rolls share one mesh, so this works on the parts' transforms, not on mesh data; outlines follow as children.
+SHELL_SCALE = 1.5
+if SHELL_SCALE != 1.0:
     from mathutils import Matrix, Vector
-    puff = bpy.data.objects["CrH_Coral"]
+    rig = bpy.data.objects["CrH_ShellRig"]
+    parts = [c for c in rig.children if c.type == "MESH"]
     bpy.context.view_layer.update()
-    corners = [puff.matrix_world @ v.co for v in puff.data.vertices]
-    lo = min(c.z for c in corners)
-    mid = sum(corners, Vector()) / len(corners)
-    pivot = Vector((mid.x, mid.y, lo))
-    grow = Matrix.Translation(pivot) @ Matrix.Scale(PUFF_SCALE, 4) @ Matrix.Translation(-pivot)
-    for o in (puff, bpy.data.objects["CrH_Coral_Outline"]):
-        o.data.transform(o.matrix_world.inverted() @ grow @ o.matrix_world)
-        o.data.update()
+    to_rig = rig.matrix_world.inverted()
+    pts = [to_rig @ (c.matrix_world @ v.co) for c in parts for v in c.data.vertices]
+    down = (to_rig.to_3x3() @ Vector((0, 0, -1))).normalized()     # world down, in the rig's space
+    mid = sum(pts, Vector()) / len(pts)
+    base = max(pts, key=lambda q: (q - mid).dot(down))
+    ahead = (to_rig.to_3x3() @ Vector((0, -1, 0))).normalized()    # the crab faces glTF +Z = Blender -Y
+    front = max(pts, key=lambda q: (q - mid).dot(ahead))
+    # bottom front of the shell: it grows up and back, and the front roll stays clear of the eyes
+    pivot = mid + down * (base - mid).dot(down) + ahead * (front - mid).dot(ahead)
+    grow = Matrix.Translation(pivot) @ Matrix.Scale(SHELL_SCALE, 4) @ Matrix.Translation(-pivot)
+    for c in parts:
+        c.matrix_parent_inverse = grow @ c.matrix_parent_inverse
+    print("[huajuan] shell x", SHELL_SCALE, "parts", [c.name for c in parts])
 
 # ---- the glb's own (incomplete) clips go; the blend's come in
 for o in objs:

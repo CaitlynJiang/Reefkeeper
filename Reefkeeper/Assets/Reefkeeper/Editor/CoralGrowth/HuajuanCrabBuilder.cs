@@ -187,9 +187,9 @@ namespace Reefkeeper.CoralGrowthTools
             return result;
         }
 
-        // The cyan water light turns orange to yellow and pink to white; warm the shell, body, claws and legs back.
+        // The cyan water light turns orange to yellow and cream to grey-white; warm the shell, body, claws and legs back.
         static Color Tint(string material) =>
-            material.Contains("Puff") ? new Color(1f, 0.8f, 0.86f) :
+            material.StartsWith("Cr_H_") ? new Color(1f, 0.9f, 0.84f) :
             material.Contains("Eye") || material == "Cr_White" ? Color.white :
             new Color(1f, 0.78f, 0.7f);
 

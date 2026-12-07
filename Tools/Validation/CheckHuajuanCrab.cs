@@ -51,7 +51,7 @@ public static class CheckHuajuanCrab
             .Where(m => m.GetColor("_BaseColor").maxColorComponent < 0.2f).Select(m => m.name).Distinct().ToArray();
         Need(dark.Length == 0, "Black body material(s): " + string.Join(", ", dark));
         int tris =prefab.GetComponentsInChildren<MeshFilter>(true).Sum(f => f.sharedMesh ? f.sharedMesh.triangles.Length / 3 : 0);
-        Need(tris > 4000 && tris < 6000, $"Unexpected triangle count {tris} (4,976 in the source)");
+        Need(tris > 4000 && tris < 6000, $"Unexpected triangle count {tris} (4,856 in the source)");
 
         var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(Controller);
         Need(ctrl, "No animator controller at " + Controller);
