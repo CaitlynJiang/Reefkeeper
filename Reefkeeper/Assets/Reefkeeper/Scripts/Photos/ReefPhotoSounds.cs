@@ -129,6 +129,23 @@ namespace Reefkeeper.Photos
             });
         }
 
+        /// <summary>A sub's sonar: a clear ping with a soft echo a moment later.</summary>
+        public static AudioClip SonarPing() => Make("Sonar ping", 2.4f, (t, i) =>
+        {
+            float p = Mathf.Sin(t * 2 * Mathf.PI * 1180) * Mathf.Exp(-t * 3.2f) * Mathf.Clamp01(t / .004f);
+            float e = t > .55f ? Mathf.Sin((t - .55f) * 2 * Mathf.PI * 1180) * Mathf.Exp(-(t - .55f) * 4f) * .3f : 0;
+            return (p + e) * .4f;
+        });
+
+        /// <summary>A short, round submarine horn: two low notes.</summary>
+        public static AudioClip SubHorn() => Make("Sub horn", 1.6f, (t, i) =>
+        {
+            float f = t < .55f ? 147f : 110f, s = t < .55f ? t : t - .55f;
+            float env = Mathf.Clamp01(s / .05f) * Mathf.Clamp01(((t < .55f ? .5f : 1.05f) - s) / .12f);
+            float w = Mathf.Sin(t * 2 * Mathf.PI * f) + .5f * Mathf.Sin(t * 4 * Mathf.PI * f) + .25f * Mathf.Sin(t * 6 * Mathf.PI * f);
+            return w * env * .28f;
+        });
+
         /// <summary>Finished: four rising bells and a shimmer.</summary>
         public static AudioClip BuildDone()
         {
