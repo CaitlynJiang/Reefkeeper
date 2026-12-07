@@ -185232,6 +185232,247 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3295339954661234205, guid: 135daf35de84a13459e356c3436cfed5, type: 3}
   m_PrefabInstance: {fileID: 1903435023}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &8626529
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8626530}
+  m_Layer: 0
+  m_Name: "Spot B \xB7 big rock by the cabin, north side \u89C2\u666F\u53F0\u65C1\u5927\u77F3\u5934\u5317\u4FA7
+    \xB7 GUESS"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8626530
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8626529}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.25881907, z: -0, w: 0.9659259}
+  m_LocalPosition: {x: 7.89978, y: -0.7174046, z: 11.189414}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 780901374}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &594548026
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 659899714}
+    m_Modifications:
+    - target: {fileID: 2281073760448506565, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+      propertyPath: spots.Array.size
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 2281073760448506565, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+      propertyPath: 'spots.Array.data[0]'
+      value: 
+      objectReference: {fileID: 603565455}
+    - target: {fileID: 2281073760448506565, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+      propertyPath: 'spots.Array.data[1]'
+      value: 
+      objectReference: {fileID: 8626530}
+    - target: {fileID: 2281073760448506565, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+      propertyPath: 'spots.Array.data[2]'
+      value: 
+      objectReference: {fileID: 1728391204}
+    - target: {fileID: 3523857982804101170, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 10.296934
+      objectReference: {fileID: 0}
+    - target: {fileID: 3523857982804101170, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.3746498
+      objectReference: {fileID: 0}
+    - target: {fileID: 3523857982804101170, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 3.6970127
+      objectReference: {fileID: 0}
+    - target: {fileID: 3523857982804101170, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.819152
+      objectReference: {fileID: 0}
+    - target: {fileID: 3523857982804101170, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3523857982804101170, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.5735765
+      objectReference: {fileID: 0}
+    - target: {fileID: 3523857982804101170, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3523857982804101170, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3523857982804101170, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3523857982804101170, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7023132950177801395, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+      propertyPath: m_Name
+      value: Huajuan crab
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+--- !u!4 &594548027 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3523857982804101170, guid: 3030450318a73d04787414ffd152db8a, type: 3}
+  m_PrefabInstance: {fileID: 594548026}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &603565454
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 603565455}
+  m_Layer: 0
+  m_Name: "Spot A \xB7 small rock east of the turtle's den, shell shows over it \u6D77\u9F9F\u7A9D\u4E1C\u8FB9\u5C0F\u77F3\u5934\uFF08\u58F3\u4F1A\u9732\u51FA\u6765\uFF09
+    \xB7 GUESS"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &603565455
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 603565454}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.5735765, z: -0, w: 0.819152}
+  m_LocalPosition: {x: 10.296934, y: 1.3746498, z: 3.6970127}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 780901374}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &659899713
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 659899714}
+  m_Layer: 0
+  m_Name: "Huajuan crab \u82B1\u5377\u5BC4\u5C45\u87F9"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &659899714
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 659899713}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 780901374}
+  - {fileID: 594548027}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &780901373
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 780901374}
+  m_Layer: 0
+  m_Name: "Hide spots - guessed rocks \u85CF\u8EAB\u70B9\uFF08\u77F3\u5934\u662F\u731C\u7684\uFF0C\u5F85\u786E\u8BA4\uFF09"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &780901374
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 780901373}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 603565455}
+  - {fileID: 8626530}
+  - {fileID: 1728391204}
+  m_Father: {fileID: 659899714}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1728391203
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1728391204}
+  m_Layer: 0
+  m_Name: "Spot C \xB7 big rock by the cabin, east side \u89C2\u666F\u53F0\u65C1\u5927\u77F3\u5934\u4E1C\u4FA7
+    \xB7 GUESS"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1728391204
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1728391203}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.9659258, z: -0, w: 0.2588191}
+  m_LocalPosition: {x: 7.940485, y: 0.21687491, z: 6.2989554}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 780901374}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -185261,3 +185502,4 @@ SceneRoots:
   - {fileID: 421058676}
   - {fileID: 61744970}
   - {fileID: 1355951581}
+  - {fileID: 659899714}
