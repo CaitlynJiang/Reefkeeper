@@ -87,7 +87,7 @@ namespace Reefkeeper.Hands
                 Update(ref states[i], i, subsystem == null ? default : i == 0 ? subsystem.leftHand : subsystem.rightHand, subsystem != null);
         }
 
-        static void Update(ref State s, int index, XRHand hand, bool available)
+        static void Update(ref State s, int handIndex, XRHand hand, bool available)
         {
             bool wasPinch = s.Pinch, wasFist = s.Fist, wasGrab = s.Grab;
             s.Tracked = available && hand.isTracked;
@@ -126,7 +126,7 @@ namespace Reefkeeper.Hands
                 }
             }
             else { s.Pinch = s.Fist = s.MiddlePinch = s.Open = s.FrameCorner = false; s.Tracked = false; }
-            s.Stroking = UpdateStroke(index, s);
+            s.Stroking = UpdateStroke(handIndex, s);
             if (s.Stroking)
             {
                 s.Pinch = s.MiddlePinch = s.Fist = s.FrameCorner = false;
