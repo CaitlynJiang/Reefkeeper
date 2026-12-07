@@ -36,7 +36,7 @@ namespace Reefkeeper.Editor
         [MenuItem("Reefkeeper/Art/Apply desk guide pages")]
         public static void ApplyFromMenu() => Apply(true);
 
-        static void Apply(bool save)
+        public static void Apply(bool save)
         {
             if (Application.isPlaying) { Debug.LogWarning("Stop Play before editing the desk."); return; }
             var desk = Object.FindFirstObjectByType<ReefDeskTrial>();
@@ -70,6 +70,7 @@ namespace Reefkeeper.Editor
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 done++;
             }
+            ReefDeskCruiserPages.Apply(false);
             EditorSceneManager.MarkSceneDirty(desk.gameObject.scene);
             if (save) EditorSceneManager.SaveScene(desk.gameObject.scene);
             AssetDatabase.SaveAssets();

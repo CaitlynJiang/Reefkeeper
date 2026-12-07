@@ -16,7 +16,7 @@ namespace Reefkeeper.Corals
     /// onto the counter, a gift.</item>
     /// <item>Taking the camera unlocks photo mode; every new photo delivered to the wall pays
     /// <see cref="photoReward"/>. The cat asks for a photo of itself (it takes the coral crab's old place on the wall).</item>
-    /// <item>A successful Lucky photo reveals the first free fertilizer box after the shutter feedback.</item>
+    /// <item>After a Lucky photo the cat asks for the print on the photo wall; once it is pinned, the first free fertilizer box appears.</item>
     /// <item>The music corner turntable stands on the player's slot and spins while a record plays.</item>
     /// </list>
     /// </summary>
@@ -28,8 +28,11 @@ namespace Reefkeeper.Corals
         [Tooltip("Scallops for each new photo delivered to the photo wall.")] public int photoReward = 5;
         [Tooltip("How far head gaze reaches the counter items (m).")] public float gazeReach = 4f;
         [Header("Fertilizer gift")]
-        public string fertilizerGiftLine = "One more gift: free coral food! Bring the empty box back for a refill.";
-        public string fertilizerRefillLine = "Refills are 5 scallops. Put the empty box in the frame!";
+        public string fertilizerGiftLine = "A little gift: coral food! Your first box is on the house. Come back for more anytime!";
+        public string fertilizerRefillLine = "Coral food is 5 scallops a box. Happy corals start with a good meal!";
+        [Header("Camera and photo wall")]
+        public string cameraTakenLine = "It's yours! Make a frame with your thumbs and index fingers. Try a photo of me!";
+        public string pinPhotoLine = "Lovely shot! Grab the print and pin it on the photo wall. Every new species photo earns you scallops.";
 
         public bool CameraOwned { get; private set; }
         public bool VinylShopOpen { get; private set; }
@@ -91,10 +94,11 @@ namespace Reefkeeper.Corals
         {
             mood = LuckyCat.Mood.Beckon;
             if (cameraItem && !CameraOwned) line = "The camera on the counter is a gift for you. Take it!";
-            else if (CameraOwned && !catPhotoTaken && !ReefPhotoAlbum.Has(CatSpecies)) line = "Make a frame with both hands and take a photo of me! Then pin it on the photo wall.";
+            else if (CameraOwned && !catPhotoTaken && !ReefPhotoAlbum.Has(CatSpecies)) line = cameraTakenLine;
+            else if (CameraOwned && catPhotoTaken && !ReefPhotoAlbum.Has(CatSpecies)) line = pinPhotoLine;
             else if (fertilizer && (fertilizerGiftPending || fertilizer.GiftAvailable && !fertilizer.GiftClaimed))
             { line = fertilizerGiftLine; mood = LuckyCat.Mood.Happy; }
-            else if (fertilizer && fertilizer.GiftAvailable && fertilizer.dispenser.Empty)
+            else if (fertilizer && fertilizer.ShopUnlocked)
                 line = fertilizerRefillLine;
             else if (CameraOwned && VinylShopOpen) line = $"Fancy some music? Records are {ShopRecord.Price} scallops. Put one on the record player!";
             else line = null;
@@ -124,17 +128,28 @@ namespace Reefkeeper.Corals
             // Every new photo pinned on the wall pays (photos are stored when they reach the wall).
             var wall = ReefPhotoWall.For(species);
             if (wallet && photoReward > 0) wallet.Award(photoReward, wall ? wall.transform.position + Vector3.up : counterSpot);
-            // Also accept a Lucky print delivered after another system supplied the camera.
-            OnPhotoTaken(species);
-        }
-
-        void OnPhotoTaken(string species)
-        {
+            // Lucky's photo pinned on the wall brings the fertilizer gift.
             if (species != CatSpecies || !CameraOwned) return;
             catPhotoTaken = true;
             if (!fertilizer || fertilizer.GiftAvailable || fertilizerGiftPending) return;
             fertilizerGiftPending = true;
             StartCoroutine(OfferFertilizer());
+        }
+
+        /// <summary>The shutter fired: after a photo of Lucky, the cat asks for the print on the photo wall.</summary>
+        void OnPhotoTaken(string species)
+        {
+            if (species != CatSpecies || !CameraOwned || ReefPhotoAlbum.Has(CatSpecies)) return;
+            catPhotoTaken = true;
+            StartCoroutine(AskForPin());
+        }
+
+        IEnumerator AskForPin()
+        {
+            // Let the print/shutter feedback finish first.
+            yield return new WaitForSeconds(1.25f);
+            while ((ReefPhotoMode.Instance && ReefPhotoMode.Instance.Active) || ReefToolMenu.BlocksWorldInput) yield return null;
+            if (!ReefPhotoAlbum.Has(CatSpecies)) shop.Speak(pinPhotoLine, LuckyCat.Mood.Happy, 7f);
         }
 
         IEnumerator OfferFertilizer()
@@ -331,7 +346,7 @@ namespace Reefkeeper.Corals
                 item.Owned = true; CameraOwned = true;
                 ReefPhotoMode.Unlocked = true;
                 StartCoroutine(Keep(item));
-                shop.Speak("It's yours! Frame a shot with both thumbs and index fingers. Every new species photo earns scallops. Try one of me first!", LuckyCat.Mood.Happy, 7f);
+                shop.Speak(cameraTakenLine, LuckyCat.Mood.Happy, 7f);
                 return;
             }
             if (wallet && !wallet.TrySpend(item.price, item.transform.position))
@@ -406,7 +421,7 @@ namespace Reefkeeper.Corals
             if (Time.time < nextRefusal) return;
             nextRefusal = Time.time + 1.5f;
             int missing = item.price - (wallet ? wallet.Balance : 0);
-            shop.Speak($"The {item.DisplayName.ToLowerInvariant()} is {item.price} scallops. {missing} more! Plant corals and take photos to earn some.", LuckyCat.Mood.Sad, 4f);
+            shop.Speak("[[TODO L022]]", LuckyCat.Mood.Sad, 4f);
             if (wallet) wallet.ShowShortfall();
         }
 

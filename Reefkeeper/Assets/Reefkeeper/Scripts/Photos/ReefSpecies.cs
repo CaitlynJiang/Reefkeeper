@@ -33,6 +33,8 @@ namespace Reefkeeper.Photos
             // Top reward visitor.
             // TODO (journal stages): a "SeaTurtle eating coral" behaviour entry (see SeaTurtle.Biting).
             ("SeaTurtle", "Hawksbill Sea Turtle", Kind.Animal),
+            // 花卷寄居蟹: hides behind reef rocks, photographable only while it peeks out (Creatures/HuajuanCrab).
+            (Creatures.HuajuanCrab.Species, "Sweetroll Hermit Crab", Kind.Animal),
         };
 
         public static int Count => All.Length;

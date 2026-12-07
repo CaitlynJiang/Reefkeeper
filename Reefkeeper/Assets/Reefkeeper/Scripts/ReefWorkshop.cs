@@ -64,8 +64,8 @@ namespace Reefkeeper
         /// <summary>Changing activities releases held tools where they are; only an explicit recall returns them home.</summary>
         public void ReleaseHeldTools(ReefFeedDispenser keepFeed = null)
         {
-            var feed = FindFirstObjectByType<ReefFeedDispenser>();
-            if (feed && feed != keepFeed && feed.Held) feed.ReleaseForOtherActivity();
+            foreach (var feed in FindObjectsByType<ReefFeedDispenser>(FindObjectsSortMode.None))
+                if (feed != keepFeed && feed.Held) feed.ReleaseForOtherActivity();
             bool brushHeld = brush && brush.Held;
             bool scraperHeld = scraper && scraper.Held;
             var pickup = GetComponent<ReefBrushPickup>();

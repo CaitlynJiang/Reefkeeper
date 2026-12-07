@@ -5,18 +5,22 @@ namespace Reefkeeper.Corals
     [DisallowMultipleComponent]
     public sealed class CoralCareEmote : MonoBehaviour
     {
-        const float CryAfterSeconds = 8f;
+        const float BlockedReactionAfterSeconds = 8f;
         const float SmileSeconds = 0.65f;
         const float HeartSeconds = 1.4f;
+        const float FertilizeSuccessSeconds = 1.4f;
         const float BubbleSize = 0.17f;
+        // The 512 px exports include padding: the bubble occupies 32 of 40 source units.
+        const float SpriteWidthFraction = 0.8f;
 
-        enum Mood { None, Blocked, Crying, Fertilize, Smile, Heart }
+        enum Mood { None, Blocked, Sad, Angry, Swirl, DoNotTouch, Fertilize, Smile, Heart, FertilizeSuccess }
 
         static Sprite[] icons;
         CoralNurture nurture;
         SpriteRenderer bubble;
         Mood shown;
-        float blockedTime, lastCleaned, smileLeft, heartLeft, opacity, popAge;
+        Mood blockedReaction;
+        float blockedTime, lastCleaned, smileLeft, heartLeft, fertilizeSuccessLeft, opacity, popAge;
         bool wasBlocked;
         bool showCareCues = true;
         Transform stage;
@@ -24,12 +28,15 @@ namespace Reefkeeper.Corals
 
         public void Bind(CoralNurture care, bool ambientCareCues = true)
         {
+            if (nurture) nurture.Grew -= OnFertilized;
             nurture = care;
+            if (isActiveAndEnabled && nurture) nurture.Grew += OnFertilized;
             showCareCues = ambientCareCues;
             side = (GetInstanceID() & 2) == 0 ? -1f : 1f;
             icons ??= new[]
             {
-                null, Load("Blocked"), Load("Crying"), Load("Fertilize"), Load("Smile"), Load("Heart"),
+                null, Load("Blocked"), Load("Crying"), Load("BlockedAngry"), Load("BlockedSwirl"),
+                Load("DoNotTouch"), Load("Fertilize"), Load("Smile"), Load("Heart"), Load("FertilizeSuccess"),
             };
             if (bubble) return;
             var visual = new GameObject("Coral care emote");
@@ -39,6 +46,30 @@ namespace Reefkeeper.Corals
         }
 
         static Sprite Load(string name) => Resources.Load<Sprite>("CoralEmotes/" + name);
+
+        void OnEnable()
+        {
+            if (!nurture) return;
+            nurture.Grew -= OnFertilized;
+            nurture.Grew += OnFertilized;
+        }
+
+        void OnDisable()
+        {
+            if (nurture) nurture.Grew -= OnFertilized;
+            if (bubble) bubble.enabled = false;
+            shown = Mood.None;
+            opacity = smileLeft = heartLeft = fertilizeSuccessLeft = blockedTime = 0f;
+            wasBlocked = false;
+        }
+
+        void OnFertilized(CoralNurture care)
+        {
+            // Grew is raised only after fertilizer was accepted, never on a failed attempt.
+            fertilizeSuccessLeft = FertilizeSuccessSeconds;
+            smileLeft = heartLeft = 0f;
+            popAge = 0f;
+        }
 
         void LateUpdate()
         {
@@ -50,6 +81,11 @@ namespace Reefkeeper.Corals
 
             smileLeft -= dt;
             heartLeft -= dt;
+            fertilizeSuccessLeft -= dt;
+            // Keep the initial exclamation, then hold one random face for this blockage.
+            // Cleaning/touch feedback can interrupt it without rerolling every frame.
+            if (blocked && !wasBlocked)
+                blockedReaction = (Mood)Random.Range((int)Mood.Sad, (int)Mood.Swirl + 1);
             blockedTime = blocked ? blockedTime + dt : 0f;
             if (patch && cleaned > lastCleaned && (blocked || wasBlocked))
             {
@@ -60,11 +96,12 @@ namespace Reefkeeper.Corals
             wasBlocked = blocked;
 
             Mood mood = Mood.None;
-            if (nurture.TouchPaused) mood = Mood.Crying;
+            if (nurture.TouchPaused) mood = Mood.DoNotTouch;
+            else if (showCareCues && fertilizeSuccessLeft > 0f) mood = Mood.FertilizeSuccess;
             else if (showCareCues && blocked)
             {
                 if (smileLeft > 0f) mood = Mood.Smile;
-                else mood = blockedTime >= CryAfterSeconds ? Mood.Crying : Mood.Blocked;
+                else mood = blockedTime >= BlockedReactionAfterSeconds ? blockedReaction : Mood.Blocked;
             }
             else if (showCareCues && heartLeft > 0f) mood = Mood.Heart;
             else if (showCareCues && nurture.Ready) mood = Mood.Fertilize;
@@ -76,6 +113,7 @@ namespace Reefkeeper.Corals
                 popAge = 0f;
             }
             float targetOpacity = mood == Mood.Heart ? Mathf.Clamp01(heartLeft / 0.45f)
+                : mood == Mood.FertilizeSuccess ? Mathf.Clamp01(fertilizeSuccessLeft / 0.45f)
                 : mood == Mood.None ? 0f : 1f;
             opacity = Mathf.MoveTowards(opacity, targetOpacity, dt * 7f);
             if (opacity <= 0f) shown = Mood.None;
@@ -111,7 +149,8 @@ namespace Reefkeeper.Corals
 
             float phase = Time.time * 2.2f + transform.position.x;
             float drift = Mathf.Sin(phase) * 0.014f;
-            float rise = shown == Mood.Heart ? Mathf.Clamp01(popAge / HeartSeconds) * 0.09f : 0f;
+            float rise = shown == Mood.Heart || shown == Mood.FertilizeSuccess
+                ? Mathf.Clamp01(popAge / (shown == Mood.Heart ? HeartSeconds : FertilizeSuccessSeconds)) * 0.09f : 0f;
             var visual = bubble.transform;
             Vector3 lateral = Vector3.ProjectOnPlane(viewer.right, Vector3.up).normalized;
             float sideOffset = Mathf.Clamp(stageRadius * 0.65f, 0.13f, 0.34f);
@@ -124,7 +163,8 @@ namespace Reefkeeper.Corals
 
             float t = Mathf.Clamp01(popAge / 0.28f);
             float pop = Mathf.Lerp(0.55f, 1f, t) + Mathf.Sin(t * Mathf.PI) * 0.16f;
-            float size = BubbleSize * pop * (1f + Mathf.Sin(phase) * 0.045f) / bubble.sprite.bounds.size.x;
+            float size = BubbleSize * pop * (1f + Mathf.Sin(phase) * 0.045f)
+                / (bubble.sprite.bounds.size.x * SpriteWidthFraction);
             Vector3 parentScale = transform.lossyScale;
             visual.localScale = new Vector3(size / Mathf.Max(0.001f, Mathf.Abs(parentScale.x)),
                 size / Mathf.Max(0.001f, Mathf.Abs(parentScale.y)),

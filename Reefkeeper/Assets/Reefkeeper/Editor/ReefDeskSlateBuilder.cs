@@ -74,6 +74,7 @@ namespace Reefkeeper.Editor
                     turn.colliders.Add(collider);
                 }
             }
+            ReefDeskGuideArt.Apply(false);
             EditorSceneManager.MarkSceneDirty(desk.gameObject.scene);
             EditorSceneManager.SaveScene(desk.gameObject.scene);
             AssetDatabase.SaveAssets();
@@ -111,9 +112,9 @@ namespace Reefkeeper.Editor
             var turn = desk.GetComponentInChildren<ReefDeskPage>();
             var root = desk.transform.Find("Dive slate - editable");
             var sheets = root.GetComponentsInChildren<MeshFilter>().Where(m => m.name.Contains("PVC page")).ToArray();
-            if (sheets.Length != 2 || Vector3.Distance(sheets[0].sharedMesh.bounds.size, sheets[1].sharedMesh.bounds.size) > .0001f)
+            if (sheets.Length < 2 || sheets.Any(s => Vector3.Distance(s.sharedMesh.bounds.size, sheets[0].sharedMesh.bounds.size) > .0001f))
                 throw new Exception("The two slate pages must have matching dimensions.");
-            if (turn.colliders.Count != 1 || !turn.colliders[0] || desk.transform.Find("Board stand stem"))
+            if (turn.colliders.Count < 1 || turn.colliders.Any(c => !c) || desk.transform.Find("Board stand stem"))
                 throw new Exception("Page interaction or stand replacement failed.");
             string output = Path.GetFullPath("../artifacts/desk-slate");
             Directory.CreateDirectory(output);

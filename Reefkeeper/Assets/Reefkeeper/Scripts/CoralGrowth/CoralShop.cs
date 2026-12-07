@@ -56,7 +56,7 @@ namespace Reefkeeper.Corals
         static string OpenJournal => Hands.ReefInput.HandsMode ? "Turn your left palm up and tap Journal" : $"Press {JournalKey}";
         /// <summary>Screen hint while the handed-over journal is still unopened.</summary>
         public string JournalPrompt => AwaitingJournal && DiveCardMock.Instance && !DiveCardMock.Instance.IsOpen
-            ? $"{OpenJournal} to open your dive journal" : "";
+            ? "[[TODO L069]]" : "";
         public string Prompt => AimingCat ? (corals.Held ? "Plant your coral first"
             : aimingHand >= 0 && Hands.ReefInput.HandsMode ? "Pinch to talk to Lucky Cat" : "Talk to Lucky Cat") : "";
         public string PromptKey => !AimingCat || corals.Held || aimingHand >= 0 && Hands.ReefInput.HandsMode ? ""
@@ -67,7 +67,7 @@ namespace Reefkeeper.Corals
         public ReefCoralFragment CounterCoral => counterCoral;
         /// <summary>VR: hint for the coral on the counter, empty when none applies.</summary>
         public string CounterPrompt => !counterCoral ? ""
-            : counterCoral.isSelected ? "Carry it to a clean planting spot and let go"
+            : counterCoral.isSelected ? "[[TODO L070]]"
             : counterCoral.isHovered ? (Hands.ReefInput.HandsMode ? "Pinch or make a fist to pick up coral" : "Hold grip to pick up coral")
             : "";
         public bool Automated { get; set; }
@@ -78,6 +78,7 @@ namespace Reefkeeper.Corals
         CoralPlanting planting;
         ReefCoralFragment counterCoral;
         bool journalSeenOpen;
+        bool cartLineSaid;
         /// <summary>Headset with real hands or controllers: corals go on the counter instead of into the hand.</summary>
         bool CounterHandover => counterSpot && workshop.xrGroup.activeSelf && !corals.CenterAimMode;
         string line = "";
@@ -151,8 +152,8 @@ namespace Reefkeeper.Corals
                 else if (journalSeenOpen && !DiveCardMock.BlocksControls)
                 {
                     AwaitingJournal = false; journalSeenOpen = false;
-                    if (Cart) Say("Now pick your first coral from my cart!", LuckyCat.Mood.Beckon, 5f);
-                    else GiveCoral("Now your first coral! ");
+                    if (Cart) Say("[[TODO L006]]", LuckyCat.Mood.Beckon, 5f);
+                    else GiveCoral("[[TODO L007]] ");
                 }
             }
             if (ReefToolMenu.BlocksWorldInput) return;
@@ -213,17 +214,17 @@ namespace Reefkeeper.Corals
             {
                 if (!planting.ClearedFirstSpots)
                 {
-                    Say(Cart ? $"Hello! Clean {planting.SpotsToClear} mossy spots on the rack to earn scallops, then buy corals from my cart, right next to me!"
-                        : $"Clear {planting.SpotsToClear} mossy planting spots first, then come see me!", LuckyCat.Mood.Beckon, Cart ? 6f : 0f);
+                    Say(Cart ? "[[TODO L002]]"
+                        : "[[TODO L003]]", LuckyCat.Mood.Beckon, Cart ? 6f : 0f);
                     return null;
                 }
                 journal.Available = true; AwaitingJournal = true; journalSeenOpen = false;
-                Say($"Great cleaning! This dive journal is yours. {OpenJournal} to open it.", LuckyCat.Mood.Happy, 6f);
+                Say("[[TODO L004]]", LuckyCat.Mood.Happy, 6f);
                 return null;
             }
             if (AwaitingJournal)
             {
-                Say($"Have a look in your journal first! {OpenJournal}.", LuckyCat.Mood.Beckon);
+                Say("[[TODO L005]]", LuckyCat.Mood.Beckon);
                 return null;
             }
             if (corals.Held)
@@ -233,13 +234,16 @@ namespace Reefkeeper.Corals
             }
             if (counterCoral)
             {
-                Say("Your coral is on the counter. Take it and plant it!", LuckyCat.Mood.Beckon);
+                Say("[[TODO L012]]", LuckyCat.Mood.Beckon);
                 return null;
             }
             if (Cart)
             {
                 if (Progress && Progress.TalkLine(out var story, out var face)) { Say(story, face, 5f); return null; }
-                Say("Pick any coral from my cart, right next to me! Look at one to see its price.", LuckyCat.Mood.Beckon);
+                // First time: where the corals are and how to see a price; after that, a short line.
+                Say(cartLineSaid ? "The cart's all stocked. Pick one you like!"
+                    : "Fresh corals in my cart, right beside me! Get close for a price tag.", LuckyCat.Mood.Beckon);
+                cartLineSaid = true;
                 return null;
             }
             return GiveCoral("");
@@ -259,11 +263,11 @@ namespace Reefkeeper.Corals
                 // Headset: set it on the counter; the player picks it up like a tool and plants it.
                 PutOnCounter(fragment);
                 counterCoral = fragment;
-                Say($"{intro}A {CoralRules.DisplayName(species)} for you, on the counter! {CoralRules.Needs(species)}.", LuckyCat.Mood.Happy, 5f);
+                Say($"{intro}[[TODO L013]]", LuckyCat.Mood.Happy, 5f);
                 return fragment;
             }
             corals.Give(fragment);
-            Say($"{intro}Here's a {CoralRules.DisplayName(species)}! {CoralRules.Needs(species)}.", LuckyCat.Mood.Happy);
+            Say($"{intro}[[TODO L014]]", LuckyCat.Mood.Happy);
             return fragment;
         }
 
@@ -285,7 +289,9 @@ namespace Reefkeeper.Corals
 
         void Say(string text, LuckyCat.Mood face, float seconds = 0)
         {
-            line = text; lineUntil = Time.time + (seconds > 0 ? seconds : lineSeconds);
+            // Long enough to read (ReefUITiming), plus time for the previous line to fade out first.
+            var timing = ReefUITiming.Get;
+            line = text; lineUntil = Time.time + timing.Hold(seconds > 0 ? seconds : lineSeconds, text) + timing.SwapSeconds;
             if (!cat) return;
             if (meowSource)
             {

@@ -1,0 +1,125 @@
+{
+ "materials": [
+  {
+   "name": "Cr_A_Body_CrH_Body",
+   "outline": false,
+   "texture": "T_Cr_A_Body_CrH_Body",
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "name": "Cr_A_Brain_CrH_ClawL_FingerLo",
+   "outline": false,
+   "texture": "T_Cr_A_Brain_CrH_ClawL_FingerLo",
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "name": "Cr_A_Brain_CrH_ClawL_FingerUp",
+   "outline": false,
+   "texture": "T_Cr_A_Brain_CrH_ClawL_FingerUp",
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "name": "Cr_A_Brain_CrH_ClawL_Palm",
+   "outline": false,
+   "texture": "T_Cr_A_Brain_CrH_ClawL_Palm",
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "name": "Cr_A_Eye_CrH_Eye-1",
+   "outline": false,
+   "texture": "T_Cr_A_Eye_CrH_Eye-1",
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "name": "Cr_A_Eye_CrH_Eye1",
+   "outline": false,
+   "texture": "T_Cr_A_Eye_CrH_Eye1",
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "name": "Cr_A_Leg",
+   "outline": false,
+   "texture": "",
+   "color": [
+    0.9301108717918396,
+    0.366252601146698,
+    0.0423114113509655,
+    1.0
+   ]
+  },
+  {
+   "name": "Cr_H_Dough",
+   "outline": false,
+   "texture": "",
+   "color": [
+    0.9301108717918396,
+    0.7912979125976562,
+    0.6444796919822693,
+    1.0
+   ]
+  },
+  {
+   "name": "Cr_H_Roll_CrH_Coil0",
+   "outline": false,
+   "texture": "T_Cr_H_Roll_CrH_Coil0",
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "name": "Cr_White",
+   "outline": false,
+   "texture": "",
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "name": "Outline",
+   "outline": true,
+   "texture": "",
+   "color": [
+    0.012983032502233982,
+    0.019382361322641373,
+    0.02955683507025242,
+    1.0
+   ]
+  }
+ ]
+}
