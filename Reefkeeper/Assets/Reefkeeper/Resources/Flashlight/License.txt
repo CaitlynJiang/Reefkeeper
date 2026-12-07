@@ -1,0 +1,4 @@
+Flashlight.obj — "Flashlight" accessory from the Ultimate Gun Pack (July 2019) by Quaternius.
+https://quaternius.itch.io/50-lowpoly-guns
+License: CC0 1.0 Universal (public domain). No attribution required; credited anyway.
+Materials are assigned at runtime by ReefFlashlight.cs (the OBJ imports without materials).

@@ -61,6 +61,7 @@ namespace Reefkeeper
             pressedUntil = Time.unscaledTime + .18f;
             for (int i = 0; i < armed.Length; i++) armed[i] = false;
             workshop.ReturnBrush();
+            ReefFlashlight.ReturnAllHome();
             foreach (var sample in resetSamples) if (sample) sample.ResetDirt();
             RecallCount++;
             return true;

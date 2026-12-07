@@ -46,9 +46,8 @@ namespace Reefkeeper
             foreach (var shell in outlines) shell.enabled = Highlighted;
         }
         public override bool IsSelectableBy(IXRSelectInteractor interactor) =>
-            // Checked both when picking up and while held: opening the hand releases the tool,
-            // even if thumb and index are still pinching. Other interactables retain pinch input.
-            (!Hands.ReefInput.TryGetBareHand(interactor, out int handIndex) || Hands.ReefHands.Get(handIndex).Fist) &&
+            // Pinch to pick up; checked while held too, so opening the pinch releases the tool.
+            (!Hands.ReefInput.TryGetBareHand(interactor, out int handIndex) || Hands.ReefHands.Get(handIndex).Pinch) &&
             (!ReefToolMenu.BlocksWorldInput || isSelected || owner && owner.MenuEquipping &&
                 (ReferenceEquals(interactor, owner.hand) || Hands.ReefInput.TryGetBareHand(interactor, out _))) &&
             (isSelected || !owner || !owner.CenterMode || ReferenceEquals(interactor, owner.hand)) && base.IsSelectableBy(interactor);

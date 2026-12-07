@@ -345,8 +345,9 @@ namespace Reefkeeper
                     if (bareHands && ReefInput.HandBusy(hand)) continue;
                     if (Mucus.MucusBall.OwnsHand(hand)) continue;   // that press is for the mucus ball
                     bool use = ReefInput.UseDown(hand);
-                    bool grip = bareHands ? ReefHands.Get(hand).FistDown : ReefInput.TalkDown(hand);
-                    if (grip && ReefInput.TryGetPosition(hand, out var palm) &&
+                    // Bare hands harvest a grown coral with a pinch at the coral, like every other pickup.
+                    bool grip = bareHands ? ReefHands.Get(hand).PinchDown : ReefInput.TalkDown(hand);
+                    if (grip && TryGetHarvestPoint(hand, bareHands, out var palm) &&
                         !Photos.ReefPhotoMode.OwnsHands &&
                         !(ReefScooterPrototype.Active && ReefScooterPrototype.Active.OwnsHand(hand)))
                     {
@@ -359,6 +360,16 @@ namespace Reefkeeper
                     if (origin && Aim(new Ray(origin.position, origin.forward), use, false)) return;
                 }
             }
+        }
+
+        static bool TryGetHarvestPoint(int hand, bool bareHands, out Vector3 point)
+        {
+            if (bareHands && ReefHands.Get(hand).Tracked && ReefInput.HandTrackingSpace is { } space)
+            {
+                point = space.TransformPoint(ReefHands.Get(hand).PinchPoint);
+                return true;
+            }
+            return ReefInput.TryGetPosition(hand, out point);
         }
 
         internal CoralNurture NearbyMatureCoral(Vector3 pinchPoint)

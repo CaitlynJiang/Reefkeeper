@@ -36,6 +36,11 @@ float4 _UW_Lamp[UW_LAMPS];        // xyz: position, w: 1 / reach
 float4 _UW_LampColor[UW_LAMPS];   // rgb: linear colour x strength
 float4 _UW_LampArea;              // xyz: centre, w: radius squared; 0 = off
 
+// The player's dive torch (ReefFlashlight.cs): one cheap spot light; w = 0 means off.
+float4 _UW_Torch;        // xyz: position, w: 1 / range
+float4 _UW_TorchDir;     // xyz: beam direction, w: cos(outer half angle)
+float4 _UW_TorchColor;   // rgb: linear colour x strength, w: 1 / (cos inner - cos outer)
+
 TEXTURE2D(_UW_CausticsTex); SAMPLER(sampler_UW_CausticsTex);
 float4 _UW_CausticsColor;  // rgb: tint, a: strength
 float4 _UW_Caustics;       // x: tiles per metre, y: scroll speed, z: RGB split, w: blur per metre of depth
@@ -96,6 +101,16 @@ float3 UW_GlowLighting(float3 positionWS, float3 normalWS)
             float facing = saturate(dot(normalWS, d / max(dist, 1e-3)) * 0.7 + 0.3);
             sum += _UW_LampColor[k].rgb * (x * x * facing);
         }
+    }
+    [branch] if (_UW_Torch.w > 0.0)
+    {
+        float3 d = _UW_Torch.xyz - positionWS;
+        float dist = length(d);
+        float3 l = d / max(dist, 1e-3);
+        float x = saturate(1.0 - dist * _UW_Torch.w);
+        float cone = saturate((dot(-l, _UW_TorchDir.xyz) - _UW_TorchDir.w) * _UW_TorchColor.w);
+        float facing = saturate(dot(normalWS, l) * 0.75 + 0.25);
+        sum += _UW_TorchColor.rgb * (x * x * cone * cone * facing);
     }
     return sum;
 }
