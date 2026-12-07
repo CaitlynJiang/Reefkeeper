@@ -32,7 +32,7 @@ Material:
     - _CausticsAmount: 0.5
     - _Emission: 0
     - _Flutter: 0
-    - _SceneLight: 0.6
+    - _SceneLight: 0.25
     - _Softness: 0.02
     - _SwayAmount: 0
     - _SwayLift: 0

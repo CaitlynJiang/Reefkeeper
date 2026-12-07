@@ -3044,6 +3044,7 @@ MonoBehaviour:
   scurrySpeed: 2.4
   maxHop: 14
   runTurnSpeed: 360
+  maxClimb: 0.6
   runAxis: {x: -1, y: 0, z: 0}
   animator: {fileID: 1647811782942692773}
 --- !u!1 &7178014501779699614

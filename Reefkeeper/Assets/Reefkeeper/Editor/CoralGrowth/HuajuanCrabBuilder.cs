@@ -53,7 +53,7 @@ namespace Reefkeeper.CoralGrowthTools
             (new Vector2(6.5f, 8.8f), 120f, "big rock by the cabin, east side 观景台旁大石头东侧"),
         };
 
-        [System.Serializable] class MatEntry { public string name; public bool outline; public string texture; public Color color; }
+        [System.Serializable] class MatEntry { public string name; public bool outline; public string texture; public float[] color; }
         [System.Serializable] class MatList { public MatEntry[] materials; }
 
         [MenuItem("Reefkeeper/CoralGrowth/16. Convert huajuan crab GLB in Blender - 用 Blender 转换花卷寄居蟹")]
@@ -174,16 +174,29 @@ namespace Reefkeeper.CoralGrowthTools
             foreach (var e in list.materials)
             {
                 result[e.name] = e.outline
-                    ? Mat("Huajuan_Outline", "Reefkeeper/UnderWater/Outline", m => m.SetColor("_BaseColor", e.color))
+                    ? Mat("Huajuan_Outline", "Reefkeeper/UnderWater/Outline", m => m.SetColor("_BaseColor", ColorOf(e)))
                     : Mat("Huajuan_" + e.name, "Reefkeeper/UnderWater/Toon", m =>
                     {
                         var tex = string.IsNullOrEmpty(e.texture) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexDir}/{e.texture}.png");
                         m.SetTexture("_BaseMap", tex);
-                        m.SetColor("_BaseColor", tex ? Color.white : e.color);
+                        m.SetColor("_BaseColor", (tex ? Color.white : ColorOf(e)) * Tint(e.name));
+                        // Less of the cyan water light, so it keeps the colours it has in Blender.
+                        m.SetFloat("_SceneLight", 0.25f);
                     });
             }
             return result;
         }
+
+        // The cyan water light turns orange to yellow and pink to white; warm the shell, body, claws and legs back.
+        static Color Tint(string material) =>
+            material.Contains("Puff") ? new Color(1f, 0.8f, 0.86f) :
+            material.Contains("Eye") || material == "Cr_White" ? Color.white :
+            new Color(1f, 0.78f, 0.7f);
+
+        // Blender writes the colour as a linear [r, g, b, a] list; material colours are set in sRGB.
+        static Color ColorOf(MatEntry e) => e.color != null && e.color.Length >= 3
+            ? new Color(e.color[0], e.color[1], e.color[2], e.color.Length > 3 ? e.color[3] : 1f).gamma
+            : Color.white;
 
         static Material Mat(string name, string shader, System.Action<Material> setup)
         {

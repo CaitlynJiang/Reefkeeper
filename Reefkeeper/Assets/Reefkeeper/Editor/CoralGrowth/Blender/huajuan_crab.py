@@ -44,6 +44,22 @@ def tree(o):
 
 objs = list(tree(root))
 
+# ---- the coral puff on its back, bigger (art direction). Its pivot is not keyed, so the mesh is scaled
+# about the bottom of the puff, where it sits on the body; the outline hull gets the same transform.
+PUFF_SCALE = 1.3
+if PUFF_SCALE != 1.0:
+    from mathutils import Matrix, Vector
+    puff = bpy.data.objects["CrH_Coral"]
+    bpy.context.view_layer.update()
+    corners = [puff.matrix_world @ v.co for v in puff.data.vertices]
+    lo = min(c.z for c in corners)
+    mid = sum(corners, Vector()) / len(corners)
+    pivot = Vector((mid.x, mid.y, lo))
+    grow = Matrix.Translation(pivot) @ Matrix.Scale(PUFF_SCALE, 4) @ Matrix.Translation(-pivot)
+    for o in (puff, bpy.data.objects["CrH_Coral_Outline"]):
+        o.data.transform(o.matrix_world.inverted() @ grow @ o.matrix_world)
+        o.data.update()
+
 # ---- the glb's own (incomplete) clips go; the blend's come in
 for o in objs:
     if o.animation_data:

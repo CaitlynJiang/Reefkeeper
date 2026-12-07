@@ -46,7 +46,11 @@ public static class CheckHuajuanCrab
         var outlines = renderers.Where(r => r.name.EndsWith("_Outline")).ToArray();
         Need(outlines.Length >= 10 && outlines.All(r => r.shadowCastingMode == ShadowCastingMode.Off), "Every *_Outline renderer must have Cast Shadows off");
         Need(renderers.All(r => r.sharedMaterials.All(m => m && m.shader && m.shader.name.StartsWith("Reefkeeper/UnderWater/"))), "Every part needs the underwater Toon/Outline material");
-        int tris = prefab.GetComponentsInChildren<MeshFilter>(true).Sum(f => f.sharedMesh ? f.sharedMesh.triangles.Length / 3 : 0);
+        // A flat colour lost on the way from Blender comes out black (it did once: black legs and eye glints).
+        var dark = renderers.Where(r => !r.name.EndsWith("_Outline")).SelectMany(r => r.sharedMaterials)
+            .Where(m => m.GetColor("_BaseColor").maxColorComponent < 0.2f).Select(m => m.name).Distinct().ToArray();
+        Need(dark.Length == 0, "Black body material(s): " + string.Join(", ", dark));
+        int tris =prefab.GetComponentsInChildren<MeshFilter>(true).Sum(f => f.sharedMesh ? f.sharedMesh.triangles.Length / 3 : 0);
         Need(tris > 4000 && tris < 6000, $"Unexpected triangle count {tris} (4,976 in the source)");
 
         var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(Controller);
