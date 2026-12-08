@@ -49,7 +49,16 @@ namespace Reefkeeper.Mucus
             if (opening && !opening.IsXR)   // the F2 switch: keyboard player to XR simulator
                 yield return (IEnumerator)typeof(OpeningDiveSequence).GetMethod("SwitchSurfacePreview", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(opening, null);
             Say("XR player: " + (opening ? opening.IsXR : swim.isActiveAndEnabled));
-            if (opening) { opening.showSwimLesson = false; opening.TryBeginDive(); }
+            if (opening)
+            {
+                opening.showSwimLesson = false;
+                // The EA build starts from its welcome panel's button, like the other checks.
+                for (int i = 0; i < 300 && opening.State == OpeningDiveSequence.Phase.Seated; i++)
+                {
+                    if (opening.earlyAccessOpening ? ReefEAWelcome.Active && ReefEAWelcome.Active.Confirm() : opening.TryBeginDive()) break;
+                    yield return null;
+                }
+            }
             while (opening && opening.State != OpeningDiveSequence.Phase.Swimming) yield return null;
             yield return UseHands();
             Require(ReefInput.HandsMode && ReefHands.Get(1).Tracked, "simulated hand tracking drives the game's hands");
@@ -150,8 +159,30 @@ namespace Reefkeeper.Mucus
             foreach (var n in planting.Planted.ToArray()) if (n) { n.socket.occupant = null; n.gameObject.SetActive(false); }
             var (_, producer) = Plant("TendrilCoral");
             watch = null;
-            yield return new WaitForSeconds(1.5f);
-            Require(!producer.Ball, "tendril coral grows no ball by day");
+            producer.restSeconds = 3f;   // the next ball soon after, for the night part
+            // By day its ball is ordinary mucus: small fish come, it is no lure for the manta.
+            yield return Ripe(producer);
+            var dayBall = producer.Ball;
+            Require(dayBall && dayBall.State == MucusBall.Phase.Ripe, "tendril coral grows a ball by day too");
+            if (dayBall)
+            {
+                Require(dayBall.Lure == MucusKind.Warm, $"hanging by day it counts as ordinary mucus ({dayBall.Lure})");
+                Stand(dayBall.Position);
+                yield return Reach(() => dayBall.Position, 1.2f);
+                Express("Pinch");
+                yield return new WaitForSeconds(0.4f);
+                Require(dayBall.State == MucusBall.Phase.Held, "pinch takes the tendril ball by day");
+                yield return Reach(() => Camera.main.transform.TransformPoint(0.1f, -0.16f, 0.5f), 1.4f);
+                Require(dayBall.Lure == MucusKind.Warm, "taken by day it stays ordinary mucus");
+                float dayStart = Time.time;
+                // Visitors counts only fish drawn to eat this ball (not a scout that only nosed it on the coral).
+                while (Time.time - dayStart < 12f && dayBall.Visitors == 0) yield return null;
+                Require(dayBall.Visitors > 0, $"small fish come to a tendril ball taken by day ({Time.time - dayBall.PickedAt:F1}s after picking)");
+                Express("Default");
+                yield return new WaitForSeconds(0.4f);
+                dayBall.Vanish();   // done with it
+                yield return new WaitForSeconds(4f);
+            }
             clock.testHour = 22f;
             float start = Time.time;
             while (manta.State == MantaVisitor.Phase.Away && Time.time - start < 5f) yield return null;
@@ -167,6 +198,7 @@ namespace Reefkeeper.Mucus
             Express("Pinch");
             yield return new WaitForSeconds(0.4f);
             Require(ball.State == MucusBall.Phase.Held, "pinch takes the glow ball");
+            Require(ball.Lure == MucusKind.Glow, $"taken at night it is the manta's lure ({ball.Lure})");
             yield return Reach(() => Camera.main.transform.TransformPoint(0.1f, -0.16f, 0.5f), 1.4f);
             float picked = Time.time, nearest = 99f;
             var stood = Camera.main.transform.position;

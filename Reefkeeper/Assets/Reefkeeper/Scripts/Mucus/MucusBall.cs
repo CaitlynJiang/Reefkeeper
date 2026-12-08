@@ -8,7 +8,10 @@ using UnityEngine.XR.Interaction.Toolkit.Transformers;
 
 namespace Reefkeeper.Mucus
 {
-    /// <summary>Warm (branch coral): small fish. Glow (tendril coral): animals of the night that follow light.</summary>
+    /// <summary>
+    /// Warm (branch coral): small fish. Glow (tendril coral): animals of the night that follow light; taken by day
+    /// it is just mucus to the small fish (<see cref="MucusBall.Lure"/>).
+    /// </summary>
     public enum MucusKind { Warm, Glow }
 
     /// <summary>
@@ -30,6 +33,17 @@ namespace Reefkeeper.Mucus
         public static readonly List<MucusBall> All = new List<MucusBall>();
 
         public MucusKind Kind { get; private set; }
+
+        /// <summary>Night glow from which a glow ball counts as night mucus (UnderwaterTimeOfDay.NightGlow).</summary>
+        public const float NightLine = 0.5f;
+        bool takenAtNight;
+
+        /// <summary>
+        /// Who it draws. A glow ball only draws the night's light-followers if it was picked at night; picked by day
+        /// (or still hanging on its coral by day) it draws the small fish like any other ball.
+        /// </summary>
+        public MucusKind Lure => Kind == MucusKind.Glow && !(PickedAt < 0f ? UnderWater.UnderwaterTimeOfDay.NightGlow >= NightLine : takenAtNight)
+            ? MucusKind.Warm : Kind;
         public Phase State { get; private set; }
         /// <summary>Off the coral and edible: animals may come.</summary>
         public bool Bait => State == Phase.Held || State == Phase.Floating;
@@ -156,6 +170,7 @@ namespace Reefkeeper.Mucus
             holder = HandOf(args.interactorObject);
             if (State == Phase.Ripe)
             {
+                takenAtNight = UnderWater.UnderwaterTimeOfDay.NightGlow >= NightLine;   // decides what it draws from now on
                 PickedAt = Time.time;
                 NextRecruit = -1f;
                 source?.Picked(this);

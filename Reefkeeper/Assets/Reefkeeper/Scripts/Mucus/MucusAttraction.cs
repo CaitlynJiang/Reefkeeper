@@ -100,7 +100,7 @@ namespace Reefkeeper.Mucus
             }
             foreach (var ball in MucusBall.All)
             {
-                if (!ball || ball.Kind != MucusKind.Warm) continue;
+                if (!ball || ball.Lure != MucusKind.Warm) continue;   // includes glow balls taken by day
                 if (ball.Bait) RecruitFor(ball);
                 // While it still hangs there, one curious fish shows that fish like it.
                 else if (ball.State == MucusBall.Phase.Ripe && !ball.Scouted && Recruit(ball, true)) ball.Scouted = true;
@@ -147,7 +147,7 @@ namespace Reefkeeper.Mucus
             {
                 if (!ball) continue;
                 ball.DrawHalos(halos, night);
-                if (ball.Kind == MucusKind.Glow && ball.Bait && night > 0.01f) DrawPlankton(ball, night);
+                if (ball.Lure == MucusKind.Glow && ball.Bait && night > 0.01f) DrawPlankton(ball, night);
             }
             halos.End();
         }

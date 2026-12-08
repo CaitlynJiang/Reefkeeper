@@ -5,8 +5,9 @@ using UnityEngine;
 namespace Reefkeeper.Mucus
 {
     /// <summary>
-    /// Grows mucus balls on a fully grown branch coral (any time) or tendril coral (only while it glows,
-    /// at night). Added to planted corals by <see cref="MucusAttraction"/>.
+    /// Grows mucus balls on a fully grown branch coral or tendril coral, day and night. A tendril coral's ball
+    /// draws the manta only if it is picked at night; by day it draws small fish (<see cref="MucusBall.Lure"/>).
+    /// Added to planted corals by <see cref="MucusAttraction"/>.
     /// </summary>
     [DisallowMultipleComponent, RequireComponent(typeof(CoralGrowth))]
     public sealed class MucusProducer : MonoBehaviour
@@ -71,7 +72,6 @@ namespace Reefkeeper.Mucus
         {
             if (!nurture) nurture = GetComponent<CoralNurture>();
             if (Ball || !Mature || Time.time < nextAt) return;
-            if (Kind == MucusKind.Glow && UnderwaterTimeOfDay.NightGlow < 0.5f) return;
             Ball = MucusBall.Grow(this, Kind, growSeconds);
         }
 

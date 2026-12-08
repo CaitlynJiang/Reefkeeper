@@ -137,7 +137,7 @@ namespace Reefkeeper.Mucus
             float nearest = noticeRadius;
             foreach (var ball in MucusBall.All)
             {
-                if (!ball || ball.Kind != MucusKind.Glow || !ball.Bait || Time.time - ball.PickedAt < 1.5f) continue;
+                if (!ball || ball.Lure != MucusKind.Glow || !ball.Bait || Time.time - ball.PickedAt < 1.5f) continue;   // taken at night only
                 float d = Vector3.Distance(manta.position, ball.Position);
                 if (d < nearest) { nearest = d; Meal = ball; }
             }
