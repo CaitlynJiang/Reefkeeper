@@ -13,17 +13,20 @@ namespace Reefkeeper
         public float turnSeconds = .6f;
         public float turnAngle = 165f;
         public float desktopReach = 2.5f;
+        [Tooltip("Leaves stacked against this one; it stays put while any of them is turned or turning.")]
+        public ReefDeskPage[] blockedBy = new ReefDeskPage[0];
         public bool Turned { get; private set; }
         public bool Turning => Mathf.Abs(angle - (Turned ? turnAngle : 0)) > .1f;
         float angle;
         public override bool IsSelectableBy(IXRSelectInteractor interactor) =>
-            !Turning && !ReefToolMenu.BlocksWorldInput &&
+            !Turning && !Blocked && !ReefToolMenu.BlocksWorldInput &&
             (!Hands.ReefInput.TryGetBareHand(interactor, out int hand) || Hands.ReefHands.Get(hand).Pinch) && base.IsSelectableBy(interactor);
         protected override void OnSelectEntered(SelectEnterEventArgs args) { base.OnSelectEntered(args); Turn(); }
-        public void Turn() { if (!Turning && !ReefToolMenu.BlocksWorldInput) Turned = !Turned; }
+        public void Turn() { if (!Turning && !Blocked && !ReefToolMenu.BlocksWorldInput) Turned = !Turned; }
+        bool Blocked { get { foreach (var other in blockedBy) if (other && other != this && (other.Turned || other.Turning)) return true; return false; } }
         void Update()
         {
-            angle = Mathf.MoveTowards(angle, Turned ? turnAngle : 0, turnAngle / Mathf.Max(.1f, turnSeconds) * Time.deltaTime);
+            angle = Mathf.MoveTowards(angle, Turned ? turnAngle : 0, Mathf.Abs(turnAngle) / Mathf.Max(.1f, turnSeconds) * Time.deltaTime);
             if (hinge) hinge.localRotation = Quaternion.Euler(0, angle, 0);
             if (UnityEngine.XR.XRSettings.isDeviceActive || !Camera.main || Mouse.current == null) return;
             if (!Mouse.current.leftButton.wasPressedThisFrame) return;
