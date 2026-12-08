@@ -109,7 +109,7 @@ namespace Reefkeeper
                 var pickup = FindFirstObjectByType<ReefCoralPickup>();
                 seed = cargo.SpawnSeedling(habitat, id, pickup);
                 Require(seed && !seed.isSelected && habitat.Seedlings(id) == seedlings,
-                    "Stored seedling spawns beside basket and consumes exactly one seedling");
+                    "Stored seedling spawns on the lid and consumes exactly one seedling");
                 var grip = seed.attachTransform ? seed.attachTransform : seed.transform;
                 seed.transform.position += cargo.Mouth.position - grip.position;
                 Require(ReefScooterCargo.TryDeposit(seed) && habitat.Seedlings(id) == seedlings + 1,

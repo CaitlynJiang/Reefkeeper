@@ -7,14 +7,14 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 namespace Reefkeeper
 {
     // The scooter basket stores corals in the save slot. Seedlings and mature corals let go over
-    // its mouth go into storage; taken out from the basket menu, they appear beside the basket.
+    // its mouth go into storage; taken out from the basket menu, they appear on top of the closed lid.
     // The side hooks are only for shop items and fertilizer.
     public sealed class ReefScooterCargo : MonoBehaviour
     {
         public ReefCargoDock coralDock, fertilizerDock;
         [Tooltip("The basket opening. Falls back to a child named \"Coral return area\".")]
         public Transform basketMouth;
-        [Tooltip("Optional: where taken corals appear. Defaults to above the basket, toward the player.")]
+        [Tooltip("Optional: where taken corals appear. Defaults to just above the closed basket lid.")]
         public Transform spawnPoint;
         [Tooltip("Played where a coral is stored or taken. Falls back to the particles under the basket mouth.")]
         public ParticleSystem depositSparkle;
@@ -171,9 +171,9 @@ namespace Reefkeeper
         readonly Collider[] overlaps = new Collider[16];
 
         /// <summary>
-        /// Moves a coral just taken out of the basket clear of it: out past the basket's edge on the player's
-        /// side and a little above its rim, by the coral's own size, then up in small steps while it still
-        /// overlaps the scooter's colliders. An authored <see cref="spawnPoint"/> is left as it is.
+        /// Sets a coral just taken out of the basket on top of the closed lid: centred over it, resting a little
+        /// above its highest point, then up in small steps while it still overlaps the scooter's colliders.
+        /// Without a lid it sits above the basket rim instead. An authored <see cref="spawnPoint"/> is left as it is.
         /// </summary>
         void PlaceClear(Transform item)
         {
@@ -181,20 +181,8 @@ namespace Reefkeeper
             var scooter = GetComponentInParent<ReefScooterPrototype>(true);
             var root = scooter ? scooter.transform : transform.root;
             var mouth = Mouth ? Mouth.position : transform.position;
-            // The basket: the scooter's meshes within 25 cm of the mouth (walls and rim). The lid is left out,
-            // so the spot does not move with how far it is open; the overlap check below steps clear of it.
-            var basket = new Bounds(mouth, Vector3.zero);
-            var lid = root.GetComponentInChildren<ReefScooterBasketLid>(true);
-            var hinge = lid ? lid.hinge : null;   // the part that swings open; the lid component sits on the whole basket
-            foreach (var r in root.GetComponentsInChildren<Renderer>())
-                if (r.enabled && !(r is ParticleSystemRenderer) && !r.transform.IsChildOf(item) && !(hinge && r.transform.IsChildOf(hinge))
-                    && r.bounds.SqrDistance(mouth) < .0625f)
-                    basket.Encapsulate(r.bounds);
-            var toward = TowardPlayer();
-            float Support(Bounds box, Vector3 d) => Mathf.Abs(d.x) * box.extents.x + Mathf.Abs(d.z) * box.extents.z;
-            float edge = Vector3.Dot(basket.center - mouth, toward) + Support(basket, toward);
-            var centre = mouth + toward * (edge + Support(b, toward) + .04f);
-            centre.y = basket.max.y + b.extents.y + .02f;
+            if (!LidBounds(root, item, mouth, out var top)) return;
+            var centre = new Vector3(top.center.x, top.max.y + b.extents.y + .02f, top.center.z);
             Move(item, centre - b.center);
             // Safety net for odd shapes: step up while the scooter still touches it.
             for (int i = 0; i < 15 && ItemBounds(item, out b); i++)
@@ -206,6 +194,21 @@ namespace Reefkeeper
                 if (!touching) break;
                 Move(item, Vector3.up * .02f);
             }
+        }
+
+        // The closed lid's meshes (the part that swings), or the basket's meshes within 25 cm of the mouth.
+        static bool LidBounds(Transform root, Transform item, Vector3 mouth, out Bounds bounds)
+        {
+            var lid = root.GetComponentInChildren<ReefScooterBasketLid>(true);
+            var hinge = lid ? lid.hinge : null;   // the part that swings open; the lid component sits on the whole basket
+            bounds = default; bool any = false;
+            foreach (var r in (hinge ? hinge : root).GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled || r is ParticleSystemRenderer || r.transform.IsChildOf(item)) continue;
+                if (!hinge && r.bounds.SqrDistance(mouth) >= .0625f) continue;
+                if (!any) { bounds = r.bounds; any = true; } else bounds.Encapsulate(r.bounds);
+            }
+            return any;
         }
 
         static void Move(Transform item, Vector3 by)
