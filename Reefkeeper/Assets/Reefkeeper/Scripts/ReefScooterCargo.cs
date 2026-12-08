@@ -154,12 +154,77 @@ namespace Reefkeeper
         {
             if (spawnPoint) return new Pose(spawnPoint.position, spawnPoint.rotation);
             var mouth = Mouth ? Mouth : transform;
+            var toward = TowardPlayer();
+            var position = mouth.position + Vector3.up * .18f + toward * .22f;
+            return new Pose(position, Quaternion.LookRotation(-toward, Vector3.up));
+        }
+
+        Vector3 TowardPlayer()
+        {
+            var mouth = Mouth ? Mouth : transform;
             var view = Camera.main ? Camera.main.transform : null;
             var toward = view ? Vector3.ProjectOnPlane(view.position - mouth.position, Vector3.up) : Vector3.zero;
             if (toward.sqrMagnitude < .0001f) toward = Vector3.ProjectOnPlane(-mouth.forward, Vector3.up);
-            toward = toward.sqrMagnitude < .0001f ? Vector3.forward : toward.normalized;
-            var position = mouth.position + Vector3.up * .18f + toward * .22f;
-            return new Pose(position, Quaternion.LookRotation(-toward, Vector3.up));
+            return toward.sqrMagnitude < .0001f ? Vector3.forward : toward.normalized;
+        }
+
+        readonly Collider[] overlaps = new Collider[16];
+
+        /// <summary>
+        /// Moves a coral just taken out of the basket clear of it: out past the basket's edge on the player's
+        /// side and a little above its rim, by the coral's own size, then up in small steps while it still
+        /// overlaps the scooter's colliders. An authored <see cref="spawnPoint"/> is left as it is.
+        /// </summary>
+        void PlaceClear(Transform item)
+        {
+            if (spawnPoint || !item || !ItemBounds(item, out var b)) return;
+            var scooter = GetComponentInParent<ReefScooterPrototype>(true);
+            var root = scooter ? scooter.transform : transform.root;
+            var mouth = Mouth ? Mouth.position : transform.position;
+            // The basket: the scooter's meshes within 25 cm of the mouth (walls and rim). The lid is left out,
+            // so the spot does not move with how far it is open; the overlap check below steps clear of it.
+            var basket = new Bounds(mouth, Vector3.zero);
+            var lid = root.GetComponentInChildren<ReefScooterBasketLid>(true);
+            var hinge = lid ? lid.hinge : null;   // the part that swings open; the lid component sits on the whole basket
+            foreach (var r in root.GetComponentsInChildren<Renderer>())
+                if (r.enabled && !(r is ParticleSystemRenderer) && !r.transform.IsChildOf(item) && !(hinge && r.transform.IsChildOf(hinge))
+                    && r.bounds.SqrDistance(mouth) < .0625f)
+                    basket.Encapsulate(r.bounds);
+            var toward = TowardPlayer();
+            float Support(Bounds box, Vector3 d) => Mathf.Abs(d.x) * box.extents.x + Mathf.Abs(d.z) * box.extents.z;
+            float edge = Vector3.Dot(basket.center - mouth, toward) + Support(basket, toward);
+            var centre = mouth + toward * (edge + Support(b, toward) + .04f);
+            centre.y = basket.max.y + b.extents.y + .02f;
+            Move(item, centre - b.center);
+            // Safety net for odd shapes: step up while the scooter still touches it.
+            for (int i = 0; i < 15 && ItemBounds(item, out b); i++)
+            {
+                bool touching = false;
+                int n = Physics.OverlapBoxNonAlloc(b.center, b.extents, overlaps, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+                for (int k = 0; k < n && !touching; k++)
+                    touching = overlaps[k] && !overlaps[k].transform.IsChildOf(item) && overlaps[k].transform.IsChildOf(root);
+                if (!touching) break;
+                Move(item, Vector3.up * .02f);
+            }
+        }
+
+        static void Move(Transform item, Vector3 by)
+        {
+            item.position += by;
+            var body = item.GetComponent<Rigidbody>();
+            if (body) body.position = item.position;
+            Physics.SyncTransforms();
+        }
+
+        static bool ItemBounds(Transform item, out Bounds bounds)
+        {
+            bounds = default; bool any = false;
+            foreach (var r in item.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled || r is ParticleSystemRenderer) continue;
+                if (!any) { bounds = r.bounds; any = true; } else bounds.Encapsulate(r.bounds);
+            }
+            return any;
         }
 
         public ReefCoralCapsule SpawnMature(ShipwreckHabitat habitat, int species)
@@ -168,8 +233,9 @@ namespace Reefkeeper
             var pose = SpawnPose();
             var capsule = ReefCoralCapsule.Create(habitat, species, null, pose);
             if (!capsule) return null;
+            PlaceClear(capsule.transform);
             lastCapsule = capsule;
-            PlaySparkle(pose.position);
+            PlaySparkle(capsule.transform.position);
             return capsule;
         }
 
@@ -191,7 +257,8 @@ namespace Reefkeeper
             fragment.leaveWhereReleased = true;
             CoralCart.IgnoreBodies(fragment);
             habitat.TakeSeedling(species);
-            PlaySparkle(pose.position);
+            PlaceClear(fragment ? fragment.transform : coral.transform);
+            PlaySparkle(coral.transform.position);
             return fragment;
         }
 

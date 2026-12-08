@@ -101,7 +101,9 @@ namespace Reefkeeper.Corals
         {
             // With the tutorial running, the journal is the cat's to hand over (see Talk).
             planting = FindFirstObjectByType<CoralPlanting>();
+#if REEF_JOURNAL_HANDOVER   // retired: the dive card is now a debug tool (Reefkeeper > Build options)
             if (planting && DiveCardMock.Instance) DiveCardMock.Instance.Available = false;
+#endif
             // A counter coral let go away from a planting spot goes back on the counter.
             corals.ReturnOnRelease = fragment =>
             {
@@ -209,6 +211,7 @@ namespace Reefkeeper.Corals
         public ReefCoralFragment Talk()
         {
             Talked?.Invoke();
+#if REEF_JOURNAL_HANDOVER   // retired journal hand-over in the tutorial; the tutorial has changed
             var journal = DiveCardMock.Instance;
             if (journal && !journal.Available && planting)
             {
@@ -218,15 +221,23 @@ namespace Reefkeeper.Corals
                         : "[[TODO L003]]", LuckyCat.Mood.Beckon, Cart ? 6f : 0f);
                     return null;
                 }
-                journal.Available = true; AwaitingJournal = true; journalSeenOpen = false;
-                Say("[[TODO L004]]", LuckyCat.Mood.Happy, 6f);
-                return null;
+                journal.Available = true;
+                if (ReefBuildOptions.DiveCard)
+                {
+                    AwaitingJournal = true; journalSeenOpen = false;
+                    Say("[[TODO L004]]", LuckyCat.Mood.Happy, 6f);
+                    return null;
+                }
+                // No dive card in this build: straight on to the first coral, as if it had been opened and closed.
+                if (Cart) { Say("[[TODO L006]]", LuckyCat.Mood.Beckon, 5f); return null; }
+                return GiveCoral("[[TODO L007]] ");
             }
             if (AwaitingJournal)
             {
                 Say("[[TODO L005]]", LuckyCat.Mood.Beckon);
                 return null;
             }
+#endif
             if (corals.Held)
             {
                 Say("Plant that one first, then come back!", LuckyCat.Mood.Beckon);

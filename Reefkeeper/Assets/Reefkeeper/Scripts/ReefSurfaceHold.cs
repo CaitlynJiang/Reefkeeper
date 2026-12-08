@@ -4,11 +4,15 @@ using Reefkeeper.Hands;
 
 namespace Reefkeeper
 {
-    /// <summary>Empty-hand pinch near a solid surface stops locomotion, without constraining tracking.</summary>
+    /// <summary>
+    /// An empty hand closing into a fist (grab) near a solid surface holds on and stops locomotion, without
+    /// constraining tracking. A fist, not a pinch: pinches pick things up and harvest corals.
+    /// </summary>
     public sealed class ReefSurfaceHold : MonoBehaviour
     {
         public static ReefSurfaceHold Instance { get; private set; }
-        const float Reach = .07f, BreakDistance = .25f, ResumeDistance = .08f;
+        // Measured from the palm centre, which sits a few centimetres back from the closed fingers.
+        const float Reach = .1f, BreakDistance = .25f, ResumeDistance = .08f;
         const int SurfaceMask = ~((1 << 2) | (1 << 4) | (1 << 5));
         readonly Collider[] overlaps = new Collider[24], held = new Collider[2];
         readonly Vector3[] contactLocal = new Vector3[2], contactWorld = new Vector3[2], resumePalm = new Vector3[2];
@@ -29,7 +33,7 @@ namespace Reefkeeper
         }
 
         // Called before swimming and XRI selection, once per frame. No overlap query
-        // while idle or holding: only on a newly closed, previously released pinch.
+        // while idle or holding: only on a newly closed, previously released fist.
         public bool Step(Transform space)
         {
             bool wasHolding = Holding;
@@ -40,9 +44,9 @@ namespace Reefkeeper
                 if (!hand.Tracked) resumeSeeded[i] = false;
                 if (!hand.Tracked || !allowed)
                 { held[i] = null; armed[i] = false; continue; }
-                if (!hand.Pinch)
+                if (!hand.Fist)
                 { held[i] = null; consumed[i] = false; armed[i] = true; continue; }
-                Vector3 point = space.TransformPoint(hand.PinchPoint);
+                Vector3 point = space.TransformPoint(hand.Palm.position);
                 if (held[i])
                 {
                     var surface = held[i];
@@ -52,7 +56,7 @@ namespace Reefkeeper
                         held[i] = null;
                     continue;
                 }
-                if (!hand.PinchDown || !armed[i] || consumed[i]) continue;
+                if (!hand.FistDown || !armed[i] || consumed[i]) continue;
                 armed[i] = false;
                 if (ReefInput.HandBusy(i)) continue;
                 var target = FindSurface(point);
@@ -71,7 +75,7 @@ namespace Reefkeeper
         Collider FindSurface(Vector3 point)
         {
             int count = Physics.OverlapSphereNonAlloc(point, Reach, overlaps, SurfaceMask, QueryTriggerInteraction.Collide);
-            // A full buffer could conceal a pickup: fail closed instead of stealing its pinch.
+            // A full buffer could conceal a pickup: fail closed instead of stealing its grab.
             if (count == overlaps.Length) return null;
             Collider candidate = null;
             for (int n = 0; n < count; n++)

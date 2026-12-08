@@ -12,8 +12,10 @@ namespace Reefkeeper
     /// <summary>
     /// The dive torch, a third tool beside the brush and the fire-coral file. It lies on the worktable with
     /// them and shares the scooter's two tool slots (<see cref="ReefToolDock"/>), so the player chooses which
-    /// two tools to carry. Pinch to pick it up (bare hands) or grip (controllers). It shines while held and
-    /// while it sits in a scooter slot; on the table it is off.
+    /// two tools to carry. Pinch to pick it up (bare hands) or grip (controllers). A small switch on its body
+    /// turns it on and off: press it with an index fingertip (or pull the trigger while holding it with a
+    /// controller). It stays as switched; the tool recall button sends it home switched off.
+    /// Its start pose (and flipping the model end for end) can be set in the scene: <see cref="ReefFlashlightHome"/>.
     /// Lighting cost is one spot light without shadows for URP/Lit objects, plus one global spot term in the
     /// reef shaders (UnderwaterCommon.hlsl), which ignore Unity's additional lights.
     /// Spawned automatically into any scene with a <see cref="ReefWorkshop"/>; no scene edits needed.
@@ -34,6 +36,8 @@ namespace Reefkeeper
         // Where it lies on the worktable, in the table's local space: front edge, between brush and file.
         public static Vector3 TablePosition = new Vector3(.03f, 1.005f, -.27f);
         public static Vector3 TableEuler = new Vector3(0f, 90f, 0f);
+        /// <summary>Turns the model end for end so the lens sits where the beam is (it came out of the tail).</summary>
+        public static bool FlipModel = true;
 
         public const float Length = .22f;
         public Material outlineMaterial;
@@ -54,6 +58,16 @@ namespace Reefkeeper
         static readonly Color LightColor = new Color(1f, .93f, .78f);
         static readonly Color LensOff = new Color(.55f, .57f, .58f), LensOn = new Color(1f, .96f, .82f);
         const float Range = 7f, OuterAngle = 52f, InnerAngle = 28f;
+        // Switch: an index fingertip this close presses it; it must move this far away before it can press again.
+        const float PressRadius = .018f, ReleaseRadius = .035f;
+        bool switchedOn;
+        Transform button;
+        Material buttonMaterial;
+        readonly bool[] pressing = new bool[2];
+        float nextToggle;
+        AudioSource clickSource;
+        static AudioClip click;
+        static readonly Color ButtonOff = new Color(.55f, .26f, .08f), ButtonOn = new Color(1f, .78f, .3f);
 
         // ------------------------------------------------------------------ spawning
 
@@ -80,6 +94,9 @@ namespace Reefkeeper
         static void SpawnInto(Scene scene)
         {
             if (!scene.isLoaded) return;
+            ReefFlashlightHome authored = null;
+            foreach (var root in scene.GetRootGameObjects())
+                if (!authored) authored = root.GetComponentInChildren<ReefFlashlightHome>(true);
             foreach (var root in scene.GetRootGameObjects())
             {
                 if (root.GetComponentInChildren<ReefFlashlight>(true)) return;
@@ -87,17 +104,22 @@ namespace Reefkeeper
                 var table = workshop && workshop.brushHome ? workshop.brushHome.parent : null;
                 if (!table) continue;
                 var brush = workshop.brush ? workshop.brush.GetComponent<ReefBrushInteractable>() : null;
-                Spawn(scene, table, brush ? brush.outlineMaterial : null);
+                Spawn(scene, table, brush ? brush.outlineMaterial : null, authored);
                 return;
             }
         }
 
-        static void Spawn(Scene scene, Transform table, Material outline)
+        static void Spawn(Scene scene, Transform table, Material outline, ReefFlashlightHome authored)
         {
-            var home = new GameObject("Torch home - editable").transform;
-            home.SetParent(table, false);
-            home.localPosition = TablePosition;
-            home.localEulerAngles = TableEuler;
+            Transform home;
+            if (authored) { home = authored.transform; FlipModel = authored.flipModel; }
+            else
+            {
+                home = new GameObject("Torch home - editable").transform;
+                home.SetParent(table, false);
+                home.localPosition = TablePosition;
+                home.localEulerAngles = TableEuler;
+            }
 
             var go = new GameObject("Dive torch");
             go.SetActive(false);
@@ -123,8 +145,10 @@ namespace Reefkeeper
             torch.matchAttachPosition = torch.matchAttachRotation = true;
             torch.snapToColliderVolume = false;
             torch.BuildLight(size.z);
+            torch.BuildSwitch(size);
             go.SetActive(true);
             torch.ReturnHome();
+            torch.switchedOn = authored && authored.startOn;
         }
 
         static Material Paint(Color color, bool unlit, string name)
@@ -193,6 +217,7 @@ namespace Reefkeeper
             float extent = Mathf.Abs(Vector3.Dot(all.size, axis));
             float scale = Length / Mathf.Max(.001f, extent);
             var turn = Quaternion.FromToRotation(axis, Vector3.forward);
+            if (FlipModel) turn = Quaternion.AngleAxis(180f, Vector3.up) * turn;
             pivot.localRotation = turn;
             pivot.localScale = Vector3.one * scale;
             pivot.localPosition = -(turn * (all.center * scale));
@@ -350,9 +375,10 @@ namespace Reefkeeper
             RefreshOutline();
         }
 
-        /// <summary>Puts the torch back on the worktable (the tool recall button uses this).</summary>
+        /// <summary>Puts the torch back on the worktable, switched off (the tool recall button uses this).</summary>
         public void ReturnHome()
         {
+            switchedOn = false;
             if (Dock) Dock.Release();
             if (isSelected && interactionManager) interactionManager.CancelInteractableSelection((IXRSelectInteractable)this);
             if (!Home) return;
@@ -365,9 +391,83 @@ namespace Reefkeeper
             foreach (var torch in FindObjectsByType<ReefFlashlight>(FindObjectsSortMode.None)) torch.ReturnHome();
         }
 
+        // ------------------------------------------------------------------ switch
+
+        /// <summary>A small round switch on top of the body, just behind the head.</summary>
+        void BuildSwitch(Vector3 size)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = "Torch switch";
+            // Immediately: the grab interactable collects its child colliders when it wakes up.
+            DestroyImmediate(go.GetComponent<Collider>());
+            button = go.transform;
+            button.SetParent(transform, false);
+            float top = Mathf.Min(size.x, size.y) * .36f;
+            button.localPosition = new Vector3(0f, top, size.z * .12f);
+            button.localScale = new Vector3(.014f, .003f, .014f);
+            buttonMaterial = Paint(ButtonOff, true, "Torch switch");
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = buttonMaterial;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
+
+        public void Toggle()
+        {
+            if (Time.time < nextToggle) return;
+            nextToggle = Time.time + .25f;
+            switchedOn = !switchedOn;
+            if (!clickSource)
+            {
+                clickSource = gameObject.AddComponent<AudioSource>();
+                clickSource.playOnAwake = false; clickSource.spatialBlend = 1f; clickSource.minDistance = .3f; clickSource.maxDistance = 5f;
+            }
+            if (!click) click = MakeClick();
+            clickSource.PlayOneShot(click, .7f);
+        }
+
+        // Index fingertips press the switch; a press needs the tip to come away again first.
+        void CheckSwitch()
+        {
+            if (!button || !ReefInput.HandsMode) { pressing[0] = pressing[1] = false; return; }
+            var view = Camera.main;
+            var space = view ? view.transform.parent : null;
+            for (int i = 0; i < 2; i++)
+            {
+                var hand = ReefHands.Get(i);
+                if (!hand.Tracked || hand.Pinch) { pressing[i] = false; continue; }
+                var tip = space ? space.TransformPoint(hand.IndexTip.position) : hand.IndexTip.position;
+                float d = Vector3.Distance(tip, button.position);
+                if (!pressing[i] && d < PressRadius) { pressing[i] = true; Toggle(); }
+                else if (pressing[i] && d > ReleaseRadius) pressing[i] = false;
+            }
+        }
+
+        // Controllers: the trigger while holding it.
+        protected override void OnActivated(ActivateEventArgs args)
+        {
+            base.OnActivated(args);
+            Toggle();
+        }
+
+        static AudioClip MakeClick()
+        {
+            const int rate = 22050; int n = (int)(rate * .05f);
+            var data = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)rate;
+                data[i] = (Mathf.Sin(2 * Mathf.PI * 2400f * t) * .6f + Mathf.Sin(2 * Mathf.PI * 900f * t) * .4f) * Mathf.Exp(-t * 140f) * .8f;
+            }
+            var clip = AudioClip.Create("Torch click", n, 1, rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
         void LateUpdate()
         {
-            SetOn(isSelected || Dock);
+            CheckSwitch();
+            SetOn(switchedOn);
             if (IsOn) PushGlobals();
         }
 
@@ -378,6 +478,7 @@ namespace Reefkeeper
             if (Beam) Beam.enabled = on;
             if (beamCone) beamCone.enabled = on;
             if (lens) { lens.SetColor("_BaseColor", on ? LensOn : LensOff); lens.color = on ? LensOn : LensOff; }
+            if (buttonMaterial) { buttonMaterial.SetColor("_BaseColor", on ? ButtonOn : ButtonOff); buttonMaterial.color = on ? ButtonOn : ButtonOff; }
             if (on) shining = this;
             else if (shining == this) { shining = null; ClearGlobals(); }
         }

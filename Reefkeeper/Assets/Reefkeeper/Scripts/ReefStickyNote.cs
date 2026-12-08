@@ -86,8 +86,10 @@ namespace Reefkeeper
             reading = true;
             transform.SetParent(view, true);
             Vector3 from = transform.localPosition; Quaternion turn = transform.localRotation;
-            var to = new Vector3(0, -.02f, .32f);
-            var face = Quaternion.LookRotation(Vector3.up, Vector3.back);
+            // Turn the note itself (which leans on its stand) square to the eyes, centred in view.
+            var look = GetComponent<ReefStickyNoteVisual>();
+            var face = look ? Quaternion.Inverse(look.PlateRotation) : Quaternion.LookRotation(Vector3.up, Vector3.back);
+            var to = new Vector3(0, -.02f, .32f) - face * (look ? look.LocalCentre : Vector3.zero);
             for (float k = 0; k < 1f && reading; k += Time.deltaTime / .3f)
             {
                 float e = Mathf.SmoothStep(0, 1, k);

@@ -29,6 +29,7 @@ namespace Reefkeeper
             Photos.ReefPhotoAlbum.ClearPhotographed(slot);
             PlayerPrefs.DeleteKey(KeyFor(slot, "Reefkeeper.V4.Habitat.1"));
             PlayerPrefs.DeleteKey(SwimTour.SaveKeyFor(slot));
+            PlayerPrefs.DeleteKey(Corals.ReefRushFlyer.FirstLapKeyFor(slot));
             PlayerPrefs.DeleteKey(KeyFor(slot, ReefFeedRefill.ShopSaveKey));
             PlayerPrefs.DeleteKey(Corals.SubDeckCredits.SeenKeyFor(slot));
             foreach(string color in new[]{"Yellow", "Orange", "Teal"})
