@@ -436,6 +436,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 73f2fb3b5ec58014ca94d27ab20ace78, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Reefkeeper.RackDirtPatch
+  surfaceKind: 0
   requiredTravel: 1.2
   dirtVisual: {fileID: 3172355918766274399}
   growth:
@@ -448,6 +449,8 @@ MonoBehaviour:
   - {fileID: 4510170461943295980}
   - {fileID: 3545622648246090927}
   - {fileID: 3702772104385851693}
+  regrows: 1
+  regrowSeconds: {x: 30, y: 60}
 --- !u!1 &5169490954701229388
 GameObject:
   m_ObjectHideFlags: 0

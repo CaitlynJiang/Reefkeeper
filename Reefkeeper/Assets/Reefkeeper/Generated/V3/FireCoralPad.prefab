@@ -698,6 +698,8 @@ MonoBehaviour:
   - {fileID: 2454744874768508721}
   - {fileID: 7558644191526466440}
   - {fileID: 1048813246464853202}
+  regrows: 1
+  regrowSeconds: {x: 60, y: 120}
 --- !u!65 &6936013092972636442
 BoxCollider:
   m_ObjectHideFlags: 0

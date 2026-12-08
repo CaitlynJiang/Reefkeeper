@@ -27,7 +27,6 @@ namespace Reefkeeper.Corals
         [Tooltip("With real controllers: how far a controller ray reaches sockets and corals (m).")]
         public float rayReach = 4f;
         [Min(1)] public float secondsPerStage = 30f;
-        public Vector2 mossReturnSeconds = new Vector2(25f, 50f);
         [SerializeField] bool showCareEmotes;
         public bool requireFertilizerTool;
 
@@ -262,7 +261,6 @@ namespace Reefkeeper.Corals
 
             var nurture = coral.gameObject.AddComponent<CoralNurture>();
             nurture.secondsPerStage = secondsPerStage;
-            nurture.mossReturnSeconds = mossReturnSeconds;
             nurture.Begin(socket, coral, species);
             if (showCareEmotes) coral.gameObject.AddComponent<CoralCareEmote>().Bind(nurture);
             planted.Add(nurture);

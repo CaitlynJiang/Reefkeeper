@@ -10,6 +10,24 @@ namespace Reefkeeper
         public float requiredTravel = 0.38f;
         public Renderer dirtVisual;
         public Transform[] growth = new Transform[0];
+        [Header("Regrowth / 自动再生")]
+        [Tooltip("After this patch is fully cleaned, restore it after the configured delay. Initial cleanup tutorial protection still applies. Manual reset works regardless.")]
+        public bool regrows = true;
+        [Tooltip("Random wait in seconds after cleaning (X = minimum, Y = maximum). Set both to the same value for a fixed delay.")]
+        public Vector2 regrowSeconds = new Vector2(30f, 60f);
+        // Lets the manager distinguish a new cleaning cycle even if reset and clean happen in one frame.
+        public uint RegrowthRevision { get; private set; }
+        public Vector2 RegrowthDelay
+        {
+            get
+            {
+                float a = SafeDelay(regrowSeconds.x), b = SafeDelay(regrowSeconds.y);
+                return new Vector2(Mathf.Min(a, b), Mathf.Max(a, b));
+            }
+        }
+        static float SafeDelay(float value) => float.IsNaN(value) || float.IsInfinity(value) ? 30f : Mathf.Max(.1f, value);
+        void OnValidate() { regrowSeconds = RegrowthDelay; }
+        void OnDisable() { RegrowthRevision++; }
         public float Cleaned { get; private set; }
         public bool Complete => Cleaned >= 0.999f;
         public CleaningToolKind RequiredTool => surfaceKind == ReefSurfaceKind.FireCoral ? CleaningToolKind.Scraper : CleaningToolKind.Brush;
@@ -47,10 +65,10 @@ namespace Reefkeeper
         {
             if (!Accepts(tool) || float.IsNaN(tangentDistance) || float.IsInfinity(tangentDistance) || tangentDistance <= 0 || Complete) return;
             Cleaned = Mathf.Clamp01(Cleaned + tangentDistance / Mathf.Max(0.05f, requiredTravel));
-            if (Complete) Cleaned = 1;
+            if (Complete) { Cleaned = 1; RegrowthRevision++; }
             Refresh();
         }
-        public void ResetDirt() { Cleaned = 0; Refresh(); }
+        public void ResetDirt() { RegrowthRevision++; Cleaned = 0; Refresh(); }
         void Refresh()
         {
             if (!dirtVisual) return;

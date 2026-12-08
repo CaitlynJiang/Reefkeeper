@@ -87,7 +87,7 @@ namespace Reefkeeper
             Require(pickup.Held==fragment,"Existing pickup flow holds a nursery coral");
             var nurture=planting.Plant(socket);Require(nurture!=null,"Normal nursery planting still works");
             Require(!habitat.Harvest(nurture),"Immature coral cannot be harvested");
-            nurture.secondsPerStage=.01f;nurture.mossReturnSeconds=new Vector2(100,100);
+            nurture.secondsPerStage=.01f;socket.moss.regrows=false;
             yield return new WaitForSeconds(.1f);Require(planting.Fertilize(nurture),"First fertilization advances nursery growth");
             yield return new WaitForSeconds(.1f);Require(planting.Fertilize(nurture),"Second fertilization reaches mature stage");
             yield return new WaitForSeconds(.1f);int before=habitat.Count(branch);

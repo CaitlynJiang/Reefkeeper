@@ -5,7 +5,7 @@ namespace Reefkeeper.Corals
     /// <summary>
     /// A planted coral's care state. Each stage fills over <see cref="secondsPerStage"/>; moss on
     /// the socket pauses it. When a stage is full the coral waits for fertilizer, which plays the
-    /// growth animation and starts the next stage. Moss creeps back now and then while growing.
+    /// growth animation and starts the next stage. Patch regrowth is managed by ReefOvergrowth.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class CoralNurture : MonoBehaviour
@@ -14,8 +14,6 @@ namespace Reefkeeper.Corals
         public CoralGrowth coral;
         public string species;
         [Min(1)] public float secondsPerStage = 30f;
-        [Tooltip("Moss returns after a random time in this range (s) while the coral is growing.")]
-        public Vector2 mossReturnSeconds = new Vector2(25f, 50f);
         [Tooltip("Growth speed multiplier; set by CoralColony from the coral's neighbours.")]
         public float growthRate = 1f;
         /// <summary>Growth multiplier from fire coral nearby (1 = none); set by <see cref="ReefOvergrowth"/>.</summary>
@@ -40,7 +38,6 @@ namespace Reefkeeper.Corals
         /// <summary>Raised after fertilizer moves the coral to its next stage.</summary>
         public event System.Action<CoralNurture> Grew;
 
-        float mossTimer;
         bool maturedShown;   // the fully-grown sparkle plays once
         float touchAllowedAt;
         AudioSource touchAudio;
@@ -53,7 +50,6 @@ namespace Reefkeeper.Corals
             Progress = 0f;
             TouchPauseRemaining = 0f;
             touchAllowedAt = 0f;
-            ResetMossTimer();
             var touch = GetComponent<CoralTouchReaction>();
             if (!touch) touch = gameObject.AddComponent<CoralTouchReaction>();
             touch.Bind(this);
@@ -103,11 +99,6 @@ namespace Reefkeeper.Corals
             {
                 Progress = Mathf.Min(1f, Progress + dt * growthRate * fireSuppression / secondsPerStage);
                 if (FullyGrown && !maturedShown) { maturedShown = true; ReefCoralSparkle.Matured(CoralBounds()); }
-                // Moss only creeps back while the coral is actively growing.
-                mossTimer -= dt;
-                // Only algae returns on this short care timer. Fire coral regrows on ReefOvergrowth's slower one.
-                if (mossTimer <= 0f && socket && socket.moss && socket.moss.surfaceKind == ReefSurfaceKind.Algae)
-                { socket.moss.ResetDirt(); ResetMossTimer(); }
             }
         }
 
@@ -121,7 +112,6 @@ namespace Reefkeeper.Corals
             Progress = 0f;
             // Let the fertilizing hand withdraw before a new touch can interrupt growth.
             touchAllowedAt = Time.time + 0.5f;
-            ResetMossTimer();
             Grew?.Invoke(this);
             return true;
         }
@@ -149,6 +139,5 @@ namespace Reefkeeper.Corals
             return b;
         }
 
-        void ResetMossTimer() => mossTimer = Random.Range(mossReturnSeconds.x, mossReturnSeconds.y);
     }
 }

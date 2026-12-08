@@ -15,7 +15,13 @@ namespace Reefkeeper
         public Transform scraperHome;
         public float Progress
         {
-            get { float total = 0; foreach (var patch in patches) total += patch.Cleaned; return patches.Length > 0 ? total / patches.Length : 0; }
+            get
+            {
+                float total = 0; int count = 0;
+                if (patches != null) foreach (var patch in patches)
+                    if (patch) { total += patch.Cleaned; count++; }
+                return count > 0 ? total / count : 0;
+            }
         }
         void Awake()
         {
@@ -46,7 +52,7 @@ namespace Reefkeeper
         {
             GetComponent<ReefScallopReward>()?.ResetSession();
             if (scraper && scraper.scrapeDebris) scraper.scrapeDebris.Clear();
-            foreach (var patch in patches) patch.ResetDirt();
+            if (patches != null) foreach (var patch in patches) if (patch) patch.ResetDirt();
             ReturnBrush();
             var corals = GetComponent<ReefCoralPickup>();
             if (corals) corals.ResetCorals();

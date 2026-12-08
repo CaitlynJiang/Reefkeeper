@@ -6,24 +6,13 @@ using UnityEngine.SceneManagement;
 namespace Reefkeeper.Corals
 {
     /// <summary>
-    /// Keeps the nursery needing care. Algae comes back sooner on growing corals and also on random cleared,
-    /// empty spots; scraped fire coral grows back after a while. Fire coral that is still there slows every
-    /// coral within <see cref="fireRadius"/>, and looks it: slow, sparse orange and yellow fumes and a few
-    /// embers drift up from it, enough to read as toxic (Kenney Particle Pack, CC0).
-    /// Regrowth waits until the opening task (clear three spots) is done. Created at runtime if the scene
-    /// has none, so it needs no scene setup; tune it on the "Nursery overgrowth" object in Play mode.
-    /// 苗圃杂草：藻类更快长回、空位随机长藻、火珊瑚会长回并抑制周围珊瑚生长（橙黄毒烟特效）。
+    /// One regrowth scheduler for every active RackDirtPatch. Timing is authored on each patch;
+    /// no special timer for planted corals or randomly selected empty sockets.
+    /// Also handles fire-coral suppression and fumes. Initial cleanup protection is retained.
     /// </summary>
     public sealed class ReefOvergrowth : MonoBehaviour
     {
-        [Header("Algae 藻类")]
-        [Tooltip("On a growing coral's spot, algae returns after this many seconds (was 25-50).\n种了珊瑚的位置多久重新长藻")]
-        public Vector2 plantedAlgaeSeconds = new Vector2(12f, 25f);
-        [Tooltip("Every this many seconds, one cleared empty algae spot grows over again.\n每隔多久随机一个空位置长回藻类")]
-        public Vector2 emptyAlgaeSeconds = new Vector2(30f, 60f);
-        [Header("Fire coral 火珊瑚")]
-        [Tooltip("Scraped fire coral grows back after this many seconds.\n火珊瑚刮掉后多久长回")]
-        public Vector2 fireRegrowSeconds = new Vector2(60f, 120f);
+        [Header("Fire coral")]
         [Tooltip("Corals this close to fire coral grow slower (m).\n抑制半径")]
         public float fireRadius = .6f;
         [Range(0f, 1f), Tooltip("Growth speed inside the radius (1 = no effect).\n范围内珊瑚的生长速度")]
@@ -49,7 +38,7 @@ namespace Reefkeeper.Corals
 
         static void TryCreate()
         {
-            if (FindFirstObjectByType<ReefOvergrowth>() || !FindFirstObjectByType<CoralPlanting>()) return;
+            if (FindFirstObjectByType<ReefOvergrowth>() || !FindFirstObjectByType<RackDirtPatch>()) return;
             new GameObject("Nursery overgrowth").AddComponent<ReefOvergrowth>();
         }
 
@@ -59,20 +48,23 @@ namespace Reefkeeper.Corals
             public Vector3 centre, normal;
             public GameObject effects;
             public ParticleSystem fumes, embers;
-            public float regrowAt = -1f;
         }
 
         CoralPlanting planting;
         readonly List<Fire> fires = new List<Fire>();
-        readonly List<RackSocket> sockets = new List<RackSocket>();
-        float nextScan, nextEmptyAlgae;
+        sealed class Countdown
+        {
+            public uint revision;
+            public Vector2 range;
+            public float remaining;
+        }
+        readonly Dictionary<RackDirtPatch, Countdown> countdowns = new Dictionary<RackDirtPatch, Countdown>();
+        float scanElapsed;
         Material fumeMaterial, emberMaterial;
 
         void Start()
         {
             planting = FindFirstObjectByType<CoralPlanting>();
-            if (planting) planting.mossReturnSeconds = plantedAlgaeSeconds;
-            sockets.AddRange(FindObjectsByType<RackSocket>(FindObjectsSortMode.None));
             foreach (var patch in FindObjectsByType<RackDirtPatch>(FindObjectsSortMode.None))
             {
                 if (patch.surfaceKind != ReefSurfaceKind.FireCoral) continue;
@@ -84,33 +76,33 @@ namespace Reefkeeper.Corals
                     normal = visual ? visual.transform.up : Vector3.up,
                 });
             }
-            nextEmptyAlgae = Time.time + Random.Range(emptyAlgaeSeconds.x, emptyAlgaeSeconds.y);
             BuildMaterials();
-            Debug.Log($"[Overgrowth] {sockets.Count} planting spots, {fires.Count} fire coral patch(es).");
+            Debug.Log($"[Overgrowth] Per-patch regrowth; {fires.Count} fire coral patch(es).");
         }
 
         void Update()
         {
-            if (Time.time >= nextScan) { nextScan = Time.time + .5f; Scan(); }
+            scanElapsed += Time.deltaTime;
+            if (scanElapsed >= .25f) { Scan(scanElapsed); scanElapsed = 0f; }
             var view = Camera.main;
             foreach (var fire in fires) Animate(fire, view);
         }
 
         // ------------------------------------------------------------------ rules
 
-        void Scan()
+        void Scan(float elapsed)
         {
             // The opening asks the player to clear three spots: nothing grows back before that is done.
             bool regrow = !planting || planting.ClearedFirstSpots;
             var nurtures = FindObjectsByType<CoralNurture>(FindObjectsSortMode.None);
-            foreach (var n in nurtures) { n.mossReturnSeconds = plantedAlgaeSeconds; n.fireSuppression = 1f; }
+            foreach (var n in nurtures) n.fireSuppression = 1f;
+            AdvanceRegrowth(elapsed, regrow);
 
             foreach (var fire in fires)
             {
                 if (!fire.patch) continue;
                 if (!fire.patch.Complete)
                 {
-                    fire.regrowAt = -1f;
                     foreach (var n in nurtures)
                     {
                         if (n.socket && n.socket.moss == fire.patch) continue;   // its own spot already stops it
@@ -118,21 +110,29 @@ namespace Reefkeeper.Corals
                             n.fireSuppression = Mathf.Min(n.fireSuppression, fireGrowthRate);
                     }
                 }
-                else if (regrow)
-                {
-                    if (fire.regrowAt < 0f) fire.regrowAt = Time.time + Random.Range(fireRegrowSeconds.x, fireRegrowSeconds.y);
-                    else if (Time.time >= fire.regrowAt) { fire.patch.ResetDirt(); fire.regrowAt = -1f; }
-                }
             }
+        }
 
-            if (regrow && Time.time >= nextEmptyAlgae)
+        // Only this method owns automatic regrowth. Manual ResetDirt invalidates its cycle.
+        void AdvanceRegrowth(float elapsed, bool allowed)
+        {
+            var active = new HashSet<RackDirtPatch>();
+            foreach (var patch in FindObjectsByType<RackDirtPatch>(FindObjectsSortMode.None))
             {
-                nextEmptyAlgae = Time.time + Random.Range(emptyAlgaeSeconds.x, emptyAlgaeSeconds.y);
-                var candidates = new List<RackSocket>();
-                foreach (var s in sockets)
-                    if (s && s.IsFree && s.moss && s.moss.surfaceKind == ReefSurfaceKind.Algae && s.moss.Complete) candidates.Add(s);
-                if (candidates.Count > 0) candidates[Random.Range(0, candidates.Count)].moss.ResetDirt();
+                if (!patch.isActiveAndEnabled || !patch.dirtVisual || !patch.regrows || !patch.Complete || !allowed) continue;
+                active.Add(patch);
+                var range = patch.RegrowthDelay;
+                if (!countdowns.TryGetValue(patch, out var timer) || timer.revision != patch.RegrowthRevision || timer.range != range)
+                {
+                    countdowns[patch] = new Countdown { revision = patch.RegrowthRevision, range = range, remaining = Random.Range(range.x, range.y) };
+                    continue;
+                }
+                timer.remaining -= Mathf.Max(0f, elapsed);
+                if (timer.remaining <= 0f) { patch.ResetDirt(); active.Remove(patch); }
             }
+            var expired = new List<RackDirtPatch>();
+            foreach (var patch in countdowns.Keys) if (!active.Contains(patch)) expired.Add(patch);
+            foreach (var patch in expired) countdowns.Remove(patch);
         }
 
         // ------------------------------------------------------------------ toxic fumes

@@ -55,7 +55,7 @@ public static class CheckFertilizer
         try
         {
             feed.enabled = false;
-            care = p.gameObject.AddComponent<CoralNurture>(); care.mossReturnSeconds = Vector2.one * 1000; care.Begin(socket, p, "BranchCoral"); care.enabled = false;
+            care = p.gameObject.AddComponent<CoralNurture>(); socket.moss.regrows = false; care.Begin(socket, p, "BranchCoral"); care.enabled = false;
             planted.Add(care);
             // Care must be enabled for pellet acceptance; it is stepped explicitly with no await in these checks.
             care.enabled = true;

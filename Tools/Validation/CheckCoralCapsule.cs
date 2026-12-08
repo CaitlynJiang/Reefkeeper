@@ -190,7 +190,7 @@ public static class CheckCoralCapsule
             GripAt(habitat, pickup.workshop, care.transform.position);
             Require(habitat.Count(species) == 0 && !socket.IsFree, "Immature coral harvested");
             care.secondsPerStage = .1f;
-            care.mossReturnSeconds = new Vector2(100, 100);
+            if (care.socket && care.socket.moss) care.socket.moss.regrows = false;
             for (int i = 0; i < 2; i++)
             {
                 await Wait(() => care.Ready, "Nursery growth did not become ready for feeding");
