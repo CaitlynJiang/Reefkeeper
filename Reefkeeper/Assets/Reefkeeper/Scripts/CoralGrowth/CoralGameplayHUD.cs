@@ -54,6 +54,28 @@ namespace Reefkeeper.Corals
         string shownLine = "";
         float swapGapLeft = -1;
 
+        // Two answers shown in a row right above Lucky's bubble (the Reef Rush flyer's Sure / Nah).
+        static string choiceLeft = "", choiceRight = "";
+        static bool choiceHands;
+        /// <summary>
+        /// Shows two answers above the bubble; each is a key hint and the answer, e.g. ("Left pinch", "Sure!").
+        /// With <paramref name="hands"/>, each pill also loops a little open-hand / pinch icon (left one mirrored).
+        /// </summary>
+        public static void SetChoice(string leftHint, string leftAnswer, string rightHint, string rightAnswer, bool hands = false)
+        {
+            choiceLeft = $"<color=#ADC95C>{leftHint}</color>   {leftAnswer}";
+            choiceRight = $"<color=#EDB85C>{rightHint}</color>   {rightAnswer}";
+            choiceHands = hands;
+        }
+        public static void ClearChoice() { choiceLeft = choiceRight = ""; choiceHands = false; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetChoice() => ClearChoice();
+        RectTransform choiceRow;
+        Text choiceLeftLabel, choiceRightLabel;
+        RawImage choiceLeftIcon, choiceRightIcon;
+        Texture2D handOpen, handPinch;   // XR Interaction Toolkit sample icons (Hand_Open / Hand_Pinch)
+        static readonly Color HintGreen = new Color(.68f, .79f, .36f), HintAmber = new Color(.93f, .72f, .36f);
+
         void Awake()
         {
             var go = new GameObject("Coral HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
@@ -178,6 +200,63 @@ namespace Reefkeeper.Corals
             bubbleLine.alignment = TextAnchor.UpperLeft;
             bubbleLine.horizontalOverflow = HorizontalWrapMode.Wrap;
             bubbleLine.verticalOverflow = VerticalWrapMode.Overflow;
+
+            // Answer pills sit just above the bubble, in the same navy panel and fonts.
+            choiceRow = Rect("Choices", bubble, new Vector2(0, 1), new Vector2(.5f, 0), new Vector2(0, 10), new Vector2(0, 44));
+            choiceRow.anchorMax = new Vector2(1, 1);
+            choiceRow.sizeDelta = new Vector2(0, 44);
+            choiceLeftLabel = Pill(choiceRow, "Left answer", 0f, .5f, HintGreen, false, out choiceLeftIcon);
+            choiceRightLabel = Pill(choiceRow, "Right answer", .5f, 1f, HintAmber, true, out choiceRightIcon);
+            handOpen = Resources.Load<Texture2D>("PinchHint/HandOpen");
+            handPinch = Resources.Load<Texture2D>("PinchHint/HandPinch");
+            choiceRow.gameObject.SetActive(false);
+        }
+
+        Text Pill(RectTransform row, string name, float from, float to, Color iconColor, bool mirror, out RawImage icon)
+        {
+            var pill = Rect(name, row, Vector2.zero, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
+            pill.anchorMin = new Vector2(from, 0); pill.anchorMax = new Vector2(to, 1);
+            pill.offsetMin = new Vector2(from > 0 ? 5 : 0, 0); pill.offsetMax = new Vector2(to < 1 ? -5 : 0, 0);
+            Panel(pill, Navy, 2.4f);
+            var label = Label(pill, "Text", TopLeft(0, 0, 0, 0), 16, true, Cream);
+            var r = label.rectTransform;
+            r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = new Vector2(10, 0); r.offsetMax = new Vector2(-10, 0);
+            label.alignment = TextAnchor.MiddleCenter;
+            label.supportRichText = true;
+            var iconRect = Rect("Hand", pill, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(10, 0), new Vector2(30, 36));
+            icon = iconRect.gameObject.AddComponent<RawImage>();
+            icon.color = iconColor; icon.raycastTarget = false;
+            // The sample silhouette is a left hand (checked in the headset): mirror it for the right answer.
+            icon.uvRect = mirror ? new Rect(1, 0, -1, 1) : new Rect(0, 0, 1, 1);
+            icon.gameObject.SetActive(false);
+            return label;
+        }
+
+        void UpdateChoice(bool spatial)
+        {
+            bool show = choiceLeft.Length > 0;
+            if (choiceRow.gameObject.activeSelf != show) choiceRow.gameObject.SetActive(show);
+            if (!show) return;
+            int size = spatial ? dialogueFontSize - 2 : 16;
+            float height = spatial ? 64 : 40;
+            choiceRow.sizeDelta = new Vector2(0, height);
+            choiceRow.anchoredPosition = new Vector2(0, spatial ? 14 : 8);
+            choiceLeftLabel.fontSize = choiceRightLabel.fontSize = size;
+            choiceLeftLabel.text = choiceLeft; choiceRightLabel.text = choiceRight;
+
+            bool hands = choiceHands && handOpen && handPinch;
+            // Open for a moment, then a quick pinch: about once a second.
+            bool closed = Mathf.Repeat(Time.unscaledTime, 1.1f) > .65f;
+            float iconHeight = height - 12, iconWidth = iconHeight * 512f / 619f;
+            foreach (var (icon, label) in new[] { (choiceLeftIcon, choiceLeftLabel), (choiceRightIcon, choiceRightLabel) })
+            {
+                if (icon.gameObject.activeSelf != hands) icon.gameObject.SetActive(hands);
+                label.rectTransform.offsetMin = new Vector2(hands ? iconWidth + 16 : 10, 0);
+                if (!hands) continue;
+                icon.texture = closed ? handPinch : handOpen;
+                icon.rectTransform.sizeDelta = new Vector2(iconWidth, iconHeight);
+                icon.rectTransform.anchoredPosition = new Vector2(10, 0);
+            }
         }
 
         void UpdateBubble()
@@ -189,6 +268,7 @@ namespace Reefkeeper.Corals
             spatial |= previewVRDialogue;
 #endif
             SetSpatialBubble(spatial);
+            UpdateChoice(spatial);
             if (spatial)
             {
                 bool show = line.Length > 0 && view;

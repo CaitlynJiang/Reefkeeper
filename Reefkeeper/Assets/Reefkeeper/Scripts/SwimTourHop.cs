@@ -45,10 +45,10 @@ namespace Reefkeeper
             headRenderer.sharedMaterial = sparkMaterial;
             headRenderer.shadowCastingMode = ShadowCastingMode.Off;
             head = h.transform;
-            trail = Particles("Trail", 90, .35f, .7f, .012f, .03f, .05f, .2f);
+            trail = Particles("Trail", 90, .35f, .7f, .06f, .15f, .05f, .2f);
             var trailEmission = trail.emission; trailEmission.rateOverDistance = 26f;
-            bursts = Particles("Bursts", 80, .4f, .8f, .01f, .028f, .25f, .7f);
-            var shape = bursts.shape; shape.shapeType = ParticleSystemShapeType.Sphere; shape.radius = .05f;
+            bursts = Particles("Bursts", 80, .4f, .8f, .05f, .14f, .5f, 1.2f);
+            var shape = bursts.shape; shape.shapeType = ParticleSystemShapeType.Sphere; shape.radius = .25f;
             bursts.Play();   // rate 0: only the bursts emitted below
             bursts.Emit(16);
             trail.Play();
@@ -69,7 +69,7 @@ namespace Reefkeeper
             main.startColor = new ParticleSystem.MinMaxGradient(colorA, Color.Lerp(colorB, Color.white, .4f));
             main.gravityModifier = -.02f;   // drift up a touch, like bubbles
             var emission = ps.emission; emission.rateOverTime = 0;
-            var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Sphere; shape.radius = .02f;
+            var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Sphere; shape.radius = .1f;
             var size = ps.sizeOverLifetime; size.enabled = true;
             size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, 1), new Keyframe(1, 0)));
             var color = ps.colorOverLifetime; color.enabled = true;
@@ -104,7 +104,7 @@ namespace Reefkeeper
             if (cam) head.rotation = Quaternion.LookRotation(head.position - cam.transform.position, cam.transform.up);
             // Squash at the bottom of each hop, stretch in the air.
             float squash = 1f - .35f * Mathf.Exp(-local * 10f) - .35f * Mathf.Exp(-(1f - local) * 10f);
-            head.localScale = new Vector3(.12f / squash, .12f * squash, 1f);
+            head.localScale = new Vector3(.6f / squash, .6f * squash, 1f);
             block.SetColor("_Color", Color.Lerp(colorA, colorB, .5f + .5f * Mathf.Sin(age * 12f)));
             headRenderer.SetPropertyBlock(block);
             if (t >= 1f)

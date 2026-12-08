@@ -19,20 +19,11 @@ namespace Reefkeeper
         [Range(.6f,1.6f)] public float previewScale=1.15f;
         public bool openOnStart;
         public bool enableDebugControls;
-        public static bool DebugEnabled => Instance && (Instance.enableDebugControls || EditorDebug) && (Application.isEditor || Debug.isDebugBuild);
-        /// <summary>Editor only: Reefkeeper > Debug > Dive card debug buttons (on by default). Builds are unaffected.</summary>
-#if UNITY_EDITOR
-        public static bool EditorDebug
-        {
-            get => UnityEditor.EditorPrefs.GetBool("Reefkeeper.DiveCard.EditorDebug", true);
-            set => UnityEditor.EditorPrefs.SetBool("Reefkeeper.DiveCard.EditorDebug", value);
-        }
-#else
-        public static bool EditorDebug { get => false; set { } }
-#endif
+        /// <summary>Debug buttons show whenever the dive card is in (Reefkeeper > Build options), builds included.</summary>
+        public static bool DebugEnabled => Instance && (Instance.enableDebugControls || ReefBuildOptions.DiveCard);
         /// <summary>Whether J / left Y opens the journal. Lucky Cat (CoralShop) hands it over after the first task.</summary>
         public bool Available { get; set; } = true;
-        public bool CanToggleJournal => Available || IsOpen || SwimLesson.Practicing || SwimTour.Running;
+        public bool CanToggleJournal => ReefBuildOptions.DiveCard && (Available || IsOpen || SwimLesson.Practicing || SwimTour.Running);
         readonly List<Object> generated = new List<Object>();
         Transform cards;
         Vector3 anchor;

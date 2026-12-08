@@ -155,11 +155,11 @@ namespace Reefkeeper.Corals
             fire.effects = new GameObject("Fire coral fumes");
             fire.effects.transform.SetParent(transform, false);
             fire.effects.transform.position = fire.centre + fire.normal * .02f;
-            var orange = fumeOrange; orange.a = .3f;
-            var yellow = fumeYellow; yellow.a = .26f;
+            var orange = fumeOrange; orange.a = .6f;
+            var yellow = fumeYellow; yellow.a = .55f;
             // Slow, sparse puffs that swell and thin out: read as toxic, not as fire.
-            fire.fumes = Particles(fire, "Fumes", fumeMaterial, fumesPerSecond, new Vector2(3f, 4.5f), new Vector2(.1f, .2f),
-                new Vector2(.04f, .09f), orange, yellow, 2.4f);
+            fire.fumes = Particles(fire, "Fumes", fumeMaterial, fumesPerSecond, new Vector2(3f, 4.5f), new Vector2(.2f, .34f),
+                new Vector2(.04f, .09f), orange, yellow, 2.8f);
             var ember = Color.Lerp(fumeOrange, Color.white, .3f);
             fire.embers = Particles(fire, "Embers", emberMaterial, .2f, new Vector2(1.4f, 2.2f), new Vector2(.01f, .022f),
                 new Vector2(.08f, .15f), ember, Color.Lerp(fumeYellow, Color.white, .3f), .6f);

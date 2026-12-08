@@ -37,10 +37,17 @@ function hand(kind,x,y,rot=0,s=1,flip=false){
 const img=(f,x,y,w,extra='')=>`<image href="img/${f}" x="${x}" y="${y}" width="${w}" height="${w}" ${extra}/>`;
 const bub=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#8FC3B5" stroke-width="4"/>`;
 const SOFT='#86B5AA';
-const arrow=(x1,y1,x2,y2)=>`<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${SOFT}" stroke-width="4" stroke-linecap="round"/><path d="M${x2-12} ${y2-11} L${x2} ${y2} L${x2-12} ${y2+11}" stroke="${SOFT}" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+const ARW='#4F8579';
+const arrow=(x1,y1,x2,y2)=>`<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${ARW}" stroke-width="6" stroke-linecap="round"/><path d="M${x2-13} ${y2-12} L${x2} ${y2} L${x2-13} ${y2+12}" stroke="${ARW}" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
 const rock=(x,y,w,h)=>`<path d="M${x} ${y+h} Q ${x-10} ${y+h*0.3} ${x+w*0.25} ${y+8} Q ${x+w*0.55} ${y-12} ${x+w*0.8} ${y+10} Q ${x+w+12} ${y+h*0.4} ${x+w} ${y+h} Z" fill="#9DB8A9" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/><path d="M${x+w*0.3} ${y+h*0.45} q 20 -10 40 0 M${x+w*0.6} ${y+h*0.7} q 16 -8 32 0" stroke="#7E9C8C" stroke-width="5" fill="none" stroke-linecap="round"/>`;
 const W=540,H=330;
-const himg=(f,x,y,w,rot=0,flip=false)=>`<g transform="translate(${x+w/2} ${y+w/2}) rotate(${rot}) scale(${flip?-1:1} 1)"><image href="img/${f}" x="${-w/2}" y="${-w/2}" width="${w}" height="${w}" opacity=".9"/></g>`;
+const himg=(f,x,y,w,rot=0,flip=false)=>`<g transform="translate(${x+w/2} ${y+w/2}) rotate(${rot}) scale(${flip?-1:1} 1)"><image href="img/${f}" x="${-w/2}" y="${-w/2}" width="${w}" height="${w}" filter="url(#handpop)"/><image href="img/${f}" x="${-w/2}" y="${-w/2}" width="${w}" height="${w}" opacity=".55"/></g>`;
+// Hands: translucent ghost glove read too faint on the pale page in-game, so give it a dark-teal rim and soft shadow.
+const HANDDEFS=`<defs><filter id="handpop" x="-20%" y="-20%" width="140%" height="140%">
+ <feMorphology in="SourceAlpha" operator="dilate" radius="3" result="d"/><feFlood flood-color="#2F6E66"/><feComposite in2="d" operator="in" result="rim"/>
+ <feGaussianBlur in="SourceAlpha" stdDeviation="8" result="b"/><feOffset dy="6" result="bo"/><feFlood flood-color="#1F4A45" flood-opacity=".35"/><feComposite in2="bo" operator="in" result="sh"/>
+ <feComponentTransfer in="SourceGraphic" result="solid"><feFuncA type="linear" slope="2.2"/></feComponentTransfer>
+ <feMerge><feMergeNode in="sh"/><feMergeNode in="rim"/><feMergeNode in="solid"/></feMerge></filter></defs>`;
 const CAP='capsule_05_three_quarter_saturated_sticker.png';
 const panels=[
  // 1 Don't touch corals
@@ -90,7 +97,7 @@ const css=`*{box-sizing:border-box;margin:0}body{width:1280px;height:1760px;back
 const html=`<!DOCTYPE html><html><head><style>${css}</style></head><body>
 <div class="bubdec" style="width:34px;height:34px;right:110px;top:110px"></div><div class="bubdec" style="width:22px;height:22px;right:170px;top:170px"></div><div class="bubdec" style="width:46px;height:46px;right:86px;top:210px"></div>
 <div class="wrap"><div class="k">LUCKY DIVE CO.</div><h1>Diving tips</h1><div class="grid">
-${tips.map(([t,d],i)=>`<div class="p"><div class="n">${i+1}</div><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g transform="translate(40 4) scale(.84)">${panels[i]}</g></svg><div class="c">${t}<i>${d}</i></div></div>`).join('')}
+${tips.map(([t,d],i)=>`<div class="p"><div class="n">${i+1}</div><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${HANDDEFS}<g transform="translate(40 4) scale(.84)">${panels[i]}</g></svg><div class="c">${t}<i>${d}</i></div></div>`).join('')}
 <div class="p side"><svg width="200" height="120" viewBox="0 0 200 120" style="position:static">${img('Heart.png',55,0,90)}</svg>Stay curious,<br>stay gentle.</div>
 </div></div></body></html>`;
 fs.writeFileSync('tips.html',html);

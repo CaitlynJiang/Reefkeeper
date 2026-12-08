@@ -41,6 +41,7 @@ namespace Reefkeeper.Corals
         public event System.Action<CoralNurture> Grew;
 
         float mossTimer;
+        bool maturedShown;   // the fully-grown sparkle plays once
         float touchAllowedAt;
         AudioSource touchAudio;
 
@@ -101,6 +102,7 @@ namespace Reefkeeper.Corals
             if (Progress < 1f)
             {
                 Progress = Mathf.Min(1f, Progress + dt * growthRate * fireSuppression / secondsPerStage);
+                if (FullyGrown && !maturedShown) { maturedShown = true; ReefCoralSparkle.Matured(CoralBounds()); }
                 // Moss only creeps back while the coral is actively growing.
                 mossTimer -= dt;
                 // Only algae returns on this short care timer. Fire coral regrows on ReefOvergrowth's slower one.
@@ -115,6 +117,7 @@ namespace Reefkeeper.Corals
             if (!Ready || Paused) return false;
             coral.Grow();
             FitInteractionTrigger();
+            ReefCoralSparkle.Fertilized(CoralBounds());
             Progress = 0f;
             // Let the fertilizing hand withdraw before a new touch can interrupt growth.
             touchAllowedAt = Time.time + 0.5f;
@@ -131,6 +134,19 @@ namespace Reefkeeper.Corals
             var bounds = CoralSeating.LocalBounds(transform, coral.Current);
             box.center = bounds.center;
             box.size = Vector3.Max(bounds.size, Vector3.one * .04f);
+        }
+
+        /// <summary>World bounds of the coral as it looks now (for the sparkles).</summary>
+        Bounds CoralBounds()
+        {
+            var root = coral && coral.Current ? coral.Current.transform : transform;
+            var b = new Bounds(root.position, Vector3.one * .08f); bool any = false;
+            foreach (var r in root.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled || r is ParticleSystemRenderer) continue;
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            return b;
         }
 
         void ResetMossTimer() => mossTimer = Random.Range(mossReturnSeconds.x, mossReturnSeconds.y);

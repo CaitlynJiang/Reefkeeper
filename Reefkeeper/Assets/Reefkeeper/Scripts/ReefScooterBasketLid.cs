@@ -15,7 +15,8 @@ namespace Reefkeeper
         public Transform hinge;
         public ReefScooterPrototype scooter;
         public Collider tab;
-        public float pinchReach = .11f, openAngle = 105, animationSeconds = .4f;
+        public float pinchReach = .11f, animationSeconds = .4f;
+        [Range(0f, 120f), Tooltip("How far the lid swings open (degrees). 45-60 keeps it clear of corals taken out.\n开盖角度")] public float openAngle = 55;
         public UnityEvent onOpened = new UnityEvent(), onClosed = new UnityEvent();
         public bool IsOpen { get; private set; }
         public bool IsClosed => !IsOpen && !receiving && progress <= .001f;

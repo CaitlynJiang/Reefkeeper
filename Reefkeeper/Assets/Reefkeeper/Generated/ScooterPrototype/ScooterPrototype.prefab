@@ -13483,7 +13483,7 @@ MonoBehaviour:
   scooter: {fileID: 9010222835560222259}
   tab: {fileID: 7887373103946250876}
   pinchReach: 0.11
-  openAngle: 105
+  openAngle: 55
   animationSeconds: 0.4
   onOpened:
     m_PersistentCalls:

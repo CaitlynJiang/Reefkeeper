@@ -83,8 +83,8 @@ namespace Reefkeeper
             float inward = Mathf.Max(0f, Extent(front) - .1f), along = Extent(right) * .7f;
             return new[]
             {
-                Note(desk, table, table.center - right * along + front * inward, front, -6f, "Algae sticky note", AlgaeTitle, AlgaeText, "Tool: brush", Green),
-                Note(desk, table, table.center + right * along + front * inward, front, 5f, "Fire coral sticky note", FireTitle, FireText, "Tool: file", Yellow),
+                Note(desk, table, table.center - right * along + front * inward, front, -6f, "Algae sticky note", AlgaeTitle, AlgaeText, "Pinch to use tool: brush", Green),
+                Note(desk, table, table.center + right * along + front * inward, front, 5f, "Fire coral sticky note", FireTitle, FireText, "Pinch to use tool: file", Yellow),
             };
         }
 

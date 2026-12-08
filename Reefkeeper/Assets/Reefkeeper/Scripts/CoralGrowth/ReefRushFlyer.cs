@@ -11,9 +11,11 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 namespace Reefkeeper.Corals
 {
     /// <summary>
-    /// Lucky's Reef Rush: a small flyer pinned to the counter under the turntable. Picking it up (a pinch,
-    /// like the instant camera) makes Lucky Cat ask whether the player wants to race the reef tour, with
-    /// "Sure!" / "Nah" buttons; letting go sends the flyer back to its pin.
+    /// Lucky's Reef Rush: a flyer pinned by its top edge to the counter under the turntable, its bottom
+    /// swaying a little in the water. Picking it up (a pinch, like the instant camera) makes Lucky Cat ask
+    /// whether the player wants to race the reef tour; the answers show above her speech bubble
+    /// (left pinch = Sure, right pinch = Nah). Letting go sends the flyer back to its pin.
+    /// Its pin can be placed in the scene: <see cref="ReefRushFlyerPin"/>.
     /// Sure: Lucky says so, the view fades to black, the player is moved in front of the first scallop and
     /// the <see cref="SwimTour"/> starts. The first lap in a save slot has the tour's cards, arrow and full
     /// rewards; later laps run quietly with <see cref="SwimTour.replayReward"/> per stop.
@@ -21,8 +23,18 @@ namespace Reefkeeper.Corals
     /// </summary>
     public sealed class ReefRushFlyer : MonoBehaviour
     {
-        const float Width = .12f, Height = .16f;                 // metres, about A6
         const float ChoiceTimeout = 15f, WalkAway = 5f;
+        float Width = .21f, Height = .29f;   // 30 % larger than the first 16 x 22 cm
+        float swayDegrees = 6f, swaySpeed = .8f;
+
+        /// <summary>
+        /// Set once the player has really finished a first (guided) Reef Rush lap from this flyer, in this save
+        /// slot. Until then every offer is the first one, however often they said "Nah" or gave up halfway.
+        /// Not the swim tour's own Done flag, which older saves may have set before the flyer existed.
+        /// </summary>
+        public const string FirstLapKey = "Reefkeeper.ReefRush.FirstLapDone";
+        public static string FirstLapKeyFor(int slot) => ReefSaveSlots.KeyFor(slot, FirstLapKey);
+        static bool FirstLapDone => PlayerPrefs.GetInt(ReefSaveSlots.Key(FirstLapKey), 0) == 1;
 
         static bool hooked;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -49,11 +61,8 @@ namespace Reefkeeper.Corals
         ShopCounterItem item;
         Pose home;
         Vector3 customer;
-        bool choosing, launching;
-        float choiceOpenedAt;
-        GameObject choiceUI;
-        RectTransform sureButton, nahButton;
-        Image sureImage, nahImage;
+        bool choosing, launching, returning;
+        float choiceOpenedAt, swayPhase;
         Font font, boldFont;
         Material paperMaterial;
 
@@ -75,6 +84,7 @@ namespace Reefkeeper.Corals
             tour.finishLine = "Grab Lucky's flyer anytime for another lap.";
             tour.finishSpeech = "You did it! Come race again anytime.";
             if (!tour.gameObject.activeSelf) tour.gameObject.SetActive(true);
+            SwimTour.Finished += OnTourFinished;
             var hud = FindFirstObjectByType<ReefCleaningHUD>(FindObjectsInactive.Include);
             font = hud && hud.font ? hud.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             boldFont = hud && hud.boldFont ? hud.boldFont : font;
@@ -91,7 +101,22 @@ namespace Reefkeeper.Corals
                 if (player && player.turntableModel && player.turntableModel.gameObject.activeInHierarchy) turntable = player.turntableModel;
                 if (!turntable) yield return new WaitForSeconds(.25f);
             }
-            home = PinPose(turntable);
+            var pin = FindFirstObjectByType<ReefRushFlyerPin>(FindObjectsInactive.Include);
+            if (pin)
+            {
+                home = new Pose(pin.transform.position, pin.transform.rotation);
+                var pinSize = ReefRushFlyerPin.Upgrade(pin.size);
+                Width = pinSize.x; Height = pinSize.y; swayDegrees = pin.swayDegrees; swaySpeed = pin.swaySpeed;
+                var c = shop.counterSpot ? shop.counterSpot.position : shop.transform.position;
+                customer = Vector3.ProjectOnPlane(-pin.transform.forward, Vector3.up).normalized;
+                if (customer.sqrMagnitude < .01f) customer = Vector3.ProjectOnPlane(c - pin.transform.position, Vector3.up).normalized;
+            }
+            else
+            {
+                home = PinPose(turntable);
+                home.position += Vector3.up * Height * .5f;   // the pin is at the top edge
+            }
+            swayPhase = Random.Range(0f, 10f);
             Build();
             Debug.Log($"[ReefRush] Flyer pinned at {home.position:F2}" + (turntable ? " under the turntable" : " (no turntable found)"));
         }
@@ -128,12 +153,14 @@ namespace Reefkeeper.Corals
             transform.SetPositionAndRotation(home.position, home.rotation);
             var box = go.AddComponent<BoxCollider>();
             box.size = new Vector3(Width, Height, .012f);
+            box.center = new Vector3(0, -Height * .5f, 0);   // hangs below its pin
             var body = go.AddComponent<Rigidbody>(); body.isKinematic = true; body.useGravity = false;
 
             var sheet = GameObject.CreatePrimitive(PrimitiveType.Cube);
             sheet.name = "Paper";
             Destroy(sheet.GetComponent<Collider>());
             sheet.transform.SetParent(transform, false);
+            sheet.transform.localPosition = new Vector3(0, -Height * .5f, 0);
             sheet.transform.localScale = new Vector3(Width, Height, .002f);
             var shader = Shader.Find("Universal Render Pipeline/Unlit");
             if (!shader) shader = Shader.Find("Sprites/Default");
@@ -143,6 +170,17 @@ namespace Reefkeeper.Corals
             var paperRenderer = sheet.GetComponent<MeshRenderer>();
             paperRenderer.sharedMaterial = paperMaterial;
             paperRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            // A red pin through the top edge.
+            var tack = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            tack.name = "Pin";
+            DestroyImmediate(tack.GetComponent<Collider>());
+            tack.transform.SetParent(transform, false);
+            // Just above the top edge, overlapping the paper by a few millimetres, clear of the banner text.
+            tack.transform.localPosition = new Vector3(0, .003f, -.004f);
+            tack.transform.localScale = Vector3.one * .014f;
+            var tackMaterial = new Material(shader) { name = "Reef Rush flyer pin" };
+            tackMaterial.SetColor("_BaseColor", Coral); tackMaterial.SetColor("_Color", Coral);
+            tack.GetComponent<MeshRenderer>().sharedMaterial = tackMaterial;
             BuildPrint();
 
             item = go.AddComponent<ShopCounterItem>();
@@ -167,7 +205,7 @@ namespace Reefkeeper.Corals
             var rect = (RectTransform)canvasGo.transform;
             rect.sizeDelta = new Vector2(240, 320);
             rect.localScale = Vector3.one * (Width / 240f);
-            rect.localPosition = new Vector3(0, 0, -.0013f);
+            rect.localPosition = new Vector3(0, -Height * .5f, -.0013f);
             canvasGo.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
 
             var band = Box(rect, "Banner", new Vector2(0, 118), new Vector2(240, 84), Coral);
@@ -209,6 +247,7 @@ namespace Reefkeeper.Corals
 
         IEnumerator ReturnHome()
         {
+            returning = true;
             yield return null;   // not from inside the select event
             var t = transform;
             Vector3 from = t.position; Quaternion turn = t.rotation;
@@ -220,6 +259,19 @@ namespace Reefkeeper.Corals
                 yield return null;
             }
             if (item && !item.isSelected) t.SetPositionAndRotation(home.position, home.rotation);
+            returning = false;
+        }
+
+        // The bottom edge drifts out from the counter and back, never into it.
+        void Sway()
+        {
+            if (!item || item.isSelected || returning || launching) return;
+            float t = Time.time * swaySpeed + swayPhase;
+            float out1 = .5f + .5f * Mathf.Sin(t);
+            float flutter = .5f + .5f * Mathf.Sin(t * 2.3f + 1.1f);
+            float tilt = swayDegrees * (.75f * out1 + .25f * flutter);
+            float twist = swayDegrees * .25f * Mathf.Sin(t * .7f + .4f);
+            transform.SetPositionAndRotation(home.position, home.rotation * Quaternion.Euler(tilt, 0f, twist));
         }
 
         // ------------------------------------------------------------------ Lucky's question
@@ -229,7 +281,7 @@ namespace Reefkeeper.Corals
             if (launching) return;
             if (SwimTour.Running) { shop.Speak("You're already in the Reef Rush! Follow the glowing scallops.", LuckyCat.Mood.Happy, 3.5f); return; }
             if (SwimLesson.Running || choosing) return;
-            bool first = !tour.Done;
+            bool first = !FirstLapDone;
             int each = first ? tour.lapReward : tour.replayReward;
             string scallops = each == 1 ? "1 scallop" : each + " scallops";
             shop.Speak(first
@@ -242,120 +294,51 @@ namespace Reefkeeper.Corals
         {
             choosing = true;
             choiceOpenedAt = Time.time;
-            if (!choiceUI) BuildChoice();
-            choiceUI.SetActive(true);
-            PlaceChoice();
+            if (!UnityEngine.XR.XRSettings.isDeviceActive) CoralGameplayHUD.SetChoice("Y", "Sure!", "N", "Nah");
+            else if (Hands.ReefInput.HandsMode) CoralGameplayHUD.SetChoice("Left pinch", "Sure!", "Right pinch", "Nah", hands: true);
+            else CoralGameplayHUD.SetChoice("Left trigger", "Sure!", "Right trigger", "Nah");
         }
 
         void CloseChoice()
         {
             choosing = false;
-            if (choiceUI) choiceUI.SetActive(false);
-        }
-
-        void BuildChoice()
-        {
-            choiceUI = new GameObject("Reef Rush choice", typeof(RectTransform), typeof(Canvas));
-            var rect = (RectTransform)choiceUI.transform;
-            rect.sizeDelta = new Vector2(420, 120);
-            rect.localScale = Vector3.one * .0007f;     // about 29 x 8 cm
-            var canvas = choiceUI.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace; canvas.sortingOrder = 900;
-            sureImage = Box(rect, "Sure", new Vector2(-105, 0), new Vector2(190, 92), Mint);
-            sureButton = sureImage.rectTransform;
-            Label(sureButton, "Sure!", Vector2.zero, new Vector2(186, 88), 40, boldFont, Ink);
-            nahImage = Box(rect, "Nah", new Vector2(105, 0), new Vector2(190, 92), Paper);
-            nahButton = nahImage.rectTransform;
-            Label(nahButton, "Nah", Vector2.zero, new Vector2(186, 88), 40, boldFont, Ink);
-        }
-
-        // Above the counter, between the cat and the player, turned to the player's eyes.
-        void PlaceChoice()
-        {
-            var view = Camera.main;
-            if (!view || !choiceUI) return;
-            var pos = home.position + Vector3.up * .42f + customer * .35f;
-            var away = pos - view.transform.position;
-            choiceUI.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(away.sqrMagnitude > 1e-4f ? away : customer * -1f, Vector3.up));
+            CoralGameplayHUD.ClearChoice();
         }
 
         void Update()
         {
+            Sway();
             // Desktop: G on the flyer under the crosshair, like the shop's other counter items.
             if (!choosing && !launching && item && item.Highlighted && shop.corals && shop.corals.CenterAimMode
                 && Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame) Taken();
             if (!choosing) return;
             var view = Camera.main;
             if (!view) return;
-            PlaceChoice();
             float far = Vector3.Distance(view.transform.position, home.position);
             if (Time.time - choiceOpenedAt > ChoiceTimeout || far > WalkAway || SwimTour.Running) { CloseChoice(); return; }
+            if (Time.time - choiceOpenedAt < .35f) return;   // the pinch that took the flyer is not an answer
 
-            int hover = 0;
-            bool press = false;
-            bool armed = Time.time - choiceOpenedAt > .35f;   // the pinch that took the flyer is not an answer
-            // Controller rays and hand pinch rays.
-            for (int i = 0; i < 2; i++)
-            {
-                var origin = Hands.ReefInput.RayOrigin(i);
-                if (!origin || Hands.ReefInput.HandBusy(i)) continue;
-                int hit = Hit(new Ray(origin.position, origin.forward));
-                if (hit == 0) continue;
-                hover = hit;
-                if (armed && Hands.ReefInput.UseDown(i)) press = true;
-            }
-            // Bare fingertips pressing a button.
-            if (Hands.ReefInput.HandsMode)
-                for (int i = 0; i < 2 && !press; i++)
-                {
-                    var hand = Hands.ReefHands.Get(i);
-                    if (!hand.Tracked || Hands.ReefInput.HandBusy(i)) continue;
-                    var tip = view.transform.parent ? view.transform.parent.TransformPoint(hand.IndexTip.position) : hand.IndexTip.position;
-                    int touched = Touch(tip);
-                    if (touched != 0) { hover = touched; press = armed; }
-                }
-            // Desktop: click the button the cursor (or the screen centre) points at, or press Y / N.
+            int answer = 0;   // 1 = Sure, 2 = Nah
             if (!UnityEngine.XR.XRSettings.isDeviceActive)
             {
-                var mouse = Mouse.current;
-                Vector2 at = Cursor.lockState == CursorLockMode.Locked || mouse == null
-                    ? new Vector2(Screen.width * .5f, Screen.height * .5f) : mouse.position.ReadValue();
-                int hit = Hit(view.ScreenPointToRay(at));
-                if (hit != 0) { hover = hit; if (armed && mouse != null && mouse.leftButton.wasPressedThisFrame) press = true; }
                 var keys = Keyboard.current;
-                if (armed && keys != null)
-                {
-                    if (keys.yKey.wasPressedThisFrame) { hover = 1; press = true; }
-                    else if (keys.nKey.wasPressedThisFrame) { hover = 2; press = true; }
-                }
+                if (keys != null && keys.yKey.wasPressedThisFrame) answer = 1;
+                else if (keys != null && keys.nKey.wasPressedThisFrame) answer = 2;
             }
-            sureImage.color = hover == 1 ? Color.Lerp(Mint, Color.white, .45f) : Mint;
-            nahImage.color = hover == 2 ? Color.Lerp(Paper, Color.white, .6f) : Paper;
-            if (!press || hover == 0) return;
-            CloseChoice();
-            if (hover == 1) StartCoroutine(Launch(!tour.Done));
-            else shop.Speak("Maybe next time! Come back anytime.", LuckyCat.Mood.Happy, 3.5f);
-        }
-
-        int Hit(Ray ray)
-        {
-            if (Inside(sureButton, ray)) return 1;
-            return Inside(nahButton, ray) ? 2 : 0;
-        }
-
-        static bool Inside(RectTransform rect, Ray ray) =>
-            rect && new Plane(rect.forward, rect.position).Raycast(ray, out float d) && d < 8f
-            && rect.rect.Contains(rect.InverseTransformPoint(ray.GetPoint(d)));
-
-        int Touch(Vector3 tip)
-        {
-            foreach (var (rect, id) in new[] { (sureButton, 1), (nahButton, 2) })
+            else if (Hands.ReefInput.HandsMode)
             {
-                var local = rect.InverseTransformPoint(tip);
-                float depth = Vector3.Dot(tip - rect.position, rect.forward);
-                if (Mathf.Abs(depth) < .03f && rect.rect.Contains((Vector2)local)) return id;
+                if (Hands.ReefHands.Get(0).PinchDown) answer = 1;
+                else if (Hands.ReefHands.Get(1).PinchDown) answer = 2;
             }
-            return 0;
+            else
+            {
+                if (Hands.ReefInput.UseDown(0)) answer = 1;
+                else if (Hands.ReefInput.UseDown(1)) answer = 2;
+            }
+            if (answer == 0) return;
+            CloseChoice();
+            if (answer == 1) StartCoroutine(Launch(!FirstLapDone));
+            else shop.Speak("Maybe next time! Come back anytime.", LuckyCat.Mood.Happy, 3.5f);
         }
 
         // ------------------------------------------------------------------ off to the first scallop
@@ -374,7 +357,8 @@ namespace Reefkeeper.Corals
             {
                 var fade = ScreenFade.Create(view);
                 yield return fade.To(1f, .5f);
-                var (eye, yaw, pitch) = StartPose(points[0]);
+                var start = FindFirstObjectByType<ReefRushStart>(FindObjectsInactive.Include);
+                var (eye, yaw, pitch) = start ? AuthoredPose(start.transform) : StartPose(points[0]);
                 MovePlayer(view, eye, yaw, pitch);
                 yield return new WaitForSecondsRealtime(.35f);
                 tour.Begin(quiet: !firstLap);
@@ -384,6 +368,25 @@ namespace Reefkeeper.Corals
             }
             else Debug.LogWarning("[ReefRush] No camera or tour points; the race cannot start.", this);
             launching = false;
+        }
+
+        // The scene's ReefRushStart: its position is the eyes, its forward the way they face.
+        static (Vector3, float, float) AuthoredPose(Transform start)
+        {
+            var f = start.forward;
+            return (start.position, Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, Mathf.Asin(Mathf.Clamp(-f.y, -1f, 1f)) * Mathf.Rad2Deg);
+        }
+
+        /// <summary>The automatic start, for the editor menu that places an editable one: eyes, then facing.</summary>
+        public static Pose DefaultStart(SwimTourPoint first, Vector3 shop, float height = 4f, float back = 2.2f)
+        {
+            var centre = first.Centre;
+            var dir = Vector3.ProjectOnPlane(shop - centre, Vector3.up);
+            dir = dir.sqrMagnitude > .01f ? dir.normalized : Vector3.back;
+            var eye = centre + dir * Mathf.Max(back, first.radius + .4f) + Vector3.up * height;
+            var env = FindFirstObjectByType<UnderWater.UnderwaterEnvironment>(FindObjectsInactive.Include);
+            if (env) eye.y = Mathf.Min(eye.y, env.surfaceY - .8f);
+            return new Pose(eye, Quaternion.LookRotation(centre - eye, Vector3.up));
         }
 
         [Tooltip("Start this high above the first scallop (m), capped below the surface.")]
@@ -447,10 +450,18 @@ namespace Reefkeeper.Corals
             Physics.SyncTransforms();
         }
 
+        void OnTourFinished(bool quiet)
+        {
+            if (quiet) return;
+            PlayerPrefs.SetInt(ReefSaveSlots.Key(FirstLapKey), 1);
+            PlayerPrefs.Save();
+        }
+
         void OnDestroy()
         {
+            SwimTour.Finished -= OnTourFinished;
             if (paperMaterial) Destroy(paperMaterial);
-            if (choiceUI) Destroy(choiceUI);
+            if (choosing) CoralGameplayHUD.ClearChoice();
         }
 
         /// <summary>A dark curtain over both eyes (a quad just past the near plane) or over the desktop view.</summary>
