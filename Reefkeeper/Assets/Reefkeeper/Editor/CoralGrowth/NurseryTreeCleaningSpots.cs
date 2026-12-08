@@ -29,16 +29,16 @@ namespace Reefkeeper.CoralGrowthTools
         const string CairnFireGroup = "Fire coral / cairn sample";
 
         [MenuItem("Reefkeeper/CoralGrowth/Ship ribs + cairn: branch algae + fitted fire coral - 船骨架海藻和贴合火珊瑚")]
-        public static void Apply() => Apply("RackBase_Ribs", 3, 3, true);
+        public static void Apply() => Apply("RackBase_Ribs", 3, 3, true, 0.3f);
 
         [MenuItem("Reefkeeper/CoralGrowth/Nursery tree: branch algae + fitted fire coral - 树枝海藻和贴合火珊瑚")]
-        public static void ApplyTree() => Apply("RackBase_Tree", 3, 4, false);
+        public static void ApplyTree() => Apply("RackBase_Tree", 3, 4, false, 0.12f);
 
         static string Short(string baseName) => baseName.Replace("RackBase_", "").ToLowerInvariant();
         static string AlgaeGroup(string baseName) => "Algae / " + Short(baseName) + " branch spots";
         static string FireGroup(string baseName) => "Fire coral / " + Short(baseName) + " samples";
 
-        public static void Apply(string baseName, int algaeSpots, int fireSpots, bool cairnFire)
+        public static void Apply(string baseName, int algaeSpots, int fireSpots, bool cairnFire, float floorFraction)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Exit Play Mode first.");
             var scene = EditorSceneManager.GetActiveScene();
@@ -57,7 +57,7 @@ namespace Reefkeeper.CoralGrowthTools
 
             // Find every spot before touching the scene, so a failed search changes nothing.
             var surface = new Surface(rack);
-            var spots = FindBranchSpots(surface, rack, algaeSpots + fireSpots);
+            var spots = FindBranchSpots(surface, rack, algaeSpots + fireSpots, floorFraction);
             var cairnSurface = cairnFire ? new Surface(cairn) : null;
             var cairnSpot = cairnFire ? FindCairnSpot(cairnSurface, cairn) : default;
 
@@ -110,11 +110,12 @@ namespace Reefkeeper.CoralGrowthTools
         /// Points on tube-like parts of the rack (trunk, arms, ribs), away from the planting cups, the ground and each
         /// other. The branch axis is the main direction of the surface around the point.
         /// </summary>
-        static List<Spot> FindBranchSpots(Surface s, MeshCollider tree, int count)
+        static List<Spot> FindBranchSpots(Surface s, MeshCollider tree, int count, float floorFraction)
         {
             var sockets = tree.GetComponentsInChildren<RackSocket>(true).Select(k => k.transform.position).ToArray();
             var bounds = tree.bounds;
-            float floor = bounds.min.y + bounds.size.y * 0.12f;
+            // Above the base log / roots, on the arms and beams.
+            float floor = bounds.min.y + bounds.size.y * floorFraction;
             var scored = new List<(Spot spot, float score)>();
             for (int i = 0; i < s.vertices.Length; i += 5)
             {
@@ -129,7 +130,7 @@ namespace Reefkeeper.CoralGrowthTools
                 var along = Vector3.ProjectOnPlane(axis, n).normalized;
                 if (s.NearObstacle(p + along * 0.15f, 0.07f) || s.NearObstacle(p - along * 0.15f, 0.07f)) continue;
                 // Facing sideways or up reads best; slight preference for sides the player walks past.
-                float score = linearity + 0.35f * Mathf.Clamp01(n.y + 0.3f) + 0.25f * Mathf.Abs(n.z) - 0.4f * Mathf.Abs(Vector3.Dot(axis, n)) - 0.004f * s.BlobsNear(p, 0.1f);
+                float score = linearity + 0.35f * Mathf.Clamp01(n.y + 0.3f) + 0.35f * Mathf.Clamp01(-n.z) - 0.4f * Mathf.Abs(Vector3.Dot(axis, n)) - 0.004f * s.BlobsNear(p, 0.1f);
                 scored.Add((new Spot { point = p, normal = n, axis = Vector3.ProjectOnPlane(axis, n).normalized, radius = radius }, score));
             }
             var picked = new List<Spot>();
@@ -193,7 +194,7 @@ namespace Reefkeeper.CoralGrowthTools
                 // Flat enough around the point that a small crust lies on stone, not over a lip.
                 if (!s.Closest(p + n * 0.05f + Vector3.ProjectOnPlane(Vector3.right, n).normalized * 0.06f, 0.2f, out _, out var n1) || Vector3.Dot(n1, n) < 0.85f) continue;
                 if (!s.Closest(p + n * 0.05f - Vector3.ProjectOnPlane(Vector3.right, n).normalized * 0.06f, 0.2f, out _, out var n2) || Vector3.Dot(n2, n) < 0.85f) continue;
-                float score = Mathf.Abs(n.z) * 1.2f - Mathf.Abs(h - 0.5f) * 2f - Mathf.Abs(n.y - 0.75f);
+                float score = Mathf.Clamp01(-n.z) * 1.4f - Mathf.Abs(h - 0.5f) * 2f - Mathf.Abs(n.y - 0.75f);
                 if (score > bestScore) { bestScore = score; best = new Spot { point = p, normal = n, axis = Vector3.ProjectOnPlane(Vector3.right, n).normalized, radius = 0.3f }; }
             }
             if (float.IsNegativeInfinity(bestScore)) throw new InvalidOperationException("No stone shoulder on the cairn for fire coral.");
