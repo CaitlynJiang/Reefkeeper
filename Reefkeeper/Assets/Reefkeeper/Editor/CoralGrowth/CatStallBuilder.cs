@@ -92,6 +92,7 @@ namespace Reefkeeper.CoralGrowthTools
             // keep the cat model's own root rotation (Blender Z-up -> Unity Y-up)
             c.transform.SetPositionAndRotation(anchor ? anchor.position : stall.transform.position,
                 stall.transform.rotation * catPrefab.transform.rotation);
+            ShopTools.StallGhostSplit.Apply(stall);   // cart, basket and roof decorations: no collider, fade up close
             var prefab = PrefabUtility.SaveAsPrefabAsset(stall, $"{PrefabDir}/CatStall.prefab");
             Object.DestroyImmediate(stall);
             AssetDatabase.SaveAssets();
