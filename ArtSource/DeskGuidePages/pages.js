@@ -27,7 +27,7 @@ const tips = [
  ['1',"Corals don't like being touched.","Look with your eyes, not your hands!"],
  ['2','Toss it!','Things you throw drift a short way, then float in place.'],
  ['3','Steady yourself.','Grab onto a surface to stay still while you work.'],
- ['4','Sea friends are shy.','Move slowly and they might come say hi.'],
+ ['4','Some sea friends are shy.','Move slowly and they might come say hi.'],
  ['5','Even big corals fit!','Drop any coral into the basket and it packs into a capsule.'],
 ];
 module.exports = {
