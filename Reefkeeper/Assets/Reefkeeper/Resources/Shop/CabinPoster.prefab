@@ -743,6 +743,7 @@ MonoBehaviour:
   basicPrefab: {fileID: 1858748686120449625, guid: d395fa9ee7cce5f4593d105f78e62f33, type: 3}
   luxuryPrefab: {fileID: 3040666125931293801, guid: a61b662f2010b8742ab204f5469b72c0, type: 3}
   luxuryPicture: {fileID: 2100000, guid: e7eb94a66fe3f6148ad319ed661a667b, type: 2}
+  teaserPicture: {fileID: 2100000, guid: d2f4e825496e446a89fe6bff35067bac, type: 2}
   luxuryYaw: 0
   luxuryOffset: {x: 0, y: 0, z: 0}
   noticeSeconds: 4
