@@ -32,6 +32,7 @@ namespace Reefkeeper.Corals
         [Tooltip("The observation sub for the first price; loaded from Resources/Shop/SubDeck_Basic when empty.")] public GameObject basicPrefab;
         [Tooltip("The grand sub that replaces it; loaded from Resources/Shop/SubDeck_Lux when empty.")] public GameObject luxuryPrefab;
         [Tooltip("The poster picture once the cabin stands.")] public Material luxuryPicture;
+        [Tooltip("A coming-soon poster (not for sale) put up once the grand sub stands; none when empty.")] public Material teaserPicture;
         [Tooltip("Turn of the observatory about the cabin's spot (degrees).")] public float luxuryYaw = 0f;
         [Tooltip("Offset of the observatory's deck from the cabin's floor, in the cabin's space (m).")] public Vector3 luxuryOffset = Vector3.zero;
         [Header("Building")]
@@ -63,7 +64,7 @@ namespace Reefkeeper.Corals
         LuckyCatProgress progress;
         ReefScallopReward wallet;
         ShopPriceTag tag;
-        GameObject luxury, nextPoster, site, oldCabin;
+        GameObject luxury, nextPoster, teaserPoster, site, oldCabin;
         Pose posterPose;
         float nextRefusal;
         readonly List<Mesh> madeMeshes = new List<Mesh>();
@@ -143,6 +144,14 @@ namespace Reefkeeper.Corals
             nextPoster.transform.SetLocalPositionAndRotation(posterPose.position, posterPose.rotation);
             if (luxuryPicture) foreach (var r in nextPoster.GetComponentsInChildren<MeshRenderer>(true)) if (r.name == "Picture") r.sharedMaterial = luxuryPicture;
             nextPoster.SetActive(false);
+            if (teaserPicture)
+            {
+                teaserPoster = Instantiate(poster, poster.transform.parent);
+                teaserPoster.name = "Poster (coming soon)";
+                teaserPoster.transform.SetLocalPositionAndRotation(posterPose.position, posterPose.rotation);
+                foreach (var r in teaserPoster.GetComponentsInChildren<MeshRenderer>(true)) if (r.name == "Picture") r.sharedMaterial = teaserPicture;
+                teaserPoster.SetActive(false);
+            }
             tag = new ShopPriceTag("Cabin poster price tag");
             MakeSounds();
             Item = SetupItem(progress, poster, ShopCounterItem.Kind.Cabin, basicPrice, false);
@@ -280,6 +289,29 @@ namespace Reefkeeper.Corals
             }
             poster.transform.localScale = size;
             shop.Speak($"Psst! There's a deluxe one now: the grand sub lounge, {luxuryPrice} scallops. See the new poster!", LuckyCat.Mood.Beckon, 6f);
+        }
+
+        /// <summary>After the grand sub: the stand comes back with a coming-soon poster, only to look at (nothing to buy).</summary>
+        IEnumerator ShowTeaser()
+        {
+            yield return new WaitForSeconds(4f);
+            if (!teaserPoster) yield break;
+            if (stand)
+            {
+                stand.gameObject.SetActive(true);
+                for (float t = 0; t < 1; t += Time.deltaTime / .45f) { stand.localScale = Vector3.one * Mathf.SmoothStep(0, 1, t); yield return null; }
+                stand.localScale = Vector3.one;
+            }
+            poster = teaserPoster; teaserPoster = null;
+            poster.SetActive(true);
+            var size = poster.transform.localScale;
+            for (float t = 0; t < 1; t += Time.deltaTime / .45f)
+            {
+                poster.transform.localScale = size * (Mathf.Min(1, t * 1.6f) * (1 + Mathf.Sin(t * Mathf.PI) * .2f * (1 - t)));
+                yield return null;
+            }
+            poster.transform.localScale = size;
+            shop.Speak("Psst... someone's been hugging the subs at night. Look at the new poster!", LuckyCat.Mood.Beckon, 6f);
         }
 
         readonly List<Collider> playerColliders = new List<Collider>();
@@ -443,6 +475,7 @@ namespace Reefkeeper.Corals
             Building = false;
             if (bubbles) { Destroy(bubbles.gameObject); bubbles = null; }
             if (!deluxe) StartCoroutine(OfferLuxury());
+            else StartCoroutine(ShowTeaser());
         }
 
         // ---------------- the whale observatory's own assembly
