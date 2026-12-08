@@ -1,63 +1,76 @@
 // Diving tips page with comic panels. node tips.js <out.png>  (run from this folder; needs ./img)
 const {chromium}=require('playwright');const path=require('path');const fs=require('fs');
 const INK='#1F4A45',GLOVE='#BFE6DC',GLOVE2='#9ED3C5';
-// Chunky mitten hand, drawn pointing up (+y down in SVG), centred on the palm.
+// Ghost hand: one translucent glowing silhouette, wrist fades out. Drawn pointing up, centred on the palm.
 function hand(kind,x,y,rot=0,s=1,flip=false){
-  const st=`stroke="${INK}" stroke-width="${6/s}" stroke-linejoin="round" stroke-linecap="round"`;
-  let g='';
-  const sleeve=`<rect x="-34" y="40" width="68" height="70" rx="14" fill="#F2A65A" ${st}/><rect x="-34" y="40" width="68" height="16" rx="6" fill="#FBF6E6" ${st}/>`;
+  const id='g'+Math.random().toString(36).slice(2,8);
+  const f='fill="#fff"';let g='',lines='';
+  const wrist=`<rect x="-28" y="20" width="56" height="84" rx="22" ${f}/>`;
   if(kind==='open'){
-    g+=sleeve;
-    [[-27,-58],[-9,-70],[9,-68],[27,-56]].forEach(([fx,fy])=>g+=`<rect x="${fx-9}" y="${fy}" width="18" height="${-fy}" rx="9" fill="${GLOVE}" ${st}/>`);
-    g+=`<rect x="-38" y="-24" width="76" height="70" rx="26" fill="${GLOVE}" ${st}/>`;
-    g+=`<rect x="-62" y="-14" width="18" height="46" rx="9" transform="rotate(-35 -50 18)" fill="${GLOVE}" ${st}/>`;
+    g+=wrist;
+    [[-27,-58],[-9,-70],[9,-68],[27,-56]].forEach(([fx,fy])=>g+=`<rect x="${fx-8}" y="${fy}" width="16" height="${-fy+10}" rx="8" ${f}/>`);
+    g+=`<rect x="-36" y="-22" width="72" height="64" rx="26" ${f}/>`;
+    g+=`<rect x="-50" y="-6" width="16" height="46" rx="8" transform="rotate(-35 -42 18)" ${f}/>`;
   } else if(kind==='fist'){
-    g+=sleeve;
-    g+=`<rect x="-40" y="-36" width="80" height="80" rx="24" fill="${GLOVE}" ${st}/>`;
-    [-20,0,20].forEach(fx=>g+=`<path d="M${fx} -36 L${fx} -10" ${st} fill="none"/>`);
-    g+=`<path d="M-40 -6 Q -10 6 22 -4" ${st} fill="none"/>`;
-  } else if(kind==='toss'){ // open, fingers splayed, after a throw
-    g+=sleeve;
-    [[-34,-52,-18],[-12,-68,-6],[10,-68,6],[30,-54,18]].forEach(([fx,fy,r])=>g+=`<rect x="${fx-9}" y="${fy}" width="18" height="${-fy}" rx="9" transform="rotate(${r} ${fx} 0)" fill="${GLOVE}" ${st}/>`);
-    g+=`<rect x="-38" y="-24" width="76" height="70" rx="26" fill="${GLOVE}" ${st}/>`;
-    g+=`<rect x="-66" y="-20" width="18" height="46" rx="9" transform="rotate(-55 -50 18)" fill="${GLOVE}" ${st}/>`;
+    g+=wrist;
+    g+=`<rect x="-38" y="-34" width="76" height="76" rx="26" ${f}/>`;
+    lines=[-19,0,19].map(fx=>`<path d="M${fx} -30 L${fx} -12"/>`).join('')+`<path d="M-34 -2 Q -10 8 18 -2"/>`;
+  } else if(kind==='toss'){
+    g+=wrist;
+    [[-34,-52,-18],[-12,-68,-6],[10,-68,6],[30,-54,18]].forEach(([fx,fy,r])=>g+=`<rect x="${fx-8}" y="${fy}" width="16" height="${-fy+10}" rx="8" transform="rotate(${r} ${fx} 0)" ${f}/>`);
+    g+=`<rect x="-36" y="-22" width="72" height="64" rx="26" ${f}/>`;
+    g+=`<rect x="-52" y="-10" width="16" height="46" rx="8" transform="rotate(-55 -44 18)" ${f}/>`;
   }
-  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${flip?-s:s} ${s})">${g}</g>`;
+  const defs=`<defs>
+   <linearGradient id="${id}w" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+   <mask id="${id}m" maskContentUnits="userSpaceOnUse"><rect x="-120" y="-110" width="240" height="220" fill="url(#${id}w)"/></mask>
+   <filter id="${id}f" x="-40%" y="-40%" width="180%" height="180%">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="${3/s}" result="d"/>
+    <feComposite in="d" in2="SourceAlpha" operator="out" result="ring"/>
+    <feFlood flood-color="#FFFFFF"/><feComposite in2="ring" operator="in" result="outline"/>
+    <feGaussianBlur in="d" stdDeviation="${7/s}" result="gb"/><feFlood flood-color="#6FD3E8" flood-opacity=".75"/><feComposite in2="gb" operator="in" result="glow"/>
+    <feFlood flood-color="#CDF3FA" flood-opacity=".62"/><feComposite in2="SourceAlpha" operator="in" result="body"/>
+    <feMerge><feMergeNode in="glow"/><feMergeNode in="body"/><feMergeNode in="outline"/></feMerge></filter></defs>`;
+  return `${defs}<g transform="translate(${x} ${y}) rotate(${rot}) scale(${flip?-s:s} ${s})"><g mask="url(#${id}m)"><g filter="url(#${id}f)">${g}</g>
+   <g stroke="#fff" stroke-opacity=".9" stroke-width="${4/s}" stroke-linecap="round" fill="none">${lines}</g></g></g>`;
 }
 const img=(f,x,y,w,extra='')=>`<image href="img/${f}" x="${x}" y="${y}" width="${w}" height="${w}" ${extra}/>`;
 const bub=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#8FC3B5" stroke-width="4"/>`;
-const arrow=(x1,y1,x2,y2)=>`<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M${x2-16} ${y2-14} L${x2} ${y2} L${x2-16} ${y2+14}" stroke="${INK}" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+const SOFT='#86B5AA';
+const arrow=(x1,y1,x2,y2)=>`<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${SOFT}" stroke-width="4" stroke-linecap="round"/><path d="M${x2-12} ${y2-11} L${x2} ${y2} L${x2-12} ${y2+11}" stroke="${SOFT}" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
 const rock=(x,y,w,h)=>`<path d="M${x} ${y+h} Q ${x-10} ${y+h*0.3} ${x+w*0.25} ${y+8} Q ${x+w*0.55} ${y-12} ${x+w*0.8} ${y+10} Q ${x+w+12} ${y+h*0.4} ${x+w} ${y+h} Z" fill="#9DB8A9" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/><path d="M${x+w*0.3} ${y+h*0.45} q 20 -10 40 0 M${x+w*0.6} ${y+h*0.7} q 16 -8 32 0" stroke="#7E9C8C" stroke-width="5" fill="none" stroke-linecap="round"/>`;
 const W=540,H=330;
+const himg=(f,x,y,w,rot=0,flip=false)=>`<g transform="translate(${x+w/2} ${y+w/2}) rotate(${rot}) scale(${flip?-1:1} 1)"><image href="img/${f}" x="${-w/2}" y="${-w/2}" width="${w}" height="${w}" opacity=".9"/></g>`;
+const CAP='capsule_05_three_quarter_saturated_sticker.png';
 const panels=[
  // 1 Don't touch corals
- `${img('PolypPillar_Pink_S3.png',270,60,250)}${img('DoNotTouch.png',300,-6,130)}
-  ${hand('open',150,190,62,1.15)}
-  <path d="M232 120 l18 -10 M236 150 l22 0 M232 180 l18 10" stroke="#E2462F" stroke-width="7" stroke-linecap="round"/>`,
+ `${img('PolypPillar_Pink_S3.png',280,60,240)}${img('DoNotTouch.png',310,-4,120)}
+  ${himg('mint_open_palm_tilt_raw.png',20,40,260,70)}
+  <path d="M262 125 l14 -8 M265 150 l17 0 M262 175 l14 8" stroke="#E2462F" stroke-width="4.5" stroke-linecap="round"/>`,
  // 2 Toss it
- `${hand('toss',100,190,25,0.95)}
-  <path d="M150 130 Q 260 20 380 110" stroke="${INK}" stroke-width="5" stroke-dasharray="4 14" stroke-linecap="round" fill="none"/>
-  ${img('file_sticker.png',215,40,140,'transform="rotate(-25 285 110)"')}
-  ${img('capsule_02_three_quarter_sticker.png',350,90,150)}
-  <path d="M370 268 q 16 -10 32 0 t 32 0 t 32 0" stroke="#8FC3B5" stroke-width="5" fill="none" stroke-linecap="round"/>
+ `${himg('mint_open_palm_raw.png',-10,40,250,-20)}
+  <path d="M170 120 Q 270 20 390 105" stroke="${SOFT}" stroke-width="3.5" stroke-dasharray="3 12" stroke-linecap="round" fill="none"/>
+  ${img('file_sticker.png',225,30,130,'transform="rotate(-25 290 95)"')}
+  ${img(CAP,355,85,150)}
+  <path d="M378 262 q 14 -9 28 0 t 28 0 t 28 0" stroke="${SOFT}" stroke-width="3.5" fill="none" stroke-linecap="round"/>
   ${bub(470,70,10)}${bub(495,40,6)}${bub(340,60,7)}`,
- // 3 Steady yourself
- `${rock(110,20,360,130)}
-  ${hand('fist',265,170,0,1.1)}
-  <path d="M175 230 l-26 0 M180 262 l-30 8 M365 230 l26 0 M360 262 l30 8" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>
-  ${bub(80,120,9)}${bub(60,90,6)}${bub(480,250,8)}`,
+ // 3 Steady yourself: grip the coral tree branch
+ `${img('arch_07_top_crop_sticker.png',40,-60,460)}
+  ${himg('mint_fist_grab_raw.png',190,70,230,0)}
+  <path d="M175 250 l-22 0 M180 280 l-24 6 M360 250 l22 0 M355 280 l24 6" stroke="${SOFT}" stroke-width="4" stroke-linecap="round"/>
+  ${bub(60,250,9)}${bub(40,220,6)}${bub(480,260,8)}`,
  // 4 Some sea friends are shy
  `${img('seal_06_peek_sticker.png',300,40,250)}
-  ${rock(40,150,260,150)}
-  ${img('crab_02_peeking_sticker.png',20,40,190)}
-  <g transform="translate(210 40)"><rect x="0" y="0" width="92" height="56" rx="26" fill="#FBF6E6" stroke="${INK}" stroke-width="5"/><circle cx="28" cy="28" r="6" fill="${INK}"/><circle cx="46" cy="28" r="6" fill="${INK}"/><circle cx="64" cy="28" r="6" fill="${INK}"/></g>
+  ${img('crab_02_peeking_sticker.png',50,50,180)}
+  ${img('rock_01_flat_top_sticker.png',30,140,230)}
+  <g transform="translate(215 40)"><rect x="0" y="0" width="86" height="50" rx="24" fill="#FFFFFF" stroke="${SOFT}" stroke-width="3"/><circle cx="27" cy="25" r="5" fill="${SOFT}"/><circle cx="43" cy="25" r="5" fill="${SOFT}"/><circle cx="59" cy="25" r="5" fill="${SOFT}"/></g>
   ${img('Heart.png',462,40,64)}`,
  // 5 Big corals fit
  `${img('BranchCoral_S4_sticker.png',-5,30,230)}
   ${arrow(200,165,240,165)}
   ${img('basket_02_three_quarter_sticker.png',232,80,165)}
   ${arrow(392,165,418,165)}
-  ${img('capsule_02_three_quarter_sticker.png',418,100,120)}`,
+  ${img(CAP,412,95,128)}`,
 ];
 const tips=[
  ["Corals don't like being touched.","Look with your eyes, not your hands!"],
@@ -71,13 +84,13 @@ const css=`*{box-sizing:border-box;margin:0}body{width:1280px;height:1760px;back
 .wrap{position:absolute;inset:70px 80px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:30px 30px;margin-top:36px}
 .p{height:452px;border:5px solid #9CC3B7;border-radius:34px;background:#F7F8F2;position:relative;overflow:hidden}
 .p svg{position:absolute;left:0;top:0}.n{position:absolute;left:18px;top:16px;width:56px;height:56px;border-radius:50%;background:#FBF6E6;border:5px solid ${INK};font-size:30px;font-weight:900;display:flex;align-items:center;justify-content:center;z-index:2}
-.c{position:absolute;left:24px;right:20px;bottom:18px;font-size:36px;font-weight:900;line-height:1.08}.c i{display:block;font-style:normal;font-weight:500;font-size:27px;line-height:1.18;margin-top:6px;color:#2F5F58}
-.side{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;text-align:center;color:#6E958B;font-weight:700;font-size:30px}
+.c{position:absolute;left:22px;right:18px;bottom:16px;font-size:38px;font-weight:900;line-height:1.05}.c i{display:block;font-style:normal;font-weight:600;font-size:34px;line-height:1.12;margin-top:6px;color:#2A5650}
+.side{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;text-align:center;color:#1F4A45;font-weight:800;font-size:40px}
 .bubdec{position:absolute;border:5px solid #9CC3B7;border-radius:50%}`;
 const html=`<!DOCTYPE html><html><head><style>${css}</style></head><body>
 <div class="bubdec" style="width:34px;height:34px;right:110px;top:110px"></div><div class="bubdec" style="width:22px;height:22px;right:170px;top:170px"></div><div class="bubdec" style="width:46px;height:46px;right:86px;top:210px"></div>
 <div class="wrap"><div class="k">LUCKY DIVE CO.</div><h1>Diving tips</h1><div class="grid">
-${tips.map(([t,d],i)=>`<div class="p"><div class="n">${i+1}</div><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${panels[i]}</svg><div class="c">${t}<i>${d}</i></div></div>`).join('')}
+${tips.map(([t,d],i)=>`<div class="p"><div class="n">${i+1}</div><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g transform="translate(40 4) scale(.84)">${panels[i]}</g></svg><div class="c">${t}<i>${d}</i></div></div>`).join('')}
 <div class="p side"><svg width="200" height="120" viewBox="0 0 200 120" style="position:static">${img('Heart.png',55,0,90)}</svg>Stay curious,<br>stay gentle.</div>
 </div></div></body></html>`;
 fs.writeFileSync('tips.html',html);
