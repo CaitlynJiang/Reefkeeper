@@ -213,6 +213,7 @@ public static class CheckCoralCapsule
             Require(ball && !ball.IsMounted && left.Occupant == feed && !right.Occupant && habitat.Count(species) == 1,
                 "Adult capsule was hooked, displaced the fertilizer or debited stock early");
             RequireBesideBasket(ball, cargo);
+            await CheckHangInNet(ball, right);
             var hit = FindDeckHits(habitat)[0];
             Throw(ball, hit.point + Vector3.up * .30f, Vector3.down);
             await Wait(() => habitat.Data.plants.Count == 1, "Thrown harvested specimen did not plant");
@@ -291,6 +292,38 @@ public static class CheckCoralCapsule
         Require(mouth, "Basket mouth not found");
         float distance = Vector3.Distance(capsule.transform.position, mouth.position);
         Require(distance > cargo.depositRadius && distance < .5f, "Capsule not beside the basket (" + distance.ToString("F2") + " m from its mouth)");
+    }
+
+    // Let go beside the free hook: the capsule hangs in the seed's net bag, rides with the
+    // scooter and is never pulled into the basket while it hangs there.
+    static async Task CheckHangInNet(ReefCoralCapsule capsule, ReefCargoDock hook)
+    {
+        Require(hook.IsFree, "Free hook expected for the capsule");
+        capsule.GrabDesktop();
+        SetBallPosition(capsule, hook.Hook.position);
+        capsule.ThrowDesktop(Vector3.down);
+        Require(capsule && capsule.MountedDock == hook && hook.Occupant == capsule && !capsule.IsReturning,
+            "Capsule let go beside the free hook did not hang in its net bag");
+        var net = hook.GetComponent<ReefCoralNet>();
+        await Wait(() => net && net.IsVisible, "Net bag not drawn around the hanging capsule");
+        Require(capsule.transform.position.y < hook.Hook.position.y, "Capsule does not hang below its hook");
+        var local = hook.transform.InverseTransformPoint(capsule.transform.position);
+        var scooter = hook.GetComponentInParent<ReefScooterPrototype>(true).transform;
+        var start = scooter.position;
+        try
+        {
+            scooter.position += scooter.right * .6f;
+            await Task.Delay(1500);
+            Require(capsule && capsule.isActiveAndEnabled && capsule.MountedDock == hook && !capsule.IsReturning,
+                "Hanging capsule fell off, vanished or was pulled into the basket");
+            Require(Vector3.Distance(hook.transform.InverseTransformPoint(capsule.transform.position), local) < .005f,
+                "Hanging capsule did not ride with the scooter");
+        }
+        finally { scooter.position = start; }
+        capsule.GrabDesktop();
+        Require(capsule.DesktopHeld && !capsule.IsMounted && hook.IsFree, "Capsule could not be taken back out of the net bag");
+        await Wait(() => !net.IsVisible, "Net bag stayed after the capsule left");
+        // Still held: the planting throw below picks it up from here.
     }
 
     static void Throw(ReefCoralCapsule capsule, Vector3 origin, Vector3 direction)

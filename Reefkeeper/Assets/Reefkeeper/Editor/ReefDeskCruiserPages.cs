@@ -29,7 +29,8 @@ namespace Reefkeeper.Editor
                 !AssetDatabase.LoadAssetAtPath<Texture2D>(Textures + "Guide_Cruiser_Diagram.png")) return;
             var desk = Object.FindFirstObjectByType<ReefDeskTrial>();
             var root = desk ? desk.transform.Find("Dive slate - editable") : null;
-            var turn = root ? root.GetComponentInChildren<ReefDeskPage>(true) : null;
+            var hingeT = root ? root.Find("Page hinge - pinch to flip") : null;
+            var turn = hingeT ? hingeT.GetComponent<ReefDeskPage>() : null;
             var leaf = turn ? turn.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(m => m.name == "Right turning PVC page") : null;
             if (!leaf) throw new InvalidOperationException("The ring-bound worktable slate is missing.");
             Undo.RegisterFullObjectHierarchyUndo(root.gameObject, "Add Cruiser slate spread");
@@ -49,14 +50,14 @@ namespace Reefkeeper.Editor
             under.GetComponent<MeshRenderer>().sharedMaterial = leaf.GetComponent<MeshRenderer>().sharedMaterial;
             Art(under.transform, "Cruiser diagram - editable", bounds, diagram, false);
 
-            BuildTab(leaf.transform, turn, bounds);
+            BuildTab(leaf.transform, turn, Tab, new Vector3(bounds.max.x + .012f, .092f, 0), false, false);
             EditorUtility.SetDirty(turn);
             EditorSceneManager.MarkSceneDirty(desk.gameObject.scene);
             AssetDatabase.SaveAssets();
             if (save) EditorSceneManager.SaveScene(desk.gameObject.scene);
         }
 
-        static Material ArtMaterial(string textureName, string name)
+        internal static Material ArtMaterial(string textureName, string name)
         {
             var path = Textures + textureName + ".png";
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
@@ -76,7 +77,7 @@ namespace Reefkeeper.Editor
             return material;
         }
 
-        static Material Material(string name, Color color)
+        internal static Material Material(string name, Color color)
         {
             string path = Materials + name + ".mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -91,7 +92,7 @@ namespace Reefkeeper.Editor
             return mat;
         }
 
-        static void Art(Transform parent, string name, Bounds bounds, Material mat, bool reverse)
+        internal static void Art(Transform parent, string name, Bounds bounds, Material mat, bool reverse)
         {
             var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Object.DestroyImmediate(quad.GetComponent<Collider>());
@@ -106,11 +107,13 @@ namespace Reefkeeper.Editor
             quad.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         }
 
-        static void BuildTab(Transform leaf, ReefDeskPage turn, Bounds bounds)
+        // pointRight: the front arrow advances to the right (a left-hand leaf). mintFront swaps the face colours
+        // so the two tabs read as different pages.
+        internal static void BuildTab(Transform leaf, ReefDeskPage turn, string name, Vector3 position, bool pointRight, bool mintFront)
         {
-            var root = new GameObject(Tab).transform;
+            var root = new GameObject(name).transform;
             root.SetParent(leaf, false);
-            root.localPosition = new Vector3(bounds.max.x + .012f, .092f, 0);
+            root.localPosition = position;
             var mint = Material("DeskGuide_TabMint", new Color(.52f, .76f, .65f));
             var orange = Material("DeskGuide_TabApricot", new Color(.92f, .62f, .36f));
             var cream = Material("DeskGuide_TabArrow", new Color(1f, .96f, .83f));
@@ -134,19 +137,20 @@ namespace Reefkeeper.Editor
             for (int i = 0; i < n; i++) { int j = (i + 1) % n; edge.AddRange(new[] { i, j, n + j, i, n + j, n + i }); }
             mesh.Clear();mesh.SetVertices(v);mesh.subMeshCount = 3;mesh.SetTriangles(front, 0);mesh.SetTriangles(back, 1);mesh.SetTriangles(edge, 2);mesh.RecalculateNormals();mesh.RecalculateBounds();EditorUtility.SetDirty(mesh);
             root.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-            root.gameObject.AddComponent<MeshRenderer>().sharedMaterials = new[] { orange, mint, mint };
+            root.gameObject.AddComponent<MeshRenderer>().sharedMaterials = mintFront ? new[] { mint, orange, orange } : new[] { orange, mint, mint };
             var collider = root.gameObject.AddComponent<BoxCollider>();
             collider.size = new Vector3(w, h, .014f);
             turn.colliders.Add(collider);
             // Front points left to advance; after the leaf turns its reverse points right to return.
-            Arrow(root, "Next - left arrow", cream, false);
-            Arrow(root, "Previous - right arrow", cream, true);
+            Arrow(root, pointRight ? "Next - right arrow" : "Next - left arrow", cream, false, pointRight);
+            Arrow(root, pointRight ? "Previous - left arrow" : "Previous - right arrow", cream, true, pointRight);
         }
 
-        static void Arrow(Transform tab, string name, Material mat, bool back)
+        static void Arrow(Transform tab, string name, Material mat, bool back, bool pointRight)
         {
             var root = new GameObject(name).transform;
             root.SetParent(tab, false);root.localPosition = new Vector3(0, 0, back ? .0047f : -.0047f);
+            if (pointRight) root.localRotation = Quaternion.Euler(0, 0, 180);
             // Both local chevrons point left; the reverse becomes right when rotated 180 degrees.
             for (int i = 0; i < 2; i++)
             {

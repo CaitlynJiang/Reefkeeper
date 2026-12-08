@@ -21,14 +21,15 @@ namespace Reefkeeper
 
         void LateUpdate()
         {
-            var item = dock ? dock.Occupant as ReefCoralFragment : null;
+            // Seeds and mature capsules share the sling; fertilizer hangs on the bare hook.
+            var item = dock && (dock.Occupant is ReefCoralFragment || dock.Occupant is ReefCoralCapsule) ? dock.Occupant : null;
             if (!item)
             {
                 if (IsVisible) visual.SetActive(false);
                 previous = null;
                 return;
             }
-            if (item != previous) growth = item.GetComponent<CoralGrowth>();
+            if (item != previous) growth = item is ReefCoralFragment ? item.GetComponent<CoralGrowth>() : null;
             int stage = growth ? growth.stage : 0;
             if (item == previous && stage == lastStage) return;
             previous = item;
