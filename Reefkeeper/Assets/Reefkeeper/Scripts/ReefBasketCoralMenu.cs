@@ -177,7 +177,7 @@ namespace Reefkeeper
         }
         bool CanTake(int species) => IsOpen && !taking && habitat && habitat.Data != null && cargo && cargo.CanSpawn &&
             stocked.Contains(species);
-        /// <summary>Closes the basket, then a grown coral's capsule appears beside it. By species id.</summary>
+        /// <summary>Closes the basket, then a grown coral's capsule appears on top of the lid. By species id.</summary>
         public bool TakeGrown(int species)
         {
             if (!CanTake(species) || habitat.Count(species) < 1 || !ReefCoralCapsule.CanIssue(habitat)) return false;
@@ -186,7 +186,7 @@ namespace Reefkeeper
             StartCoroutine(SpawnAfterClose(species, true, habitat.Data));
             return true;
         }
-        /// <summary>Closes the basket, then a stored seedling appears beside it. By species id.</summary>
+        /// <summary>Closes the basket, then a stored seedling appears on top of the lid. By species id.</summary>
         public bool TakeSeed(int species)
         {
             if (!CanTake(species) || habitat.Seedlings(species) < 1 || !pickup) return false;
