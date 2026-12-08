@@ -11,66 +11,77 @@ using Object = UnityEngine.Object;
 namespace Reefkeeper.CoralGrowthTools
 {
     /// <summary>
-    /// Cleaning spots on the nursery tree (RackBase_Tree) and the stone cairn (RackBase_Cairn) in ImmersiveOpening.
-    /// - Long-strand algae strips on the tree's branches, built from the worktable's "Trial Algae" sample
+    /// Cleaning spots on the nursery racks in ImmersiveOpening.
+    /// - Long-strand algae strips along a rack's branches, built from the worktable's "Trial Algae" sample
     ///   (same crust, fronds, materials and brush-clearing behaviour), each wrapped onto the bark it sits on.
-    /// - The tree's fire coral rebuilt as compact pale-gold sprig clusters whose crust is projected onto the
-    ///   bark and whose sprigs root exactly on the surface, replacing the long loose strips.
+    /// - The rack's fire coral rebuilt as compact pale-gold speckled sprig clusters whose crust is projected
+    ///   onto the bark and whose sprigs root on the surface, replacing the long loose strips.
     /// - One fire coral cluster on a stone of the cairn.
-    /// Spots are found on the meshes themselves (branch axis from the surrounding surface), so the pass can be
-    /// re-run after the tree or cairn changes; every new patch joins the workshop reset list.
+    /// The main menu item does this for the ship-ribs frame (RackBase_Ribs) and the cairn; a second item does the
+    /// same for the tree. Spots are found on the meshes themselves (branch axis from the surrounding surface), so
+    /// the pass can be re-run after a rack changes; every new patch joins the workshop reset list.
     /// </summary>
     public static class NurseryTreeCleaningSpots
     {
         const string ScenePath = "Assets/Reefkeeper/Scenes/ImmersiveOpening.unity";
         const string Folder = "Assets/Reefkeeper/Generated/NurseryTreeSpots";
         const string V3 = "Assets/Reefkeeper/Generated/V3/";
-        const string AlgaeGroup = "Algae / tree branch spots";
-        const string TreeFireGroup = "Fire coral / tree samples";
         const string CairnFireGroup = "Fire coral / cairn sample";
-        const int AlgaeSpots = 3, TreeFireSpots = 4;
+
+        [MenuItem("Reefkeeper/CoralGrowth/Ship ribs + cairn: branch algae + fitted fire coral - 船骨架海藻和贴合火珊瑚")]
+        public static void Apply() => Apply("RackBase_Ribs", 3, 3, true);
 
         [MenuItem("Reefkeeper/CoralGrowth/Nursery tree: branch algae + fitted fire coral - 树枝海藻和贴合火珊瑚")]
-        public static void Apply()
+        public static void ApplyTree() => Apply("RackBase_Tree", 3, 4, false);
+
+        static string Short(string baseName) => baseName.Replace("RackBase_", "").ToLowerInvariant();
+        static string AlgaeGroup(string baseName) => "Algae / " + Short(baseName) + " branch spots";
+        static string FireGroup(string baseName) => "Fire coral / " + Short(baseName) + " samples";
+
+        public static void Apply(string baseName, int algaeSpots, int fireSpots, bool cairnFire)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Exit Play Mode first.");
             var scene = EditorSceneManager.GetActiveScene();
             if (scene.path != ScenePath) throw new InvalidOperationException("Open ImmersiveOpening first.");
             var workshop = Object.FindFirstObjectByType<ReefWorkshop>();
             var racks = workshop.GetComponentsInChildren<Transform>(true).First(t => t.name.StartsWith("Coral racks"));
-            var tree = racks.Cast<Transform>().First(t => t.name.StartsWith("RackBase_Tree")).GetComponent<MeshCollider>();
+            var rack = racks.Cast<Transform>().First(t => t.name.StartsWith(baseName + " ")).GetComponent<MeshCollider>();
             var cairn = racks.Cast<Transform>().First(t => t.name.StartsWith("RackBase_Cairn")).GetComponent<MeshCollider>();
             var trial = Object.FindObjectsByType<RackDirtPatch>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                 .FirstOrDefault(p => p.name == "Trial Algae");
             if (!trial) throw new InvalidOperationException("The worktable's Trial Algae sample is missing.");
-            Undo.RegisterFullObjectHierarchyUndo(workshop.gameObject, "Nursery tree cleaning spots");
+            Undo.RegisterFullObjectHierarchyUndo(workshop.gameObject, "Rack cleaning spots: " + baseName);
             Directory.CreateDirectory(Folder);
             Physics.SyncTransforms();
+            string prefix = baseName.Replace("RackBase_", "");
 
             // Find every spot before touching the scene, so a failed search changes nothing.
-            var treeSurface = new Surface(tree);
-            var spots = FindBranchSpots(treeSurface, tree, AlgaeSpots + TreeFireSpots);
-            var cairnSurface = new Surface(cairn);
-            var cairnSpot = FindCairnSpot(cairnSurface, cairn);
+            var surface = new Surface(rack);
+            var spots = FindBranchSpots(surface, rack, algaeSpots + fireSpots);
+            var cairnSurface = cairnFire ? new Surface(cairn) : null;
+            var cairnSpot = cairnFire ? FindCairnSpot(cairnSurface, cairn) : default;
 
             var removed = new HashSet<RackDirtPatch>();
-            foreach (var name in new[] { AlgaeGroup, TreeFireGroup })
-                removed.UnionWith(Clear(tree.transform, name));
-            removed.UnionWith(Clear(cairn.transform, CairnFireGroup));
+            foreach (var name in new[] { AlgaeGroup(baseName), FireGroup(baseName) })
+                removed.UnionWith(Clear(rack.transform, name));
+            if (cairnFire) removed.UnionWith(Clear(cairn.transform, CairnFireGroup));
             var added = new List<RackDirtPatch>();
-            var algaeGroup = Group(tree.transform, AlgaeGroup);
-            var fireGroup = Group(tree.transform, TreeFireGroup);
+            var algaeGroup = Group(rack.transform, AlgaeGroup(baseName));
+            var fireGroup = Group(rack.transform, FireGroup(baseName));
             int algae = 0, fire = 0;
-            // Alternate along the tree so algae and fire coral mix rather than band by height.
+            // Alternate along the rack so algae and fire coral mix rather than band by height.
             foreach (var spot in spots)
             {
-                bool wantAlgae = (algae <= fire && algae < AlgaeSpots) || fire >= TreeFireSpots;
-                if (wantAlgae) added.Add(BuildAlgae(trial, algaeGroup, treeSurface, spot, ++algae));
-                else added.Add(BuildFire(fireGroup, treeSurface, spot, ++fire, "TreeFire"));
+                bool wantAlgae = (algae <= fire && algae < algaeSpots) || fire >= fireSpots;
+                if (wantAlgae) added.Add(BuildAlgae(trial, algaeGroup, surface, spot, ++algae, prefix + "AlgaeCrust"));
+                else added.Add(BuildFire(fireGroup, surface, spot, ++fire, prefix + "Fire"));
             }
 
-            var cairnGroup = Group(cairn.transform, CairnFireGroup);
-            added.Add(BuildFire(cairnGroup, cairnSurface, cairnSpot, 1, "CairnFire", 1.4f));
+            if (cairnFire)
+            {
+                var cairnGroup = Group(cairn.transform, CairnFireGroup);
+                added.Add(BuildFire(cairnGroup, cairnSurface, cairnSpot, 1, "CairnFire", 1.4f));
+            }
 
             // Same slots the old samples used, then the new ones; drop broken entries.
             var patches = new List<RackDirtPatch>();
@@ -78,7 +89,7 @@ namespace Reefkeeper.CoralGrowthTools
             foreach (var p in workshop.patches)
             {
                 if (p && !removed.Contains(p)) patches.Add(p);
-                else if (removed.Contains(p) || !p) { if (next < added.Count) patches.Add(added[next++]); }
+                else if (next < added.Count) patches.Add(added[next++]);
             }
             while (next < added.Count) patches.Add(added[next++]);
             workshop.patches = patches.Where(p => p).Distinct().ToArray();
@@ -86,9 +97,9 @@ namespace Reefkeeper.CoralGrowthTools
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(scene);
-            Validate();
+            Validate(baseName);
             EditorSceneManager.SaveScene(scene);
-            Debug.Log($"[TreeSpots] {algae} algae strips and {fire} fitted fire coral clusters on the tree, 1 fire coral cluster on the cairn.");
+            Debug.Log($"[RackSpots] {algae} algae strips and {fire} fitted fire coral clusters on {baseName}" + (cairnFire ? ", 1 fire coral cluster on the cairn." : "."));
         }
 
         // ------------------------------------------------------------------ spot finding
@@ -96,7 +107,7 @@ namespace Reefkeeper.CoralGrowthTools
         struct Spot { public Vector3 point, normal, axis; public float radius; }
 
         /// <summary>
-        /// Points on tube-like parts of the tree (trunk and arms), away from the planting cups, the ground and each
+        /// Points on tube-like parts of the rack (trunk, arms, ribs), away from the planting cups, the ground and each
         /// other. The branch axis is the main direction of the surface around the point.
         /// </summary>
         static List<Spot> FindBranchSpots(Surface s, MeshCollider tree, int count)
@@ -128,7 +139,7 @@ namespace Reefkeeper.CoralGrowthTools
                 picked.Add(c.spot);
                 if (picked.Count == count) break;
             }
-            if (picked.Count < count) throw new InvalidOperationException($"Found only {picked.Count} branch spots on the tree ({scored.Count} candidates: ).");
+            if (picked.Count < count) throw new InvalidOperationException($"Found only {picked.Count} branch spots on {tree.name} ({scored.Count} candidates).");
             return picked.OrderBy(q => q.point.y).ToList();
         }
 
@@ -191,7 +202,7 @@ namespace Reefkeeper.CoralGrowthTools
 
         // ------------------------------------------------------------------ algae strip (from Trial Algae)
 
-        static RackDirtPatch BuildAlgae(RackDirtPatch trial, Transform group, Surface s, Spot spot, int index)
+        static RackDirtPatch BuildAlgae(RackDirtPatch trial, Transform group, Surface s, Spot spot, int index, string meshName)
         {
             const float length = 0.30f, width = 0.11f, thickness = 0.018f;
             var root = new GameObject("Branch algae spot " + index);
@@ -221,7 +232,7 @@ namespace Reefkeeper.CoralGrowthTools
                 verts[i] = root.transform.InverseTransformPoint(q + n * (0.003f + h * thickness));
             }
             mesh.vertices = verts; mesh.RecalculateNormals(); mesh.RecalculateBounds();
-            coating.AddComponent<MeshFilter>().sharedMesh = SaveMesh("TreeAlgaeCrust" + index, mesh);
+            coating.AddComponent<MeshFilter>().sharedMesh = SaveMesh(meshName + index, mesh);
             coating.AddComponent<MeshRenderer>().sharedMaterials = trial.dirtVisual.sharedMaterials;
             patch.dirtVisual = coating.GetComponent<Renderer>();
 
@@ -342,15 +353,15 @@ namespace Reefkeeper.CoralGrowthTools
 
         // ------------------------------------------------------------------ validation
 
-        public static void Validate()
+        public static void Validate(string baseName)
         {
             var workshop = Object.FindFirstObjectByType<ReefWorkshop>();
             var racks = workshop.GetComponentsInChildren<Transform>(true).First(t => t.name.StartsWith("Coral racks"));
-            foreach (var rack in racks.Cast<Transform>().Where(t => t.name.StartsWith("RackBase_Tree") || t.name.StartsWith("RackBase_Cairn")))
+            foreach (var rack in racks.Cast<Transform>().Where(t => t.name.StartsWith(baseName + " ") || t.name.StartsWith("RackBase_Cairn")))
             {
                 var collider = rack.GetComponent<MeshCollider>();
                 var s = new Surface(collider);
-                foreach (var group in rack.Cast<Transform>().Where(t => t.name == AlgaeGroup || t.name == TreeFireGroup || t.name == CairnFireGroup))
+                foreach (var group in rack.Cast<Transform>().Where(t => t.name == AlgaeGroup(baseName) || t.name == FireGroup(baseName) || t.name == CairnFireGroup))
                 foreach (var p in group.GetComponentsInChildren<RackDirtPatch>(true))
                 {
                     if (!workshop.patches.Contains(p)) throw new InvalidOperationException(p.name + " is missing from the workshop reset list.");
@@ -369,7 +380,7 @@ namespace Reefkeeper.CoralGrowthTools
                 }
             }
             if (workshop.patches.Any(p => !p)) throw new InvalidOperationException("The workshop reset list has a missing patch.");
-            Debug.Log("[TreeSpots] Validated: every crust vertex and root sits on the tree or cairn surface; all spots reset with the workshop.");
+            Debug.Log("[RackSpots] Validated: every crust vertex and root sits on the rack or cairn surface; all spots reset with the workshop.");
         }
 
         // ------------------------------------------------------------------ helpers
