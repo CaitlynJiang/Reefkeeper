@@ -26,9 +26,11 @@ namespace Reefkeeper
 
         void Awake()
         {
+            properties = new MaterialPropertyBlock();
+            // A patch whose coating was deleted (e.g. a removed bench) must not stop the scene: it just has nothing to show.
+            if (!dirtVisual) { Debug.LogWarning($"[RackDirtPatch] '{name}' has no dirt visual; it cannot be cleaned.", this); growth = new Transform[0]; return; }
             originalScale = dirtVisual.transform.localScale;
             dirtColor = dirtVisual.sharedMaterial.GetColor("_BaseColor");
-            properties = new MaterialPropertyBlock();
             growthScale = new Vector3[growth.Length];
             growthOnCoating = new Vector3[growth.Length];
             coatingBounds = dirtVisual.localBounds;
