@@ -51,7 +51,16 @@ namespace Reefkeeper.Creatures
             while (opening && opening.State < OpeningDiveSequence.Phase.Seated) yield return null;
             if (opening && !opening.IsXR)
                 yield return (IEnumerator)typeof(OpeningDiveSequence).GetMethod("SwitchSurfacePreview", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(opening, null);
-            if (opening) { opening.showSwimLesson = false; opening.TryBeginDive(); }
+            if (opening)
+            {
+                opening.showSwimLesson = false;
+                // The EA build starts from its welcome panel's button, like the other checks.
+                for (int i = 0; i < 300 && opening.State == OpeningDiveSequence.Phase.Seated; i++)
+                {
+                    if (opening.earlyAccessOpening ? ReefEAWelcome.Active && ReefEAWelcome.Active.Confirm() : opening.TryBeginDive()) break;
+                    yield return null;
+                }
+            }
             while (opening && opening.State != OpeningDiveSequence.Phase.Swimming) yield return null;
             yield return UseHands();
             if (recordFolder.Length > 0) StartCoroutine(Record());
@@ -93,6 +102,7 @@ namespace Reefkeeper.Creatures
             }
             Require(faceAt > 0f, $"stillness brings it face to face ({(faceAt > 0 ? faceAt - start : -1):F0}s)");
             Require(nearest > 0.2f && nearest < 0.8f, $"its nose stops at the mask ({nearest:F2} m)");
+            yield return CheckPhoto();
 
             // Reach for it.
             if (pup.State == SealPup.Phase.Face)
@@ -147,6 +157,30 @@ namespace Reefkeeper.Creatures
             Say(failures == 0 ? "ALL PASSED" : $"FAILED: {failures}");
             Finished = true;
             if (recordFolder.Length > 0) File.WriteAllText(Path.Combine(recordFolder, "done.txt"), "END");
+        }
+
+        // The camera finds it and a shot of it comes out. Not printed or pinned: that would save to the album for good.
+        IEnumerator CheckPhoto()
+        {
+            if (Photos.ReefPhotoAlbum.Has(SealPup.Species)) { Say("(the album already has a seal pup photo: the camera skips known species, so no photo check)"); yield break; }
+            bool found = Photos.ReefPhotoTargets.TryFind(Eye.position, Eye.forward, out var subject);
+            Require(found && subject.species == SealPup.Species, $"the camera finds the seal pup ({(found ? subject.species : "nothing")}, {subject.distance:F2} m, {subject.angle:F0} deg)");
+            var mode = FindFirstObjectByType<Photos.ReefPhotoMode>();
+            if (mode)
+            {
+                yield return null;
+                const BindingFlags any = BindingFlags.NonPublic | BindingFlags.Instance;
+                // The camera it shoots through, as when the viewfinder is open.
+                typeof(Photos.ReefPhotoMode).GetField("view", any).SetValue(mode, Camera.main);
+                object target = subject;
+                bool inFrame = (bool)typeof(Photos.ReefPhotoMode).GetMethod("InFrame", any).Invoke(mode, new[] { target });
+                Require(inFrame, "it is inside the viewfinder");
+                var photo = (Texture2D)typeof(Photos.ReefPhotoMode).GetMethod("Capture", any).Invoke(mode, null);
+                Require(photo, "the photo camera takes a picture of it");
+                if (photo) File.WriteAllBytes("Temp/SealPup_photo.png", photo.EncodeToPNG());
+            }
+            var wall = Photos.ReefPhotoWall.For(SealPup.Species);
+            Require(wall && wall.shows == Photos.ReefSpecies.Kind.Animal, "the animal photo board has a card for it");
         }
 
         float Ground(Vector3 p) => Physics.Raycast(new Vector3(p.x, pup.zone.max.y, p.z), Vector3.down, out var hit, 40f, ~0, QueryTriggerInteraction.Ignore) ? hit.point.y : pup.zone.min.y;

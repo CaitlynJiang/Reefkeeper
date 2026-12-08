@@ -51,6 +51,14 @@ namespace Reefkeeper.Creatures
         public Animator animator;
         public Transform head, body;
 
+        /// <summary>Its id in the photo album and on the animal board (ReefSpecies).</summary>
+        public const string Species = "SealPup";
+        /// <summary>It moves about like the fish, so a photo counts from a little further than a coral (m).</summary>
+        public const float PhotoReach = 2.5f;
+        public static readonly System.Collections.Generic.List<SealPup> All = new System.Collections.Generic.List<SealPup>();
+        /// <summary>Only while it is out in the forest (its model is switched off away from it).</summary>
+        public bool Photographable => State != Phase.Hidden && model && model.activeInHierarchy;
+
         public Phase State { get; private set; } = Phase.Hidden;
         /// <summary>0 to 1: how long the player has kept calm, as it sees it.</summary>
         public float Calm { get; private set; }
@@ -65,6 +73,12 @@ namespace Reefkeeper.Creatures
         bool hovering;
         static readonly int TurnId = Animator.StringToHash("Turn"), HoverId = Animator.StringToHash("Hover"), RollId = Animator.StringToHash("Roll");
         readonly RaycastHit[] hits = new RaycastHit[8];
+
+        void OnEnable() => All.Add(this);
+        void OnDisable() => All.Remove(this);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => All.Clear();
 
         void Start()
         {
@@ -109,12 +123,13 @@ namespace Reefkeeper.Creatures
             Vector3 best = zone.center; float score = float.NegativeInfinity;
             bool hinted = appearHint.HasValue;
             if (hinted) { best = appearHint.Value; appearHint = null; }
-            else for (int i = 0; i < 12; i++)
+            else for (int i = 0; i < 24; i++)
             {
                 var p = RandomPoint();
                 var to = p - eye.position;
                 // 6-10 m off (near enough to find, far enough not to be in the player's face), out of view.
                 float s = -Mathf.Abs(to.magnitude - 8f) - Vector3.Dot(eye.forward, to.normalized) * 4f;
+                if (to.magnitude < 5f) s -= 100f;   // never right beside the player, even behind them
                 if (s > score) { score = s; best = p; }
             }
             Body.SetPositionAndRotation(best, Quaternion.LookRotation(Flat(zone.center - best)));

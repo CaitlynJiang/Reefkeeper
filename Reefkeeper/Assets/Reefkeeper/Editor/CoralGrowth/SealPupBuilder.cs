@@ -7,6 +7,7 @@ using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 using Debug = UnityEngine.Debug;
 
 namespace Reefkeeper.CoralGrowthTools
@@ -62,6 +63,64 @@ namespace Reefkeeper.CoralGrowthTools
                 EditorSceneManager.OpenScene(MainScene);
             }
             Place(prefab);
+        }
+
+        const string Silhouette = "Assets/Reefkeeper/Resources/DiveCards/Marine/SealPup.png";
+
+        /// <summary>
+        /// The pup in its idle pose, seen from the side, on a clear background: the photo wall shows it as a faded
+        /// silhouette on the empty card until the pup is photographed (ReefPhotoWall.Placeholder).
+        /// </summary>
+        [MenuItem("Reefkeeper/CoralGrowth/16. Render seal pup photo-wall silhouette - 小海豹照片墙剪影")]
+        public static void RenderSilhouette()
+        {
+            const int size = 512;
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            if (!prefab) { Debug.LogError("[SealPup] Build the prefab first (menu 15)."); return; }
+            var scene = EditorSceneManager.NewPreviewScene();
+            var pup = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+            var seal = pup.GetComponent<SealPup>();
+            seal.model.SetActive(true);
+            Clip("Idle").SampleAnimation(seal.model, 1.2f);   // a relaxed moment of the hover
+            var bounds = new Bounds(seal.model.transform.position, Vector3.zero);
+            foreach (var r in seal.model.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(r.bounds);
+            var cam = new GameObject("Silhouette camera").AddComponent<Camera>();
+            SceneManager.MoveGameObjectToScene(cam.gameObject, scene);
+            cam.scene = scene;
+            cam.orthographic = true;
+            cam.orthographicSize = Mathf.Max(bounds.extents.y, bounds.extents.z) * 1.12f;
+            // From its left side and a little in front, so the head and both flippers read.
+            var look = Quaternion.Euler(8f, 112f, 0f);
+            cam.transform.SetPositionAndRotation(bounds.center - look * Vector3.forward * 5f, look);
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Color.clear;
+            var light = new GameObject("Light").AddComponent<Light>();
+            SceneManager.MoveGameObjectToScene(light.gameObject, scene);
+            light.type = LightType.Directional;
+            light.transform.rotation = Quaternion.Euler(40f, 150f, 0f);
+            var rt = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+            cam.targetTexture = rt;
+            cam.Render();
+            var previous = RenderTexture.active;
+            RenderTexture.active = rt;
+            var shot = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            shot.ReadPixels(new Rect(0, 0, size, size), 0, 0);
+            RenderTexture.active = previous;
+            // The wall only needs the shape: solid where the pup is, clear around it.
+            var pixels = shot.GetPixels32();
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(255, 255, 255, pixels[i].a);
+            shot.SetPixels32(pixels);
+            File.WriteAllBytes(Silhouette, shot.EncodeToPNG());
+            Object.DestroyImmediate(shot);
+            cam.targetTexture = null;
+            rt.Release();
+            EditorSceneManager.ClosePreviewScene(scene);
+            AssetDatabase.ImportAsset(Silhouette);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(Silhouette);
+            importer.alphaIsTransparency = true;
+            importer.mipmapEnabled = false;
+            importer.SaveAndReimport();
+            Debug.Log("[SealPup] Rendered " + Silhouette);
         }
 
         public static GameObject BuildPrefab()

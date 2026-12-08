@@ -200,7 +200,8 @@ namespace Reefkeeper.Photos
             GL.Clear(true, true, Paper);
             var icon = Resources.Load<Texture2D>("DiveCards/CoralStickers/" + id + "_S3")
                 ?? (id == "Fish1" ? Resources.Load<Texture2D>("DiveCards/Marine/Visitor0") : id == "Fish3" ? Resources.Load<Texture2D>("DiveCards/Marine/Visitor1")
-                    : id == "LuckyCat" ? Resources.Load<Texture2D>("DiveCards/LuckyCatStamp") : null);
+                    : id == "LuckyCat" ? Resources.Load<Texture2D>("DiveCards/LuckyCatStamp") : null)
+                ?? Resources.Load<Texture2D>("DiveCards/Marine/" + id);   // an animal's own capture, e.g. SealPup
             if (icon)
             {
                 GL.PushMatrix();
@@ -225,7 +226,7 @@ namespace Reefkeeper.Photos
         {
             if (!mucusNotes) return null;
             if (id == Mucus.MucusProducer.BranchCoral) return "When grown:\nmakes mucus.\nCollect it!";
-            if (id == Mucus.MucusProducer.TendrilCoral) return "When grown:\nglowing mucus\nat night. Collect it!";
+            if (id == Mucus.MucusProducer.TendrilCoral) return "When grown:\nmakes mucus.\nAt night it glows!";
             return null;
         }
 

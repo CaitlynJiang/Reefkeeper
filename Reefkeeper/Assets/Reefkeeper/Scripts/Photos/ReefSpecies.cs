@@ -35,6 +35,8 @@ namespace Reefkeeper.Photos
             ("SeaTurtle", "Hawksbill Sea Turtle", Kind.Animal),
             // 花卷寄居蟹: hides behind reef rocks, photographable only while it peeks out (Creatures/HuajuanCrab).
             (Creatures.HuajuanCrab.Species, "Sweetroll Hermit Crab", Kind.Animal),
+            // 小海豹: lives in the kelp forest behind the wreck, only there while the player is (Creatures/SealPup).
+            (Creatures.SealPup.Species, "Harbor Seal Pup", Kind.Animal),
         };
 
         public static int Count => All.Length;
