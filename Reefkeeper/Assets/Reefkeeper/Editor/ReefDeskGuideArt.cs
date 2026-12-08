@@ -71,6 +71,7 @@ namespace Reefkeeper.Editor
                 done++;
             }
             ReefDeskCruiserPages.Apply(false);
+            ReefDeskTipsPages.Apply(false);
             EditorSceneManager.MarkSceneDirty(desk.gameObject.scene);
             if (save) EditorSceneManager.SaveScene(desk.gameObject.scene);
             AssetDatabase.SaveAssets();
