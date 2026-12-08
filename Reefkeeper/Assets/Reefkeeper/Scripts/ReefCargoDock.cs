@@ -13,8 +13,7 @@ namespace Reefkeeper
         public ParticleSystem sparkle;
         public Transform snapTarget;
         public XRGrabInteractable Occupant { get; private set; }
-        public ReefCoralCapsule Capsule { get; internal set; }
-        public bool HasMountedCapsule => Capsule && Capsule.MountedDock == this;
+        public ReefCoralCapsule Capsule => Occupant as ReefCoralCapsule;
         static readonly List<ReefCargoDock> docks=new List<ReefCargoDock>();
         readonly ReefScooterContacts contacts=new ReefScooterContacts();
         Rigidbody body;
@@ -27,8 +26,10 @@ namespace Reefkeeper
         void OnEnable(){if(!docks.Contains(this))docks.Add(this);}
         void OnDisable(){Release();docks.Remove(this);if(sparkle)sparkle.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);}
         public Transform Hook => snapTarget ? snapTarget : transform;
-        public bool IsFree => isActiveAndEnabled && !Occupant && !HasMountedCapsule;
-        public bool Accepts(XRGrabInteractable item) => item is ReefCoralFragment || item is ReefFeedDispenser;
+        public bool IsFree => isActiveAndEnabled && !Occupant;
+        // A mature coral capsule hangs in the same net bag as a seed.
+        public bool Accepts(XRGrabInteractable item) => item is ReefCoralFragment || item is ReefFeedDispenser ||
+            item is ReefCoralCapsule capsule && capsule.CanHang;
         public static bool TryStoreReleased(XRGrabInteractable item)
         {
             if(!item || item.isSelected || !item.isActiveAndEnabled || ReefToolMenu.BlocksWorldInput)return false;
@@ -52,8 +53,9 @@ namespace Reefkeeper
         public bool Store(XRGrabInteractable item)
         {
             if(!IsFree || !item || !item.isActiveAndEnabled || item.isSelected || !Accepts(item))return false;
-            var coral=item as ReefCoralFragment;var feed=item as ReefFeedDispenser;
+            var coral=item as ReefCoralFragment;var feed=item as ReefFeedDispenser;var capsule=item as ReefCoralCapsule;
             if(coral && coral.CargoDock)coral.CargoDock.Release();
+            if(capsule && capsule.MountedDock)capsule.MountedDock.Release();
             if(feed){if(feed.CargoDock)feed.CargoDock.Release();if(feed.refill)feed.refill.Detach(feed);}
             item.GetComponent<ReefUnderwaterThrow>()?.StopMotion();
             body=item.GetComponent<Rigidbody>();if(!body)return false;
@@ -68,6 +70,13 @@ namespace Reefkeeper
                 bottom = feed.attachTransform ? feed.transform.InverseTransformPoint(feed.attachTransform.position) : Vector3.zero;
                 hangingOffset = transform.InverseTransformPoint(Hook.position);
             }
+            else if (capsule)
+            {
+                // Hang the ball by its crown inside the sling, clear of the basket like a grown coral.
+                item.transform.rotation=transform.rotation;
+                bottom=Vector3.up*ReefCoralCapsuleShell.Radius;
+                hangingOffset=HangBelowHook(ReefCoralCapsuleShell.Radius);
+            }
             else
             {
                 item.transform.rotation=transform.rotation;
@@ -81,7 +90,7 @@ namespace Reefkeeper
                 hangingCoral=snapTarget ? coral.GetComponent<Corals.CoralGrowth>() : null;
                 if(hangingCoral) FitBelowHook();
             }
-            Occupant=item;if(coral)coral.CargoDock=this;if(feed)feed.CargoDock=this;
+            Occupant=item;if(coral)coral.CargoDock=this;if(feed)feed.CargoDock=this;if(capsule)capsule.Mount(this);
             Follow();if(sparkle)sparkle.Play(true);return true;
         }
         public void Release()
@@ -89,12 +98,14 @@ namespace Reefkeeper
             contacts.Restore();
             if(Occupant is ReefCoralFragment coral)coral.CargoDock=null;
             if(Occupant is ReefFeedDispenser feed)feed.CargoDock=null;
+            if(Occupant is ReefCoralCapsule capsule)capsule.Unmount(this);
             Occupant=null;body=null;hangingCoral=null;
         }
         void LateUpdate()
         {
             if(!Occupant)return;
-            if(!Occupant.isActiveAndEnabled || Occupant.isSelected){Release();return;}
+            if(!Occupant.isActiveAndEnabled || Occupant.isSelected ||
+               Occupant is ReefCoralCapsule capsule && capsule.MountedDock!=this){Release();return;}
             if(hangingCoral && hangingCoral.stage!=fittedStage) FitBelowHook();
             Follow();
         }
@@ -119,14 +130,18 @@ namespace Reefkeeper
             if(first)return;
             // Suspend from the top, so larger stages grow down into the sling and clear the basket.
             bottom=new Vector3(bounds.center.x,bounds.max.y,bounds.center.z);
+            var localOutward = transform.InverseTransformDirection(Outward());
+            var extents = Vector3.Scale(bounds.extents, item.lossyScale);
+            hangingOffset = HangBelowHook(Mathf.Abs(localOutward.x*extents.x) + Mathf.Abs(localOutward.z*extents.z));
+        }
+        // Away from the other hook, so the sling swings clear of the basket.
+        Vector3 Outward()
+        {
             var cargo = GetComponentInParent<ReefScooterCargo>();
             var other = cargo ? (this == cargo.coralDock ? cargo.fertilizerDock : cargo.coralDock) : null;
-            var outward = other ? Vector3.ProjectOnPlane(Hook.position-other.Hook.position,transform.up).normalized : transform.right;
-            var localOutward = transform.InverseTransformDirection(outward);
-            var extents = Vector3.Scale(bounds.extents, item.lossyScale);
-            float width = Mathf.Abs(localOutward.x*extents.x) + Mathf.Abs(localOutward.z*extents.z);
-            hangingOffset = transform.InverseTransformPoint(Hook.position + outward*(width*.68f)) + Vector3.down*.09f;
+            return other ? Vector3.ProjectOnPlane(Hook.position-other.Hook.position,transform.up).normalized : transform.right;
         }
+        Vector3 HangBelowHook(float width) => transform.InverseTransformPoint(Hook.position + Outward()*(width*.68f)) + Vector3.down*.09f;
         void Follow()
         {
             var rotation=Occupant is ReefFeedDispenser ? Hook.rotation : transform.rotation;

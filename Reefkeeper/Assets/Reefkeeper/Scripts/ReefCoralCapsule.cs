@@ -16,13 +16,15 @@ namespace Reefkeeper
     {
         public int Species { get; private set; }
         public bool IsMounted => MountedDock;
-        public ReefCargoDock MountedDock => isActiveAndEnabled ? dock : null;
+        public ReefCargoDock MountedDock => isActiveAndEnabled && dock && dock.Occupant == this ? dock : null;
         public bool IsSpent { get; private set; }
         public bool DesktopHeld { get; private set; }
         public bool IsHeld => isSelected || DesktopHeld;
         public bool IsFlying => flight && flight.Flying;
         public bool IsTransforming { get; private set; }
         public bool IsReturning { get; private set; }
+        /// <summary>Free in the water and ready to hang in a scooter hook's net bag.</summary>
+        public bool CanHang => isActiveAndEnabled && !IsSpent && !IsReturning && !IsTransforming && !IsHeld;
         ReefScooterBasketLid intake;
         bool pinchOnly;   // a harvested capsule stays held only while the pinch is closed
         float nextIntakeCheck;
@@ -36,7 +38,6 @@ namespace Reefkeeper
         SphereCollider hitVolume;
         Rigidbody body;
         int releaseFrame = -1;
-        readonly ReefScooterContacts mountedContacts = new ReefScooterContacts();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetRegistry() => issued.Clear();
@@ -56,8 +57,10 @@ namespace Reefkeeper
                 !habitat.species[species] || (!displayDock && spawn == null && !Camera.main)) return null;
             if (issued.TryGetValue(habitat, out var previous) && previous && previous.isActiveAndEnabled && !previous.IsSpent)
             {
-                if (displayDock && previous.dock == displayDock && previous.Species == species) return previous;
-                previous.Discard();
+                if (displayDock && previous.MountedDock == displayDock && previous.Species == species) return previous;
+                // One capsule per habitat: one left hanging on the scooter goes back into the basket
+                // (its coral was never spent) instead of blinking out of the net.
+                if (!previous.SendHungBackToBasket()) previous.Discard();
             }
 
             var item = new GameObject("Mature coral capsule");
@@ -75,7 +78,6 @@ namespace Reefkeeper
             var capsule = item.AddComponent<ReefCoralCapsule>();
             capsule.habitat = habitat;
             capsule.Species = species;
-            capsule.dock = displayDock;
             capsule.body = body;
             capsule.hitVolume = volume;
             capsule.colliders.Add(volume);
@@ -84,10 +86,7 @@ namespace Reefkeeper
             capsule.attachEaseInTime = 0f;
             capsule.shell = ReefCoralCapsuleShell.Create(item.transform, habitat.Icon(species));
             if (displayDock)
-            {
-                capsule.mountedContacts.Capture(item.transform);
-                capsule.FollowHook();
-            }
+                item.transform.SetPositionAndRotation(displayDock.Hook.position, displayDock.transform.rotation);
             else if (spawn is Pose pose)
                 item.transform.SetPositionAndRotation(pose.position, pose.rotation);
             else
@@ -97,6 +96,11 @@ namespace Reefkeeper
             }
             item.SetActive(true);
             capsule.IgnoreSwimmer();
+            if (displayDock && !displayDock.Store(capsule))
+            {
+                capsule.Discard();
+                return null;
+            }
             issued[habitat] = capsule;
             habitat.SaveReloading += capsule.Discard;
             // Only one capsule exists per habitat, so a hand-issued one also empties the scooter.
@@ -170,7 +174,8 @@ namespace Reefkeeper
             base.OnSelectExited(args);
             if (!isSelected) hitVolume.isTrigger = false;
             // Let go over the scooter basket: back into storage (inventory was never spent).
-            if (!args.isCanceled && !isSelected) ReefScooterCargo.TryDeposit(this);
+            // Beside a free side hook (closer than the mouth): hang in its net bag instead.
+            if (!args.isCanceled && !isSelected && !ReefScooterCargo.TryDeposit(this)) ReefCargoDock.TryStoreReleased(this);
         }
 
         void IgnoreSwimmer()
@@ -179,16 +184,33 @@ namespace Reefkeeper
                 Physics.IgnoreCollision(hitVolume, player);
         }
 
-        void DetachHook()
+        // The dock owns the hanging pose and the scooter contacts; the capsule only remembers where it hangs.
+        internal void Mount(ReefCargoDock hook)
         {
-            mountedContacts.Restore();
-            dock = null;
+            flight.StopMotion();
+            dock = hook;
         }
 
-        void FollowHook()
+        internal void Unmount(ReefCargoDock hook)
         {
-            var hook = dock.snapTarget ? dock.snapTarget : dock.transform;
-            SetPose(hook.position - dock.transform.up * ReefCoralCapsuleShell.Radius, dock.transform.rotation);
+            if (dock == hook) dock = null;
+        }
+
+        void DetachHook()
+        {
+            var hook = dock;
+            dock = null;
+            if (hook && hook.Occupant == this) hook.Release();
+        }
+
+        bool SendHungBackToBasket()
+        {
+            var hook = MountedDock;
+            if (!hook) return false;
+            var scooter = hook.GetComponentInParent<ReefScooterPrototype>(true);
+            var lid = (scooter ? scooter.transform : hook.transform.root).GetComponentInChildren<ReefScooterBasketLid>();
+            DetachHook();
+            return BeginReturnToBasket(lid);
         }
 
         void SetPose(Vector3 position, Quaternion rotation)
@@ -201,8 +223,7 @@ namespace Reefkeeper
         void LateUpdate()
         {
             if (IsReturning) return;
-            if (dock && dock.isActiveAndEnabled) FollowHook();
-            else if (dock) DetachHook();
+            if (dock && !MountedDock) dock = null;
             if (!IsSpent && !IsTransforming && !IsHeld && !IsMounted && releaseFrame >= 0 && Time.time >= nextIntakeCheck)
             {
                 nextIntakeCheck = Time.time + .1f;
@@ -263,7 +284,7 @@ namespace Reefkeeper
             if (!DesktopHeld || direction.sqrMagnitude < .0001f) return;
             DesktopHeld = false;
             releaseFrame = Time.frameCount;
-            if (!IsTransforming && TryReturnToBasket()) return;
+            if (!IsTransforming && (TryReturnToBasket() || ReefCargoDock.TryStoreReleased(this))) return;
             flight.Launch(direction.normalized * flight.maximumSpeed);
         }
 
@@ -350,7 +371,7 @@ namespace Reefkeeper
         protected override void OnDestroy()
         {
             if (intake) intake.EndIntake();
-            mountedContacts.Restore();
+            DetachHook();
             if (!ReferenceEquals(habitat, null))
             {
                 habitat.SaveReloading -= Discard;
